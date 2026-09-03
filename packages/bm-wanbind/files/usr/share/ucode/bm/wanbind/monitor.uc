@@ -45,6 +45,14 @@ import * as wans from 'bm.wanbind.wans';
 const DEFAULT_LIMIT = 2000;
 const MAX_LIMIT = 5000;
 
+// How many of the rules that outrank this daemon travel with the count.
+//
+// Three, because the number is the finding and the samples are only there so
+// that somebody can recognise what they are looking at before opening the
+// monitor. The lowest preferences are the ones that decide, and they are the
+// three that are kept.
+const OUTRANKING_SAMPLES = 3;
+
 // The kernel's own table numbers, and the names `ip rule` prints for them.
 const MAIN_TABLE = 254;
 
@@ -270,7 +278,13 @@ function routeFacts(routes) {
  */
 function mainRulePref(ordered) {
 	for (let one in ordered) {
-		if (one.table != MAIN_TABLE || length(one.cidr) || length(one.iif) || length(one.oif) || one.fwmark)
+		// `dst` among them, and it is the one that was missing. A LAN-local
+		// escape is `to <LAN> lookup main` at 18000, so a reader that asked only
+		// about `cidr` took the first escape for the main-table rule and told
+		// every binding above 18000 that it was consulted after main - the exact
+		// inversion of what those rules do.
+		if (one.table != MAIN_TABLE || length(one.cidr) || length(one.dst) ||
+			length(one.iif) || length(one.oif) || one.fwmark)
 			continue;
 
 		return one.pref;
@@ -496,10 +510,24 @@ function netifdShape(one, iface) {
 	if (host != null && host == iface.address)
 		return true;
 
-	// `from all to <its own address>/32 lookup <table>`.
-	let target = length(one.dst) ? wans.hostAddress(one.dst) : null;
+	// `from all to <its own address> lookup <table>` - netifd's second rule
+	// per address.
+	//
+	// Two spellings, because netifd writes the address and the kernel answers
+	// with what the interface carries: a PPPoE peer is a /32 and the two
+	// coincide, an Ethernet WAN comes back as the whole network. A reader that
+	// knew only the /32 form called that rule a stranger's work on every
+	// router with a wired uplink, which is a page of alarm about the router
+	// doing its job.
+	if (!length(one.dst))
+		return false;
 
-	return (target != null && target == iface.address);
+	let target = wans.hostAddress(one.dst);
+
+	if (target != null && target == iface.address)
+		return true;
+
+	return (length(iface.network) && one.dst == iface.network);
 }
 
 /**
@@ -729,6 +757,146 @@ function roleOf(table, ctx) {
 }
 
 /**
+ * The rule as `ip rule show` prints it.
+ *
+ * For a caller that has to put a rule in front of a person without asking this
+ * daemon a second question: a readiness card names three of them beside a
+ * count, and a page that showed netlink field names there would be describing
+ * the router in a vocabulary nobody types.
+ */
+function printedRule(one) {
+	let head = selectorOf(one);
+
+	if (head == 'everything')
+		head = 'from all';
+	else if (!length(one.cidr) && !length(one.dst))
+		head = 'from all ' + head;
+
+	if (one.action == ACT_BLACKHOLE)
+		return head + ' blackhole';
+
+	if (one.action == ACT_UNREACHABLE)
+		return head + ' unreachable';
+
+	if (one.action == ACT_PROHIBIT)
+		return head + ' prohibit';
+
+	if (!looksUp(one))
+		return head;
+
+	let name = text(TABLE_NAMES[key(one.table)]);
+
+	return sprintf('%s lookup %s', head, length(name) ? name : sprintf('%d', one.table));
+}
+
+/**
+ * Whether a verdict means "neither this daemon's nor the router's own".
+ *
+ * `hold` is in here with `foreign`, and for the reason the monitor words it as
+ * a variant of it: nothing on the router claims the rule, and the only thing
+ * known about it is that the table it names is one this daemon parks addresses
+ * in. That is a stranger's rule with an unusually good clue attached, not a
+ * rule of ours.
+ */
+function competitor(owner) {
+	return (owner == 'foreign' || owner == 'hold');
+}
+
+/**
+ * Whether a rule could actually take traffic from one of the addresses this
+ * daemon has placed.
+ *
+ * The question a preference alone cannot answer, and the reason this is not
+ * arithmetic. "A binding shown as applied is not where the traffic goes" is a
+ * heavy sentence: a `from 10.0.0.0/8 lookup vpn` on a router whose bindings all
+ * live in 192.168.1.0/24 outranks nothing, and neither does an `iif wg0` rule
+ * no LAN address will ever arrive on. So the selector is asked what it covers.
+ *
+ * `fwmark` is deliberately not narrowing. A marked packet from a bound client
+ * is exactly the case the accusation is right about.
+ */
+function couldReach(one, managed) {
+	if (!length(one.cidr))
+		return (!length(one.iif) && !length(one.oif));
+
+	let parts = match(one.cidr, /^([0-9.]+)\/([0-9]+)$/);
+
+	if (!parts)
+		return false;
+
+	// Canonicalised first: `wans.contains` compares network forms, and a rule
+	// written by hand as `from 10.9.0.99/24` would otherwise match nothing.
+	let block = wans.network(parts[1], int(parts[2]));
+
+	for (let host in managed) {
+		if (wans.contains(block, host))
+			return true;
+	}
+
+	return false;
+}
+
+/**
+ * The rules read before every rule this daemon writes, which could take
+ * traffic from an address it has placed.
+ *
+ * A different question from `bands.foreign`, and both are worth answering.
+ * `foreign` is "somebody else wrote inside my numbers", which is a mistake to
+ * go and fix. This is "somebody else's rule wins over mine", which is the fault
+ * that leaves every surface looking correct: the bindings read as applied, the
+ * dashboard is green, and the traffic leaves by another WAN.
+ *
+ * Counted over the whole table rather than the page, because a reader looking
+ * for it in fifteen hundred rows will not find it.
+ *
+ * With nothing placed yet, preference alone decides for any rule not narrowed
+ * to a wire. That is the pre-flight case - a readiness check on a router with
+ * no bindings on it - and answering "nothing outranks you" there would be true
+ * of the moment and useless as a warning.
+ */
+function outrankingOf(placed, ctx) {
+	let out = { count: 0, below: ctx.low, rules: [] };
+
+	if (ctx.low < 1)
+		return out;
+
+	let managed = [];
+
+	for (let entry in placed) {
+		let owner = entry.verdict.owner;
+
+		if (owner != 'manual' && owner != 'client')
+			continue;
+
+		let host = length(entry.rule.cidr) ? wans.hostAddress(entry.rule.cidr) : null;
+
+		if (host != null)
+			push(managed, host);
+	}
+
+	for (let entry in placed) {
+		let one = entry.rule;
+
+		if (!competitor(entry.verdict.owner) || one.pref >= ctx.low)
+			continue;
+
+		let reaches = length(managed)
+			? couldReach(one, managed)
+			: (!length(one.iif) && !length(one.oif));
+
+		if (!reaches)
+			continue;
+
+		out.count = out.count + 1;
+
+		if (length(out.rules) < OUTRANKING_SAMPLES)
+			push(out.rules, { pref: one.pref, text: printedRule(one) });
+	}
+
+	return out;
+}
+
+/**
  * The whole answer to the `rules` verb.
  *
  * `read` false is the one thing this function is careful about above every
@@ -899,10 +1067,17 @@ export function report(input) {
 		if (type(one) != 'object' || !(one.table > 0))
 			continue;
 
+		let ipv4 = (type(one.ipv4) == 'object') ? one.ipv4 : {};
+		let addr = (type(ipv4.addr) == 'string') ? ipv4.addr : '';
+
 		tableOwner[key(one.table)] = {
 			name: text(one.name),
-			address: (type(one.ipv4) == 'object' && type(one.ipv4.addr) == 'string')
-				? one.ipv4.addr
+			address: addr,
+
+			// The network, for netifd's `to` rule on a wired WAN: it names the
+			// whole subnet where a PPPoE session names one peer.
+			network: (length(addr) && type(ipv4.mask) == 'int')
+				? wans.network(addr, ipv4.mask)
 				: ''
 		};
 	}
@@ -961,6 +1136,11 @@ export function report(input) {
 	}
 
 	bands.foreign = foreignInBands;
+
+	// Deliberately not set on the `read: false` reply above: a caller that
+	// cannot tell "nothing outranks you" from "nobody could look" would
+	// report a router with an unreadable rule table as a clean one.
+	bands.outranking = outrankingOf(placed, ctx);
 
 	// netifd's three rules per routing table become one row. They are the
 	// router routing itself and there is nothing to decide about them

@@ -683,6 +683,11 @@ for (let row in seen.rules) {
 
 check('the monitor knows whose they are', localRows, 4);
 
+// And does not count them against itself. Four rules with a destination and no
+// source, numbered below every binding, are exactly the shape a preference-only
+// reader accuses - and this daemon wrote all four of them.
+check('and does not report its own escapes as outranking it', seen.bands.outranking.count, 0);
+
 // Switched off is a state, not an absence: the band has to end up empty.
 let off = service.settingsSet({ lan_local: false });
 check('the setting is accepted', off.ok, true);
@@ -742,6 +747,16 @@ check('one row per interface netifd routes', collapsedRows, 500);
 says('and it says how many rules it stands for', seenAll.rules[3].selector ?? '', /3 rules for p/);
 
 // The whole reply, at the size that matters, has to fit in a ubus message.
+// Fifteen hundred rules the router wrote for itself, five hundred of them
+// below the band this daemon numbers in. Zero on both of the two grounds this
+// count rests on, which is worth having separately: they are netifd's by shape,
+// and each of them selects one PPPoE peer's own address, so none could carry a
+// bound client's traffic even if its owner had been mistaken. The shape half is
+// where it can be seen failing - `wanbind-rules.uc`, on a router with nothing
+// placed yet, where there is no address to measure against and the count rises
+// from four to six the moment netifd's rules are misread.
+check('the router routing itself outranks nothing', seenAll.bands.outranking.count, 0);
+
 check('the reply fits inside the message limit', length(sprintf('%J', seenAll)) < 524288, true);
 
 // Paging. The rows are sorted and collapsed before anything is dropped, so a

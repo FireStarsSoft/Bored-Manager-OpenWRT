@@ -46,7 +46,7 @@ let ruleset = [
 	// and netlink answers with nothing at all, which is why it is written here
 	// exactly as the kernel hands it back.
 	{ priority: 10000, src: '203.0.113.10/32', table: 10000, action: 1 },
-	{ priority: 20000, dst: '203.0.113.10/32', table: 10000, action: 1 },
+	{ priority: 20000, dst: '203.0.113.0/24', table: 10000, action: 1 },
 	{ priority: 90000, table: 10000, action: 1 },
 
 	// And for one PPPoE session.
@@ -63,6 +63,23 @@ let ruleset = [
 	// An instance: one seated client and the fail-closed catch-all beneath it.
 	{ priority: 20500, src: '10.9.0.80/32', table: 10002, action: 1 },
 	{ priority: 30000, src: '10.9.0.0/24', table: 253, action: 1 },
+
+	// A LAN-local escape: this daemon's own, `to <LAN> lookup main`, numbered
+	// from local_pref_base. It is read before every binding on purpose, so a
+	// bound machine can still reach the printer beside it.
+	{ priority: 18000, dst: '10.9.0.0/24', table: 254, action: 1 },
+
+	// Somebody else's, low enough to decide, and wide enough to cover an
+	// address this daemon has placed. This is the one the readiness card
+	// exists to name.
+	{ priority: 4000, src: '10.9.0.0/24', table: 10002, action: 1 },
+	// The same, with no selector at all - it takes everything, so it takes
+	// every bound address too. Over a table no interface owns, or it would
+	// be netifd's by shape.
+	{ priority: 4500, table: 900, action: 1 },
+	// And one nobody needs to hear about: a stranger's rule, but consulted
+	// after every priority this daemon writes.
+	{ priority: 31000, src: '10.9.0.0/24', table: 10002, action: 1 },
 
 	// Somebody else entirely, read before everything this daemon writes - and
 	// pointing at a table that can actually answer, so it really does decide.
@@ -122,6 +139,7 @@ function run(limit) {
 		collapse: false,
 		reasons: true,
 		band: { base: 19000, span: 1000, top: 19999, usable: true, reason: null },
+		local: { enabled: true, base: 18000, span: 64, top: 18063, usable: true, reason: null },
 		instances: instances,
 		bindings: bindings,
 		assignments: assignments,
@@ -168,7 +186,8 @@ check('netifd is credited with its six', byOwner.netifd, 6);
 check('the two in the one-to-one band are read as hand-placed', byOwner.manual, 2);
 check('the seated client is the instance', byOwner.client, 1);
 check('so is the fence beneath it', byOwner['catch-all'], 1);
-check('and two rules belong to nobody here', byOwner.foreign, 2);
+check('and five rules belong to nobody here', byOwner.foreign, 5);
+check('the LAN-local escape is this daemon\'s own', byOwner.local, 1);
 
 check('the binding is named', rowAt(out, 19000).id, 'desk');
 check('the client names its instance', rowAt(out, 20500).instance, 'home');
@@ -237,6 +256,91 @@ check('and returns only what was asked for', length(few.rules), 3);
 // Sorted before capping, or the cap would drop exactly the rules that win.
 check('keeping the ones the kernel reads first', few.rules[0].pref, 0);
 
+// --------------------------------------------------- what outranks the daemon
+
+// The count a readiness check reports, and the reason it is not arithmetic.
+// Four rules here are read before anything this daemon writes; two of them
+// could actually take traffic from an address it has placed, and two select
+// single addresses it has never heard of. Saying "four rules outrank your
+// bindings" would send somebody to delete rules that were deciding nothing.
+check('two of the low rules could take a bound address',
+	out.bands.outranking.count, 2);
+check('measured against the lowest priority this daemon writes',
+	out.bands.outranking.below, 19000);
+check('the lowest is named first', out.bands.outranking.rules[0].pref, 4000);
+check('written the way ip rule prints it',
+	out.bands.outranking.rules[0].text, 'from 10.9.0.0/24 lookup 10002');
+check('and a rule with no selector reads from all',
+	out.bands.outranking.rules[1].text, 'from all lookup 900');
+check('three samples at most, whatever the count',
+	length(out.bands.outranking.rules) <= 3, true);
+
+// The addresses this is measured against come off the rules themselves, not
+// off the sections handed in: a rule inside the band this daemon numbers in is
+// this daemon's whether or not a section still claims it, which is the whole
+// reason the band exists. So emptying `bindings` proves nothing - the rules at
+// 19000 and 19005 are still hand-placed and their addresses still count.
+let unclaimed = monitor.report({
+	limit: 0,
+	collapse: false,
+	reasons: false,
+	band: { base: 19000, span: 1000, top: 19999, usable: true, reason: null },
+	local: { enabled: true, base: 18000, span: 64, top: 18063, usable: true, reason: null },
+	instances: instances,
+	bindings: [],
+	assignments: [],
+	interfaces: interfaces
+});
+
+check('a rule in the band is still an address to protect', unclaimed.bands.outranking.count, 2);
+
+// A router this daemon has not written to yet, which is the state a readiness
+// check runs in. Nothing has been placed, so there is no address to measure
+// against and preference alone decides for any rule not pinned to a wire.
+// Answering "nothing outranks you" here would be true of the moment and
+// useless as a warning.
+//
+// This is also where netifd is proved. Its own rules sit at 10000 and 10001 -
+// below the band, selecting the interface's own address - and a classifier
+// that lost their shape would report this router as having six strangers
+// competing with bindings it does not have yet.
+rtnl.setRules([
+	{ priority: 0, table: 255, action: 1 },
+	{ priority: 32766, table: 254, action: 1 },
+	{ priority: 32767, table: 253, action: 1 },
+
+	{ priority: 10000, src: '203.0.113.10/32', table: 10000, action: 1 },
+	{ priority: 20000, dst: '203.0.113.0/24', table: 10000, action: 1 },
+	{ priority: 90000, table: 10000, action: 1 },
+
+	{ priority: 10001, src: '100.70.1.1/32', table: 10001, action: 1 },
+	{ priority: 20001, dst: '100.70.1.1/32', table: 10001, action: 1 },
+	{ priority: 90001, table: 10001, action: 1 },
+
+	{ priority: 4000, src: '10.9.0.0/24', table: 10002, action: 1 },
+	{ priority: 4500, table: 900, action: 1 },
+	{ priority: 5000, src: '10.9.0.99/32', table: 10002, action: 1 },
+	{ priority: 5001, src: '10.9.0.98/32', table: 900, action: 1 },
+	{ priority: 31000, src: '10.9.0.0/24', table: 10002, action: 1 }
+]);
+
+let fresh = monitor.report({
+	limit: 0,
+	collapse: false,
+	reasons: false,
+	band: { base: 19000, span: 1000, top: 19999, usable: true, reason: null },
+	local: { enabled: true, base: 18000, span: 64, top: 18063, usable: true, reason: null },
+	instances: instances,
+	bindings: [],
+	assignments: [],
+	interfaces: interfaces
+});
+
+check('with nothing placed, preference alone decides', fresh.bands.outranking.count, 4);
+check('and the router routing itself is not among them', owners(fresh).netifd, 6);
+
+rtnl.setRules(ruleset);
+
 // ------------------------------------------------- no answer is not an empty router
 
 rtnl.setRulesReadable(false);
@@ -246,6 +350,9 @@ let blind = run(0);
 check('a dump that failed is not a router with no rules', blind.read, false);
 check('and is not reported as a success', blind.ok, false);
 check('with nothing invented to fill it', length(blind.rules), 0);
+// The absence is the point: a caller that read a missing count as zero
+// would call a router whose rule table would not answer a clean one.
+check('and no verdict about what outranks it', exists(blind.bands, 'outranking'), false);
 
 rtnl.setRulesReadable(true);
 

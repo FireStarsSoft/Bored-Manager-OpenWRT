@@ -20,13 +20,22 @@ const LANS = [
 	{ name: 'iot',        device: 'br-iot',   address: '10.9.3.1' }
 ];
 
-// Where netifd's own three rules per routing table sit. Real numbers are
-// netifd's to choose and it does not promise them; what the daemon recognises
-// is the *shape* - the interface's own address to its table, traffic addressed
-// to it to its table, and one bare rule for what the router itself sends. These
-// bases keep all three clear of this package's own bands, so a fixture cannot
-// prove the classifier right by putting netifd's rules where it was going to
-// guess anyway.
+// Where netifd's own three rules per routing table sit.
+//
+// The real numbers are known - `iprule.h` in netifd, at the commit
+// `openwrt-src/package/network/config/netifd/Makefile` pins, defines
+// IPRULE_PRIORITY_ADDR 10000, IPRULE_PRIORITY_ADDR_MASK 20000 and
+// IPRULE_PRIORITY_NW 90000 + the interface index. The first two are *fixed*: a
+// router with thirty-four routed interfaces carries thirty-four rules at
+// preference 10000, which is what the reported screenshot showed.
+//
+// They are still not what the daemon reads. What it recognises is the *shape* -
+// the interface's own address to its table, traffic addressed to it to its
+// table, and one bare rule for what the router itself sends - because those
+// numbers are netifd's to change and the shape is not. The `+ n` below is a
+// fixture convenience that keeps every rule distinct in the stub's key; a
+// classifier that started reading these numbers would pass this fixture and
+// fail on a real router, so nothing here may look at them.
 const NETIFD_SRC_BASE = 10000;
 const NETIFD_DST_BASE = 20000;
 const NETIFD_OUT_BASE = 90000;
