@@ -2,12 +2,17 @@
  * The check that decides whether packages may be installed, and the job that
  * installs them.
  *
- * Four sources, one execution path. Whatever route the files took - pinned to
- * this module release, published on GitHub, carried in a bundle from the user's
- * own machine, or already sitting on the router - they end as an argument list
- * of verified files and a single `apk add --allow-untrusted`. That convergence
- * is deliberate: the interesting differences between the sources are about
- * *trust*, and they are settled before this file installs anything.
+ * Five sources, two doors. Three of them - pinned to this module release,
+ * carried in a bundle from the user's own machine, or already sitting on the
+ * router - stage a directory of verified files on the router and end at the
+ * same single `apk add --allow-untrusted`, because the differences between
+ * them are about *trust* and that is settled before this file installs
+ * anything. The other two - the latest release, fetched by the router, and
+ * the set the router ran before its last update - never reach that door: the
+ * router already trusts its own signed manifest and its own kept `previous`
+ * package set more than anything re-verified from this side, so this file
+ * asks it to run `update_apply`/`update_rollback` over ubus and reads the
+ * result back, rather than shelling out an `apk add` of its own.
  *
  * `apk upgrade` does not appear here and must never appear here, for the reason
  * `setup/install.ts` gives at length: the OpenWrt documentation warns that
@@ -23,8 +28,9 @@ import type { ModuleExecResult } from '@shared/modules'
 import { shQuote } from '@shared/shell'
 import type { OkResult } from '@shared/types'
 import type { JobItemSpec } from '../jobs'
+import { MIN_AGENT_RELEASE, releaseAtLeast } from './release'
 import { isRecord, textField } from '../util'
-import { agentCall, unwrap } from './client'
+import { needsPackageTarget, readPackageTarget, selectPackages } from './package-target'
 import {
   NOTHING_PINNED,
   PINNED_BASE,
@@ -32,7 +38,15 @@ import {
   PINNED_RELEASE,
   hasPinnedRelease
 } from './manifest'
-import { SAFE_ARCHIVE, ordered, stageBundle, stagePath, unstage } from './stage'
+import {
+  SAFE_ARCHIVE,
+  STAGE_DIR,
+  keepRollbackPoint,
+  ordered,
+  stageBundle,
+  stagePath,
+  unstage
+} from './stage'
 import {
   isInstallSource,
   type AgentRuntime,
@@ -40,29 +54,15 @@ import {
   type InstallSource,
   type StagedPackage
 } from './types'
+import {
+  describeGithub,
+  describePrevious,
+  updateDoorFor,
+  RESTART_GRACE_MS
+} from './update-door'
 
 const INSTALL_TIMEOUT_MS = 300_000
 const DOWNLOAD_TIMEOUT_MS = 180_000
-/**
- * How long to give the service before "not running" is treated as a failure.
- *
- * `bm-agent`'s postinst restarts it three seconds after apk returns, deferred
- * on purpose so that an update taken from the router can send its answer before
- * the process running it is replaced. Comfortably longer than that, because the
- * cost of waiting is a few seconds on a step nobody watches and the cost of not
- * waiting is an install that worked being reported as broken.
- */
-const RESTART_GRACE_MS = 6_000
-
-/**
- * The guard window the module asks `bmctl update` for.
- *
- * Its own default is 120 seconds, which has to cover the install, the schema
- * migration, the agent's deferred restart and this module reading the router
- * back before the confirm can be sent. Five minutes is comfortably inside what
- * the agent will accept and comfortably outside what any of that takes.
- */
-const GUARD_WINDOW_SEC = 300
 
 function clean(result: ModuleExecResult): string {
   return `${result.stderr || ''}\n${result.stdout || ''}`
@@ -113,23 +113,48 @@ function commonRefusal(runtime: AgentRuntime): ModuleCheckReport | null {
   return null
 }
 
+
 /**
- * What the four sources describe, before anything is fetched.
+ * What the five sources describe, before anything is fetched or applied.
  *
- * `pinned` and `github` change nothing at check time. `bundle` and `path` do
- * touch the router - one uploads and unpacks, the other reads a file - because
- * neither can be verified any other way, and finding out that a bundle is
- * corrupt after pressing Install is strictly worse than finding out now. The
- * report says which of the two happened.
+ * `pinned` decides everything from constants baked into this module build and
+ * makes no call to the router at all. `github` and `previous` do reach it -
+ * `update_check`, or a read of `update_status` - but only to ask a question;
+ * neither writes anything at check time, which is what `update_apply`/
+ * `update_rollback` are for once Install is actually pressed. `bundle` and
+ * `path` touch the router in a stronger sense - one uploads and unpacks, the
+ * other reads a file - because neither can be verified any other way, and
+ * finding out that a bundle is corrupt after pressing Install is strictly
+ * worse than finding out now; the report says which of the two happened.
  */
 async function describe(
   runtime: AgentRuntime,
   source: InstallSource,
   values: Record<string, unknown>
 ): Promise<{ ok: boolean; plan: FrozenInstallPlan | null; findings: ModuleCheckFinding[] }> {
-  const agent = runtime.deps.agent()
 
   if (source === 'pinned') {
+    // THE PINNED SET HAS TO CLEAR THE MODULE'S OWN FLOOR. `pin:packages`
+    // rewrites `manifest.ts` at each release and does not run until there is a
+    // tag to take hashes from, so between releases this constant names an
+    // older set than R17 admits. Installing it used to succeed - the download
+    // and the sha256 both pass, the job says done - and the very next
+    // readiness read then marks the router unusable, with the two
+    // self-service update doors refused because they need a usable agent. A
+    // refusal here is the honest answer: the packages this build pins are not
+    // ones it can drive.
+    if (hasPinnedRelease() && !releaseAtLeast(PINNED_RELEASE, MIN_AGENT_RELEASE)) {
+      return {
+        ok: false,
+        plan: null,
+        findings: [{
+          level: 'error',
+          label: `The pinned packages are ${PINNED_RELEASE}, below the ${MIN_AGENT_RELEASE} this module drives`,
+          detail: `Installing them would succeed and leave a router this module cannot manage. Use another source, or build a module whose pinned set was regenerated at ${MIN_AGENT_RELEASE} or newer.`
+        }]
+      }
+    }
+
     if (!hasPinnedRelease()) {
       return {
         ok: false,
@@ -138,13 +163,19 @@ async function describe(
       }
     }
 
+    const files = needsPackageTarget(PINNED_PACKAGES)
+      ? selectPackages(PINNED_PACKAGES, await readPackageTarget(runtime.deps))
+      : [...PINNED_PACKAGES]
+    if (!files.length) {
+      return { ok: false, plan: null, findings: [{ level: 'error', label: 'No pinned package matches the router architecture' }] }
+    }
     return {
       ok: true,
       plan: {
         source,
         release: PINNED_RELEASE,
         dir: '',
-        files: ordered(PINNED_PACKAGES.map((entry) => ({ ...entry }))),
+        files: ordered(files.map((entry) => ({ ...entry }))),
         base: PINNED_BASE
       },
       findings: [
@@ -157,51 +188,9 @@ async function describe(
     }
   }
 
-  if (source === 'github') {
-    if (!agent.usable) {
-      return {
-        ok: false,
-        plan: null,
-        findings: [
-          {
-            level: 'error',
-            label: 'This source needs an agent already installed',
-            detail:
-              (agent.problem ??
-                'There is no agent on this router yet, so nothing there can fetch and verify a release.') +
-              ' Install from the pinned release or a bundle first; after that this router can update itself.'
-          }
-        ]
-      }
-    }
+  if (source === 'github') return describeGithub(runtime)
 
-    if (!agent.canUpdate) {
-      return {
-        ok: false,
-        plan: null,
-        findings: [
-          {
-            level: 'error',
-            label: `The agent on this router is too old to update itself`,
-            detail: `It speaks version ${agent.apiVersion} of the module API and self-update arrived in 3. Install a newer release from a bundle, and after that it can look after itself.`
-          }
-        ]
-      }
-    }
-
-    return {
-      ok: true,
-      plan: { source, release: '', dir: '', files: [], base: '' },
-      findings: [
-        {
-          level: 'info',
-          label: 'The router does this one itself',
-          detail:
-            'It fetches the release manifest, checks the signature against the key it was built with, downloads each package and matches it against the hash in that manifest. The module only asks it to start and reports what it says.'
-        }
-      ]
-    }
-  }
+  if (source === 'previous') return describePrevious(runtime)
 
   if (source === 'bundle') {
     // Either the file input or the box beside it. A bundle is base64 text, so
@@ -246,10 +235,24 @@ export async function checkInstall(runtime: AgentRuntime, raw: unknown): Promise
   const refusal = commonRefusal(runtime)
   if (refusal) return refusal
 
+  // A CHECK IS NOT FREE WHILE A JOB IS RUNNING, which is why this refusal is
+  // here and not only on `applyInstall`. The staging directory is one slot on
+  // the runtime (`agent/types.ts`, `staged`), and the first thing this
+  // function does below is delete whatever is in it - so a second check
+  // started while an install job is still copying out of that directory takes
+  // the ground out from under it, and the job's own `apk add` would then run
+  // against a path its sha256 never covered. T85 found it.
+  if (runtime.deps.jobs.busy) {
+    return failedCheck(
+      'Another job is still running',
+      'Wait for it to finish - a check clears the staging directory the running job is installing from.'
+    )
+  }
+
   const values = (isRecord(raw) ? raw : {})
   const source = values.source
   if (!isInstallSource(source)) {
-    return failedCheck('Pick where the packages should come from', 'Choose one of the four sources.')
+    return failedCheck('Pick where the packages should come from', 'Choose one of the five sources.')
   }
 
   // Whatever a previous check left in tmpfs. Done before the new one so a user
@@ -270,7 +273,7 @@ export async function checkInstall(runtime: AgentRuntime, raw: unknown): Promise
   runtime.staged = plan.dir || null
 
   const agent = runtime.deps.agent()
-  if (agent.installed && source !== 'github') {
+  if (agent.installed && source !== 'github' && source !== 'previous') {
     findings.push({
       level: 'info',
       label: `Replacing the agent this router already has (${agent.release})`,
@@ -291,6 +294,10 @@ export async function checkInstall(runtime: AgentRuntime, raw: unknown): Promise
     findings.push({ level: 'pass', label: 'Ask the router to update itself' })
   }
 
+  if (source === 'previous') {
+    findings.push({ level: 'pass', label: 'Ask the router to go back to its previous packages' })
+  }
+
   if (hasBlockingFinding(findings)) return { ok: false, findings }
 
   return {
@@ -300,118 +307,17 @@ export async function checkInstall(runtime: AgentRuntime, raw: unknown): Promise
   }
 }
 
-/** One `apk add` over everything, so apk resolves the set against itself. */
+/** Resolve the set together and replace its files even when the version is unchanged. */
 function installCommand(files: readonly string[]): string {
-  return `apk add --allow-untrusted ${files.map(shQuote).join(' ')}`
+  return `apk add --allow-untrusted --force-reinstall ${files.map(shQuote).join(' ')}`
 }
+
 
 function jobItems(runtime: AgentRuntime, plan: FrozenInstallPlan): JobItemSpec[] {
   const deps = runtime.deps
   const items: JobItemSpec[] = []
 
-  if (plan.source === 'github') {
-    items.push({
-      name: 'Ask the router to update itself',
-      run: async () => {
-        // The router does the fetching, the signature check and the install; it
-        // also arms its own guard around the whole thing. Repeating any of that
-        // here would be a second implementation of the part that has to be
-        // right, running on the side of the connection that cannot be trusted
-        // to survive it.
-        // The guard window is named rather than left at the router's own 120
-        // seconds. Everything that has to happen before the confirm - the
-        // install, the migration, the deferred restart of the agent, and this
-        // module reading the router back - has to fit inside it, and on a slow
-        // router with a large configuration it did not.
-        const result = await deps.ctx.exec(`bmctl update --json --timeout ${GUARD_WINDOW_SEC}`, {
-          timeoutMs: INSTALL_TIMEOUT_MS
-        })
-        if (result.code !== 0) {
-          throw new Error(`the router refused the update: ${clean(result)}`)
-        }
-      }
-    })
-
-    // The step that makes the update stick.
-    //
-    // `bmctl update` arms a commit-confirm guard around the whole thing and
-    // then deliberately leaves it armed - at a console it prints "run `bmctl
-    // config confirm` to keep this, or leave it and the router restores
-    // snapshot X on its own". That is exactly right for a person at a
-    // terminal, and exactly wrong for a job nobody is watching: the countdown
-    // ran out, the router put back the configuration it had before the update
-    // and reloaded its network, and the module read the update as having
-    // succeeded because apk had said so. The packages stay installed either
-    // way - `bmctl rollback` is the command that undoes those - so what a user
-    // lost was their configuration rather than the release.
-    //
-    // So the router is read back first - the guard is only worth confirming if
-    // what it is guarding actually works - and confirmed after. A confirm that
-    // fails is a warning rather than a failure: the update itself landed, and
-    // what happens next is the router restoring on its own, which is the safe
-    // direction and is what the guard is for.
-    items.push({
-      name: 'Read the router back and keep the change',
-      run: async (): Promise<void | { warning: string }> => {
-        // Waited out rather than probed into. `bm-agent`'s postinst backgrounds
-        // its own restart a few seconds after apk returns - deferred so that an
-        // update taken from the router can answer before the process running it
-        // is replaced - so the object disappears at a moment this side cannot
-        // see coming. Probing first would as often as not be answered by the
-        // process the update just replaced, and the confirm a moment later
-        // would land in the gap.
-        await new Promise((resolve) => setTimeout(resolve, RESTART_GRACE_MS))
-
-        let next = await deps.reprobe()
-
-        if (!next.agent.running) {
-          await new Promise((resolve) => setTimeout(resolve, RESTART_GRACE_MS))
-          next = await deps.reprobe()
-        }
-
-        if (!next.agent.installed || !next.agent.running) {
-          throw new Error(
-            'the router updated itself and its agent is not answering afterwards. The packages ' +
-              'stay installed; what the guard will do is put back the configuration the router ' +
-              'had before and reload its network. `bmctl rollback` at a router shell is what ' +
-              'puts the previous packages back.'
-          )
-        }
-
-        // One call, the way `guardedJobs` confirms its own. Reaching this item
-        // at all is the proof that matters: the update landed and the router is
-        // answering over a connection that is evidently still carrying
-        // commands. An agent too old to have a guard answers this the same way
-        // it answers everything else it does not have, and that is not a
-        // failure either - there was nothing counting down.
-        const confirm = (): Promise<{ ok: boolean; error: string | null }> =>
-          agentCall({ ctx: deps.ctx, capability: deps.agent }, 'guard_confirm').then(unwrap)
-
-        let kept = await confirm()
-
-        // Once more, because the only thing this call is racing is a restart
-        // that takes a second or two. A single attempt that lands in it leaves
-        // the router undoing an update this side just reported as done.
-        if (!kept.ok) {
-          await new Promise((resolve) => setTimeout(resolve, RESTART_GRACE_MS))
-          kept = await confirm()
-        }
-
-        if (!kept.ok) {
-          return {
-            warning:
-              `${next.agent.release} is installed and stays installed, but the guard the update ` +
-              `armed was not confirmed: ${kept.error ?? 'the agent did not answer'}. Unless ` +
-              '`bmctl config confirm` is run on the router, it will put back the configuration ' +
-              'it had before the update - network, firewall, dhcp and this module\'s own - and ' +
-              'reload those services, within the guard\'s timeout.'
-          }
-        }
-      }
-    })
-
-    return items
-  }
+  if (plan.source === 'github' || plan.source === 'previous') return updateDoorFor(runtime, plan.source)
 
   // Downloaded at apply time, never at check time: a check that changes nothing
   // is the promise every other check on this module makes.
@@ -424,7 +330,7 @@ function jobItems(runtime: AgentRuntime, plan: FrozenInstallPlan): JobItemSpec[]
           { timeoutMs: 15_000 }
         )
         const dir = (result.stdout || '').trim().split(/\r?\n/)[0] ?? ''
-        if (!/^\/tmp\/bm-stage\.[A-Za-z0-9]{6,}$/.test(dir)) {
+        if (!STAGE_DIR.test(dir)) {
           throw new Error('could not make a temporary directory on the router')
         }
         runtime.staged = dir
@@ -488,6 +394,16 @@ function jobItems(runtime: AgentRuntime, plan: FrozenInstallPlan): JobItemSpec[]
     }
   })
 
+  // Only for the two sources that staged into one: `bmctl stash` takes a
+  // `/tmp/bm-stage.XXXXXX` directory of archives and a `path` install names
+  // files wherever the operator left them. `stage.ts` says the rest.
+  if (plan.source === 'pinned' || plan.source === 'bundle') {
+    items.push({
+      name: 'Keep the installed package set',
+      run: () => keepRollbackPoint(deps, runtime.staged ?? plan.dir)
+    })
+  }
+
   items.push({
     name: 'Read the router back',
     run: async () => {
@@ -531,7 +447,7 @@ export function applyInstall(runtime: AgentRuntime, raw: unknown): OkResult {
   }
 
   const plan = taken.payload
-  if (plan.source !== 'github' && !plan.files.length) {
+  if (plan.source !== 'github' && plan.source !== 'previous' && !plan.files.length) {
     return { ok: false, error: 'that plan installs nothing - check again' }
   }
 
@@ -539,7 +455,9 @@ export function applyInstall(runtime: AgentRuntime, raw: unknown): OkResult {
   const label =
     plan.source === 'github'
       ? 'Update the router packages from GitHub'
-      : `Install ${plan.files.length} router package(s)${plan.release ? ` (${plan.release})` : ''}`
+      : plan.source === 'previous'
+        ? 'Go back to the packages this router ran before its last update'
+        : `Install ${plan.files.length} router package(s)${plan.release ? ` (${plan.release})` : ''}`
 
   let jobId: string
   try {

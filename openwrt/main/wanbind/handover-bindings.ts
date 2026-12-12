@@ -143,7 +143,18 @@ async function sendBatch(
   batch: Array<{ record: DirectBindingRecord; id: string; spec: WanbindBindSpec }>,
   alive: () => boolean
 ): Promise<AgentCallResult<WanbindBindManyReply>> {
-  const reply = await wanbindBindMany(deps, batch.map((one) => one.spec))
+  // Sent with `guard:'off'`, deliberately. Every spec in a batch carries the
+  // numbers the rule already standing on the router was written at (see the
+  // note on `pending.push` in `handOverBindings`), so this call restates a
+  // configuration the daemon already stands behind rather than changing one.
+  // Arming a guard around a restatement would still put it back, two minutes
+  // later, if the confirm that follows an ordinary write did not land - and
+  // this call is not inside a job (`guardedJobs` confirms what a JOB armed;
+  // a tick is not one), so under the router's `auto` policy that would be a
+  // countdown nobody here is going to confirm. `guard:'off'` skips the arm
+  // entirely rather than leaning on `client.ts`'s own auto-confirm for a
+  // write that gains nothing from being guarded in the first place.
+  const reply = await wanbindBindMany({ ...deps, guard: () => 'off' }, batch.map((one) => one.spec))
 
   if (reply.ok && reply.data && reply.data.ok !== false) return reply
   if (batch.length < 2 || !alive()) return reply

@@ -1,0 +1,17 @@
+{
+	"bm.status.config": [
+		"package",
+		"read",
+		"sections",
+		"type"
+	],
+	"bm.status.info": [
+		"apiVersion",
+		"dataSchema",
+		"features",
+		"featuresRead",
+		"methods",
+		"provides",
+		"services"
+	]
+}

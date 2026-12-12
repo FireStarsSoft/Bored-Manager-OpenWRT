@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "role": "scale",
+  "name": "bm-scale-s500",
+  "host": "127.0.0.1",
+  "port": 2222,
+  "rigRoot": "/home/<user>/bm-rig",
+  "http": "http://127.0.0.1:18080"
+}

@@ -1,0 +1,10 @@
+[
+  {
+    "label": "same-version app install skips replacing package files when force-reinstall is removed",
+    "file": "openwrt/main/agent/install.ts",
+    "find": "return `apk add --allow-untrusted --force-reinstall ${files.map(shQuote).join(' ')}`",
+    "replace": "return `apk add --allow-untrusted ${files.map(shQuote).join(' ')}`",
+    "probe": "tests/unit/openwrt-agent.test.ts",
+    "expect": "bundle reinstall replaces files"
+  }
+]

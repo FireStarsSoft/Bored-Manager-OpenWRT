@@ -1,0 +1,47 @@
+[
+  {
+    "label": "Child query changes never reach the Services address",
+    "file": "packages/bm-ui/src/api/host.ts",
+    "find": "  postHost('replace-query', { route, previous })\n",
+    "replace": "",
+    "probe": "packages/bm-ui/src/app/luci.test.tsx",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "sends query replacements to the host with their preceding route, preserving unrelated keys"
+  },
+  {
+    "label": "Host query replacement clears an unrelated editor's dirty state",
+    "file": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/open.js",
+    "find": "   route = data.route;\n",
+    "replace": "   dirty = false; route = data.route;\n",
+    "probe": "packages/ci/ui/luci-host.test.mjs",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "replaces only the current query without a history entry or losing dirty state"
+  },
+  {
+    "label": "Query replacement can navigate to another page without the dirty guard",
+    "file": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/open.js",
+    "find": "data.previous !== route || data.route.split('?')[0] !== route.split('?')[0]",
+    "replace": "data.previous !== route",
+    "probe": "packages/ci/ui/luci-host.test.mjs",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "rejects query messages from another origin/window and stale or cross-page replacements"
+  },
+  {
+    "label": "Stale query messages can undo an accepted same-page history change",
+    "file": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/open.js",
+    "find": "data.previous !== route || data.route.split('?')[0] !== route.split('?')[0]",
+    "replace": "data.route.split('?')[0] !== route.split('?')[0]",
+    "probe": "packages/ci/ui/luci-host.test.mjs",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "rejects query messages from another origin/window and stale or cross-page replacements"
+  },
+  {
+    "label": "Paged table ignores query restoration while it stays mounted",
+    "file": "packages/bm-ui/src/app/usePagedSource.ts",
+    "find": "    window.addEventListener('hashchange', restore)\n",
+    "replace": "",
+    "probe": "packages/bm-ui/src/app/luci.test.tsx",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "restores paged queries from host history and cancels a pending filter debounce"
+  }
+]

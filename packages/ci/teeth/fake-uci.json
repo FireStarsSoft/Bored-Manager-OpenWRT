@@ -1,0 +1,138 @@
+[
+	{
+		"label": "the shared fake committing a package the cursor never loaded - D47, and the reason this fake was rebuilt",
+		"file": "packages/ci/fakes/uci.uc",
+		"find": "\t\tcommit: function(config) {\n\t\t\tif (!exists(held, config))\n\t\t\t\treturn null;",
+		"replace": "\t\tcommit: function(config) {\n\t\t\tif (false)\n\t\t\t\treturn null;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "A CURSOR THAT HAS LOADED NOTHING COMMITS NOTHING (uci.c:1585-1586)"
+	},
+	{
+		"label": "save() resolving a package over nothing, so a write with no load behind it reports delta records it never wrote",
+		"file": "packages/ci/fakes/uci.uc",
+		"find": "\t\t\treturn exists(held, config) ? true : null;",
+		"replace": "\t\t\treturn true;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "nor saves"
+	},
+	{
+		"label": "revert() reverting a package this cursor never loaded",
+		"file": "packages/ci/fakes/uci.uc",
+		"find": "\t\trevert: function(config) {\n\t\t\tif (!exists(held, config))\n\t\t\t\treturn null;",
+		"replace": "\t\trevert: function(config) {\n\t\t\tif (false)\n\t\t\t\treturn null;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "nor reverts"
+	},
+	{
+		"label": "load() keeping the stale copy instead of discarding it - the F06 line, uci.c:431-436",
+		"file": "packages/ci/fakes/uci.uc",
+		"find": "\t\t\tloadCount++;\n\n\t\t\tdelete view[config];\n\t\t\theld[config] = true;",
+		"replace": "\t\t\tloadCount++;\n\n\t\t\theld[config] = true;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "and load() on the kept one discards the stale copy (uci.c:397-401)"
+	},
+	{
+		"label": "unload() answering null for a package that was not loaded, where uci answers false - a difference only a type-aware check sees",
+		"file": "packages/ci/fakes/uci.uc",
+		"find": "\t\t\tlet was = exists(held, config);",
+		"replace": "\t\t\tlet was = exists(held, config) ? true : null;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "unload of a package this cursor never loaded is FALSE, not null"
+	},
+	{
+		"label": "unload() dropping the frozen copy but leaving the package in the loaded list, so a commit after it still lands",
+		"file": "packages/ci/fakes/uci.uc",
+		"find": "\t\t\tdelete view[config];\n\t\t\tdelete held[config];\n\n\t\t\treturn was;",
+		"replace": "\t\t\tdelete view[config];\n\n\t\t\treturn was;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "AND THE COMMIT REFUSES AGAIN - unload really took it out of the list"
+	},
+	{
+		"label": "set(..., '') storing the empty string instead of deleting the option - the pre-F02 shape",
+		"file": "packages/ci/fakes/uci.uc",
+		"find": "\t\tif (b === '')\n\t\t\treturn doDelete(config, section, a);",
+		"replace": "\t\tif (false)\n\t\t\treturn doDelete(config, section, a);",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "and set(..., '') DELETES it (uci.c:964-965)"
+	},
+	{
+		"label": "the whole-package read numbering every section 0 instead of its file position",
+		"file": "packages/ci/fakes/uci.uc",
+		"find": "\t\t\t\t\tall[p.order[i]] = convert(p.sections[p.order[i]], i);",
+		"replace": "\t\t\t\t\tall[p.order[i]] = convert(p.sections[p.order[i]], 0);",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "with .index counting up"
+	},
+	{
+		"label": "changes() answering a package nothing ever created, where uci_load fails and the answer is null",
+		"file": "packages/ci/fakes/uci.uc",
+		"find": "\t\tchanges: function(config) {\n\t\t\tif (type(config) != 'string' || !known(config))",
+		"replace": "\t\tchanges: function(config) {\n\t\t\tif (type(config) != 'string')",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "and neither will its changes"
+	},
+	{
+		"label": "foreach handing the callback no .index, so a filtered walk reports position among the MATCHES rather than in the file",
+		"file": "packages/ci/fakes/uci.uc",
+		"find": "\t\t\t\tif (fn(convert(one, i)) === false)",
+		"replace": "\t\t\t\tif (fn(convert(one, -1)) === false)",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "the file position rides along"
+	},
+	{
+		"label": "the conversion counter never moving, which is what makes [K3] - a walk that converts only its own type - unmeasurable",
+		"file": "packages/ci/fakes/uci.uc",
+		"find": "\tconversionCount++;",
+		"replace": "\tconversionCount += 0;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "AND CONVERTED NOTHING ELSE - 25 direct sections cost nothing"
+	},
+	{
+		"label": "check-layering refuses a probe that attaches a double of a module packages/ci/fakes provides and says nothing about it",
+		"file": "packages/ci/probes/api/uci.uc",
+		"find": "check('the fake filesystem is attached', fsApi.attach({ fs: disk }), true);",
+		"replace": "check('the fake filesystem is attached', fsApi.attach({ fs: disk }), true);\nuci.attach({ uloop: { timer: function(ms, cb) { return null; } } });",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "installs a uloop of its own on an attach() seam"
+	},
+	{
+		"label": "check-layering refuses a declaration that names a module the probe does not double",
+		"file": "packages/ci/probes/api/uci.uc",
+		"find": "// OWN DOUBLE, NOT THE SHARED FAKE (uci): a uci that answers a section no probe wrote is the only way to see that a refused attach left the working one in place, and the shared fake is the working one",
+		"replace": "// OWN DOUBLE, NOT THE SHARED FAKE (rtnl): a uci that answers a section no probe wrote is the only way to see that a refused attach left the working one in place, and the shared fake is the working one",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "but attaches no rtnl of its own"
+	},
+	{
+		"label": "check-layering refuses a declaration that is a word rather than a sentence",
+		"file": "packages/ci/probes/api/uci.uc",
+		"find": "// OWN DOUBLE, NOT THE SHARED FAKE (uci): a uci that answers a section no probe wrote is the only way to see that a refused attach left the working one in place, and the shared fake is the working one",
+		"replace": "// OWN DOUBLE, NOT THE SHARED FAKE (uci): because it is",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "a declaration carries a sentence saying what this file's double does"
+	},
+	{
+		"label": "check-layering refuses a marker that is prose about the rule rather than an instance of it",
+		"file": "packages/ci/probes/api/uci.uc",
+		"find": "// OWN DOUBLE, NOT THE SHARED FAKE (uci): a uci that answers a section no probe wrote is the only way to see that a refused attach left the working one in place, and the shared fake is the working one",
+		"replace": "// The gate wants a line reading OWN DOUBLE, NOT THE SHARED FAKE (uci): a uci that answers a section no probe wrote is the only way to see that a refused attach left the working one in place, and the shared fake is the working one",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "is not the first thing on its comment line"
+	},
+	{
+		"label": "check-layering refuses the double again once its declaration is deleted - the hole F02 shipped with, where drivesShared exempted this file whatever the header said",
+		"file": "packages/ci/probes/api/uci.uc",
+		"find": "// OWN DOUBLE, NOT THE SHARED FAKE (uci): a uci that answers a section no probe wrote is the only way to see that a refused attach left the working one in place, and the shared fake is the working one",
+		"replace": "// The reason used to be written here.",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "installs a uci of its own on an attach() seam"
+	},
+	{
+		"label": "check-layering refuses a double attached AFTER the shared fake and never put back - order is the whole of the temporary-swap carve-out",
+		"file": "packages/ci/probes/api/uci.uc",
+		"find": "check('a single stored scalar counts as a one-member list', render.same('a', [ 'a' ]), true);\n\nreport();",
+		"replace": "check('a single stored scalar counts as a one-member list', render.same('a', [ 'a' ]), true);\n\nfsApi.attach({ fs: { readText: function(p) { return null; } } });\n\nreport();",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "installs a fs of its own on an attach() seam"
+	}
+]

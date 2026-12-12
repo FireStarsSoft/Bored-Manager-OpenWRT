@@ -26,9 +26,12 @@ export {
   WANBIND_OBJECT,
   agentCall,
   featureRefusal,
+  guardArgs,
   hasFeature,
   missingFeature,
+  objectApi,
   objectCall,
+  pagingOf,
   unwrap,
   type AgentCallResult,
   type AgentDeps,
@@ -44,13 +47,11 @@ export {
 } from './capacity'
 export {
   poolAction,
-  poolCarriers,
   poolCheck,
   poolCreate,
   poolDelete,
   poolInfo,
   poolReconcile,
-  poolSessions,
   poolSet,
   poolSettingsGet,
   poolSettingsSet,
@@ -92,18 +93,13 @@ export {
   // The 2.4.0 contract, and the only one: the module asks the daemon and
   // writes nothing itself.
   wanbindBind,
-  wanbindBindings,
   bindManyBytes,
   wanbindBindMany,
   wanbindUnbind,
   wanbindUnbindMany,
-  wanbindAssignments,
-  wanbindWaiting,
-  wanbindLayout,
   // Neither of these exists in the older file, so they take their plain names:
   // writing the main section, and the interface list the forms open on.
   wanbindSettingsSet,
-  wanbindWans,
   // The five that move one client between WANs, and the two that ask the
   // daemon to reconcile or to take everything off. They were the older file's
   // until this release; they are the same ubus methods and this is now the
@@ -116,7 +112,36 @@ export {
   wanbindFlush
 } from './wanbind-api'
 export {
+  AGENT_GUARD_API,
+  AGENT_PAGING_API,
+  PPPOE_GUARD_API,
+  PPPOE_PAGING_API,
+  WANBIND_GUARD_API,
+  WANBIND_PAGING_API
+} from './contract'
+// Every list, walked to the end of it (T72). There is no single-page wrapper
+// beside these any more: the seven that existed were each a second way to ask
+// one question whose only remaining property was that it answered it WRONG on
+// a router with more than five hundred rows, so T73's own review took them out
+// rather than leave the shorter name within reach.
+export { MAX_PAGES, PAGE_LIMIT, type PageWalk, type WalkOptions } from './paging'
+export {
+  agentDevicesAll,
+  agentInterfacesAll,
+  poolCarriersAll,
+  poolSessionsAll,
+  wanbindAssignmentsAll,
+  wanbindBindingsAll,
+  wanbindEventsAll,
+  wanbindLayoutAll,
+  wanbindWaitingAll,
+  wanbindWansAll,
+  type WanbindEvent,
+  type WanbindEventsReply
+} from './lists'
+export {
   WANBIND_API,
+  WANBIND_VERDICT_API,
   type WanbindAssignment,
   type WanbindBindManyReply,
   type WanbindBindSpec,
@@ -140,6 +165,8 @@ export type {
   WanbindWaitingReply
 } from './wanbind-monitor-types'
 
+export { MIN_AGENT_RELEASE, releaseAtLeast } from './release'
+
 export {
   TUNE_AGENT_RELEASE,
   agentAtLeast,
@@ -161,3 +188,4 @@ export {
   type PinnedPackage
 } from './manifest'
 export { INSTALL_SOURCES, isInstallSource, type AgentDomainDeps, type InstallSource } from './types'
+export { isPageQuery, pageQuery, uiPage, hasUiProjection, legacyPage } from './ui-page'

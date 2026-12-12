@@ -14,13 +14,13 @@
 // that seated two people on one line by accident would be a far worse failure
 // than one that refused to seat anybody.
 
-import { seed } from 'fs';
+import { readfile, seed, unlink } from 'fs';
 import { cursor } from 'uci';
 import * as rtnl from 'rtnl';
 
-import * as cfg from 'bm.wanbind.config';
-import * as engine from 'bm.wanbind.engine';
-import * as reconcile from 'bm.wanbind.reconcile';
+import * as cfg from 'bm.wanbind.ctl.config';
+import * as engine from 'bm.wanbind.ctl.engine';
+import * as reconcile from 'bm.wanbind.ctl.reconcile';
 
 import { check, report, says } from 'probe';
 
@@ -155,9 +155,17 @@ function sectionFor(id) {
 	return null;
 };
 
-/** A fresh engine over the current configuration, and a pass. */
-function runFresh(id, now, reserved) {
-	rtnl.setRules([]);
+/**
+ * A fresh engine over the current configuration, and a pass.
+ *
+ * `preRules` is what the router is already holding when the pass starts. It has
+ * to be applied HERE, between the reset and the pass, because a caller that sets
+ * rules before calling this has them wiped by the reset on the first line - so
+ * the pass never saw them, and every assertion about what it did with them held
+ * for the wrong reason.
+ */
+function runFresh(id, now, reserved, preRules) {
+	rtnl.setRules(type(preRules) == 'array' ? preRules : []);
 	rtnl.setRulesReadable(true);
 
 	let st = engine.create(sectionFor(id));
@@ -304,6 +312,36 @@ let scoped = runFresh('scoped', 4000);
 
 check('a scoped instance seats only what is inside it', scoped.out.bound, 2);
 check('and the kernel holds two client rules', seats(), 2);
+
+// ------------------------------------- and the DHCP hotplug path, which is the
+// one that answers FIRST and runs on every single lease.
+//
+// `run()` decides membership three ways - the LAN's subnet, the instance's own
+// address range, and the addresses a hand-placed binding reserves. `lease()`
+// applied ONE of them, the subnet, and `st.lanCidr` is the whole LAN. So every
+// lease for an address the operator had deliberately scoped OUT of the pool was
+// seated on a pool WAN with a rule at this instance's priority - and `lease()`
+// asks for no pass, so the correction waited for the periodic timer, up to
+// `interval` seconds, every single time. This is the highest-frequency surface
+// the package publishes and it had no probe.
+let scopedSeats = seats();
+
+let outside = reconcile.lease(scoped.st,
+	{ action: 'add', mac: 'aa:bb:cc:00:9f:01', ip: '10.9.0.150' }, { now: 4100 });
+
+check('a lease outside the instance\'s range is not seated', outside.ok, false);
+says('and says why', outside.reason, /outside the range this instance hands out/);
+check('and no rule was written for it', seats(), scopedSeats);
+
+// While an address inside the range is still seated, which is what keeps the
+// line above from being satisfied by a fast path that now seats nobody at all.
+// .101 and .102 are the range and both are already taken by the pass above, so
+// this asserts the refusal is about the RANGE and not about the address: an
+// address inside the LAN and inside no range at all is what `unscoped` gets.
+let stillWorks = reconcile.lease(scoped.st,
+	{ action: 'add', mac: 'aa:bb:cc:00:00:01', ip: '10.9.0.101' }, { now: 4110 });
+
+check('while an address inside it is still answered for', stillWorks.ok, true);
 // The addresses are the claim. Which of the three WANs each of them landed on
 // is the pool order's business, and pinning it here would make this probe fail
 // the next time somebody changes how a free WAN is chosen - which is a decision
@@ -388,10 +426,33 @@ check('while the other three are seated', reserved.out.bound, 3);
 check('and it is not sitting in the queue either', length(reserved.st.waiting), 0);
 check('the pool has nothing left over', length(reserved.st.freeWans), 0);
 
+// And the same guard on the hotplug path. `fillQueue` builds `st.reservedMacs`
+// so an instance keeps its hands off an address a one-to-one binding decides -
+// the binding's rule sits below this instance's whole range, so the kernel
+// reaches it first and a client rule under it steers nothing while holding a
+// WAN open that nobody can use. `lease()` never read it, so a lease event for
+// the bound device took a pool line anyway.
+// A seat freed first. This pool is full - the line above asserts exactly that,
+// `length(reserved.st.freeWans) == 0` - and with no free WAN `engine.bind` gives
+// up before it reaches `netlink.add`, so the two rule assertions below held
+// whether the reserved guard existed or not. Only the `action` one had teeth.
+engine.unbind(reserved.st, 'aa:bb:cc:00:00:01');
+
+let reservedSeats = seats();
+
+let claimed = reconcile.lease(reserved.st,
+	{ action: 'add', mac: 'aa:bb:cc:00:00:02', ip: '10.9.0.102' }, { now: 6010 });
+
+check('a lease for an address a binding already decides takes no line',
+	claimed.action, 'reserved');
+check('and writes no rule', seats(), reservedSeats);
+check('and the kernel still holds no rule for that address',
+	index(seated(), '10.9.0.102'), -1);
+
 // The same thing keyed the way it is keyed on a real router, which is where
 // this went wrong.
 //
-// `service.pass()` keys a binding that follows a MAC by that MAC, and one that
+// `ctl/pass.pass()` keys a binding that follows a MAC by that MAC, and one that
 // follows an address by the address - it has nothing else to key it by, because
 // a binding on a typed address need never have seen a lease. Every assertion
 // above hands in a MAC, and every reader in `reconcile.uc` was a lookup into a
@@ -434,13 +495,240 @@ check('and the kernel is not holding a rule for its address',
 
 // A rule left behind from before the binding existed is a stray, not something
 // to adopt - or the instance would take it back on the very next pass.
-rtnl.setRules([ { priority: 20099, src: '10.9.0.102/32', table: 10001, action: 1 } ]);
-
-let adopting = runFresh('shared2', 6300, held);
+//
+// Handed to `runFresh` rather than set before it: its first line resets the rule
+// table, so a rule installed out here was gone before the pass could read it and
+// both assertions below held whatever the pass did.
+let adopting = runFresh('shared2', 6300, held,
+	[ { priority: 20099, src: '10.9.0.102/32', table: 10001, action: 1 } ]);
 
 check('an existing rule for a reserved address is not adopted',
 	engine.wanLoad(adopting.st, 'WAN0') + engine.wanLoad(adopting.st, 'WAN1') +
 	engine.wanLoad(adopting.st, 'WAN2'), 3);
 check('and it is taken off the router', index(seated(), '10.9.0.102/32'), -1);
+
+// ------------------------------- an address handed to somebody else, in the
+//                                  window where the last holder is remembered
+//
+// `expire` keeps a departed client's record - address and all - for
+// `release_grace`, because a client that will be back in twenty seconds must not
+// lose its seat. dnsmasq can hand that address to somebody else inside that
+// window, and then `st.devices` holds TWO records claiming one address.
+//
+// `adopt` re-derived ownership from `device.ip` alone. That map is many-to-one
+// with no tie-break and object keys are insertion-ordered, so the record that
+// happened to be created later won - and when that was the departed one, the rule
+// belonging to the client actually on the LAN was adopted onto a ghost.
+// `fillQueue` then re-queued the live client and `drain` bound it again: two
+// client rules for one /32 into two different tables. The kernel takes the lower
+// priority, so traffic left by a WAN nobody had chosen while every surface named
+// the other, and a two-line pool had both lines eaten by one client.
+//
+// The order matters and is the whole fixture: `ghost2` has to be created BEFORE
+// `ghost1` so that the departed record is the later key.
+instance('recycle', { clients_per_wan: '1', catch_all_pref: '30000' });
+uci.delete(PACKAGE, 'shared2');
+
+leases([
+	[ 'aa:bb:cc:00:00:22', '10.9.0.122', 'ghost2' ]
+]);
+
+let recycle = runFresh('recycle', 7000, {});
+
+check('the first client is seated', recycle.out.bound, 1);
+
+// The second arrives and is seated too, so its record is created after the first.
+leases([
+	[ 'aa:bb:cc:00:00:22', '10.9.0.122', 'ghost2' ],
+	[ 'aa:bb:cc:00:00:21', '10.9.0.121', 'ghost1' ]
+]);
+
+reconcile.run(recycle.st, { bus: bus, now: 7010, reserved: {} });
+
+check('and so is the second', seats(), 2);
+
+// The second goes home and dnsmasq gives its address to the first, which is one
+// ordinary lease renewal. The departed record is kept for the grace.
+leases([
+	[ 'aa:bb:cc:00:00:22', '10.9.0.121', 'ghost2' ]
+]);
+
+reconcile.run(recycle.st, { bus: bus, now: 7020, reserved: {} });
+
+let onThatAddress = 0;
+for (let one in rtnl.kernelRules()) {
+	if (one.priority >= 20000 && one.priority < 30000 && one.src == '10.9.0.121/32')
+		onThatAddress++;
+}
+
+check('one address carries one client rule, not two', onThatAddress, 1);
+
+// And the client that is actually on the LAN is the one holding it.
+check('and the client the lease file names holds it',
+	recycle.st.devices['aa:bb:cc:00:00:22'].ip, '10.9.0.121');
+check('while the record kept for the departed one holds no line',
+	recycle.st.devices['aa:bb:cc:00:00:21'].wan, null);
+
+// ------------------------------- a lease file that cannot be read at all
+//
+// `leases.fromFile()` answers null for a file it could not read, and its own
+// docstring says the caller must treat that as "no information" rather than
+// "nobody is here" - the second would unbind every client on the LAN because a
+// file was briefly missing during a dnsmasq restart. `expire`, `refreshDevices`
+// and `fillQueue` all honour it.
+//
+// `adopt` did not: it turned null into an empty map, found no owner for any
+// address, called every client rule a stray and deleted it - and the fail-closed
+// catch-all installed earlier in the same pass stayed up, so the whole LAN went
+// dark behind it. The only trace was a `debug` line, which prints under an
+// environment variable the daemon is never started with. Permanent wherever
+// `option leasefile` has been moved, or DHCPv4 is served by odhcpd or a relay so
+// /tmp/dhcp.leases never exists at all.
+instance('blind', { clients_per_wan: '1', catch_all_pref: '30000' });
+uci.delete(PACKAGE, 'recycle');
+
+leases([
+	[ 'aa:bb:cc:00:00:31', '10.9.0.131', 'one' ],
+	[ 'aa:bb:cc:00:00:32', '10.9.0.132', 'two' ]
+]);
+
+let blind = runFresh('blind', 8000, {});
+
+check('two clients are seated before the file goes', blind.out.bound, 2);
+
+let seatedBefore = seated();
+
+unlink('/tmp/dhcp.leases');
+
+check('and the lease file really cannot be read', readfile('/tmp/dhcp.leases'), null);
+
+let noFile = reconcile.run(blind.st, { bus: bus, now: 8010, reserved: {} });
+
+check('a pass with no lease file still completes', noFile.ok, true);
+check('and takes nobody off the router', seated(), seatedBefore);
+check('and calls nothing a stray, because it learned nothing', noFile.removedStrays, 0);
+check('and the seat is still remembered',
+	blind.st.devices['aa:bb:cc:00:00:31'].wan != null, true);
+
+// ------------------------------- and a lease that has simply gone, in the grace
+//
+// `expire` keeps a departed client's record and its WAN for `release_grace`,
+// because most of the time a lease disappearing is a laptop closing its lid, and
+// handing the line to the next person in the queue every time would make the
+// queue the only thing anybody ever experienced. Reading the lease file as the
+// list of who may own an address undid that: the record stayed and its rule was
+// swept, which is the same thing with extra steps.
+leases([[ 'aa:bb:cc:00:00:31', '10.9.0.131', 'one' ]]);
+
+reconcile.run(blind.st, { bus: bus, now: 8030, reserved: {} });
+
+check('the departed client is still remembered inside the grace',
+	blind.st.devices['aa:bb:cc:00:00:32'] != null, true);
+check('and keeps its seat', index(seated(), '10.9.0.132/32') >= 0, true);
+check('and its WAN', blind.st.devices['aa:bb:cc:00:00:32'].wan != null, true);
+
+// Past the grace it goes, which is what keeps the two lines above from being
+// satisfied by a daemon that never releases anybody.
+reconcile.run(blind.st, { bus: bus, now: 8030 + 121, reserved: {} });
+
+check('and past the grace it is released', index(seated(), '10.9.0.132/32'), -1);
+
+// ------------------------------------------- a renewal with nowhere to put it
+//
+// `engine.readdress` has exactly one production caller: `reconcile.lease`'s
+// 'update' path, taken when a bound client's lease reports an address its
+// rule does not already name. Nothing else in the package reaches it, so
+// without a case here a regression there - the wrong rule kept, the wrong one
+// dropped, the WAN let go by mistake - would turn nothing red.
+//
+// The window is one priority wide on purpose. Every other case in this file
+// has ten thousand slots of room, which never exercises the branch a router
+// running its own range to the edge actually takes: with nothing free to
+// overlap onto, readdress takes the old rule off and writes the new one at
+// the SAME priority instead of handing the client a fresh one.
+instance('renew', { rule_pref_base: '29999' });
+uci.delete(PACKAGE, 'blind');
+
+leases([[ 'aa:bb:cc:00:00:41', '10.9.0.141', 'renew' ]]);
+
+let renew = runFresh('renew', 9000, {});
+
+check('the one priority in the window seats the one client', renew.out.bound, 1);
+
+let beforeRenewal = renew.st.devices['aa:bb:cc:00:00:41'];
+let renewPref = beforeRenewal.pref;
+let renewTable = beforeRenewal.table;
+let renewWan = beforeRenewal.wan;
+
+let renewed = reconcile.lease(renew.st,
+	{ action: 'update', mac: 'aa:bb:cc:00:00:41', ip: '10.9.0.142' }, { now: 9010 });
+
+check('a renewal with no priority left over is still readdressed, not rebound',
+	renewed.action, 'readdressed');
+check('and still reports the WAN it already had', renewed.wan, renewWan);
+
+let afterRenewal = renew.st.devices['aa:bb:cc:00:00:41'];
+check('the device record moves onto the new address', afterRenewal.ip, '10.9.0.142');
+check('at the very priority it already held', afterRenewal.pref, renewPref);
+check('through the very table it already had', afterRenewal.table, renewTable);
+
+check('the kernel carries the new address at that priority and table',
+	index(seated(), sprintf('10.9.0.142/32->%d', renewTable)) >= 0, true);
+check('and no longer carries the address it renewed away from',
+	index(seated(), '10.9.0.141/32'), -1);
+check('one rule moved rather than a second one appearing', seats(), 1);
+
+// A missing rule below the highest surviving priority is free space, even
+// after adoption or process restart. Three clients in a three-slot band make
+// forgetting that hole observable immediately instead of after days of churn.
+uci.delete(PACKAGE, 'renew');
+instance('churn', { rule_pref_base: '29997' });
+leases([
+	[ 'aa:bb:cc:00:00:51', '10.9.0.151', 'first' ],
+	[ 'aa:bb:cc:00:00:52', '10.9.0.152', 'second' ],
+	[ 'aa:bb:cc:00:00:53', '10.9.0.153', 'third' ]
+]);
+let churn = runFresh('churn', 10000, {});
+check('three clients fill the three-slot band', churn.out.bound, 3);
+let destinations = seated();
+for (let cycle = 0; cycle < 8; cycle++) {
+	let kept = [];
+	for (let one in rtnl.kernelRules()) {
+		if (one.priority != 29997)
+			push(kept, one);
+	}
+	rtnl.setRules(kept);
+	if (cycle == 4)
+		churn.st = engine.create(sectionFor('churn'));
+	let recovered = reconcile.run(churn.st, { bus: bus, now: 10030 + cycle * 30, reserved: {} });
+	check(sprintf('churn %d reuses the hole and binds every client', cycle), seats(), 3);
+	check(sprintf('churn %d preserves every client-to-WAN table', cycle), seated(), destinations);
+	check(sprintf('churn %d leaves no client waiting on a falsely full band', cycle), recovered.waiting, 0);
+}
+
+// An acknowledged kernel failure leaves the number occupied. Do not turn
+// freeing a hole into allocating over a stray that could not be removed.
+let occupiedAfterFailure = [];
+for (let one in rtnl.kernelRules()) {
+	if (one.priority != 29997)
+		push(occupiedAfterFailure, one);
+}
+push(occupiedAfterFailure, { priority: 29997, src: '10.9.0.199/32', dst: '', table: 123,
+	action: 1, family: 2 });
+push(occupiedAfterFailure, { priority: 29998, src: '192.0.2.22/32', dst: '', table: 321,
+	action: 1, family: 2 });
+rtnl.setRules(occupiedAfterFailure);
+rtnl.setRejectDeletes(true);
+let refusedRemoval = reconcile.run(churn.st, { bus: bus, now: 10400, reserved: {} });
+check('a failed removal is not reported as removed', refusedRemoval.removedStrays, 0);
+check('a failed removal does not free its occupied slot', refusedRemoval.waiting, 1);
+check('no additional rule appears over the failed removal', seats(), 4);
+rtnl.setRejectDeletes(false);
+let retriedRemoval = reconcile.run(churn.st, { bus: bus, now: 10430, reserved: {} });
+check('a successful later removal is reported', retriedRemoval.removedStrays, 1);
+check('the freed slot binds the waiting client in the same pass', retriedRemoval.waiting, 0);
+check('foreign source rules survive priority reuse',
+	index(seated(), '192.0.2.22/32->321') >= 0, true);
+check('the deleted stray is not left behind', index(seated(), '10.9.0.199/32'), -1);
 
 report();

@@ -1,0 +1,226 @@
+[
+	{
+		"label": "run() losing its builder check - the whole allowlist - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\tif (name === null)\n\t\treturn refuse('run', 'no-builder', 'an argv no builder in bm.api.shell_argv made, or one it made too long ago for the register ring to still hold - ' + sprintf('%J', argv));\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a hand-made argv is refused"
+	},
+	{
+		"label": "builderName forgetting the rendering it froze - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "\t\t\treturn (one.key == sprintf('%J', argv)) ? one.name : '';",
+		"replace": "\t\t\treturn one.name;",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "an argv edited after its builder returned it is refused"
+	},
+	{
+		"label": "run() taking the timeout that disables the timeout - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\tif (type(ms) != 'int' || ms < 1)",
+		"replace": "\tif (type(ms) != 'int' || ms < 0)",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a timeout of 0 is refused, because 0 disables it"
+	},
+	{
+		"label": "deferredRestart dropping /bin/sh - the uloop.process confusion - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "\t\t[ '/bin/sh', '-c', 'sleep ' + sec + '; /etc/init.d/' + service + ' restart' ]);",
+		"replace": "\t\t[ '-c', 'sleep ' + sec + '; /etc/init.d/' + service + ' restart' ]);",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "deferredRestart renders the postinst line at Makefile:157"
+	},
+	{
+		"label": "bmctl built without the absolute path update.uc spawns - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "\treturn words('bmctl', '/usr/sbin/bmctl', BMCTL_VERB, args);",
+		"replace": "\treturn words('bmctl', 'bmctl', BMCTL_VERB, args);",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "bmctl version --json renders what update.uc:295 spawns"
+	},
+	{
+		"label": "available reading a killed command -v as \"not installed\" - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\tif (code < 0 || code == 255)\n",
+		"replace": "\tif (code == 255)\n",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a killed command -v is \"not asked\", never \"not installed\""
+	},
+	{
+		"label": "the bmwan verb allowlist widened past flush - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "const BMWAN_VERB = /^(flush)$/;",
+		"replace": "const BMWAN_VERB = /^(flush|bind)$/;",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a bmwan verb other than flush is refused"
+	},
+	{
+		"label": "the uci import command handed to popen unquoted - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\tlet handle = fs.popen(join(' ', map(argv, quoteWord)), 'w');",
+		"replace": "\tlet handle = fs.popen(join(' ', argv), 'w');",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "and the command asked for was the write-mode uci import, quoted"
+	},
+	{
+		"label": "the argv register growing without bound - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "\tif (length(built) > MEMORY)\n\t\tshift(built);\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "an argv left unspawned past the register ring is refused, not spawned"
+	},
+	{
+		"label": "run()'s fence answering a status instead of null when the call raised - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\t\treturn unanswered('run', 'the call did not complete: ' + e);",
+		"replace": "\t\treturn 0;",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a runner that raises is caught rather than thrown at the caller"
+	},
+	{
+		"label": "available reading an unstartable /bin/sh as \"not installed\" - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\tif (code < 0 || code == 255)\n",
+		"replace": "\tif (code < 0)\n",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a command -v whose shell never started is \"not asked\" too"
+	},
+	{
+		"label": "uciImportWrite discarding write()'s answer - a half-imported package reads as 0 - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\tif (type(wrote) != 'int' || wrote < length(text))\n\t\treturn unanswered('uciImportWrite', sprintf('the child took %J of %d bytes before its end of the pipe went away', wrote, length(text)));\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a write that failed is refused, never the child status"
+	},
+	{
+		"label": "uciImportWrite reading a short write as a whole one - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "wrote < length(text))",
+		"replace": "wrote < 0)",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "and so is a short write"
+	},
+	{
+		"label": "uciImportWrite never sending the package body - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\tlet wrote = handle.write(text);",
+		"replace": "\tlet wrote = length(text);",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "and the package body is what reached it"
+	},
+	{
+		"label": "the one popen opened in read mode instead of write - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "fs.popen(join(' ', map(argv, quoteWord)), 'w');",
+		"replace": "fs.popen(join(' ', map(argv, quoteWord)), 'r');",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "the handle was opened in write mode, not read mode"
+	},
+	{
+		"label": "uciImportWrite handing back close()'s answer un-typechecked - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\tif (type(status) == 'int')\n\t\treturn status;\n\n\treturn unanswered('uciImportWrite', 'the body went out and close() answered ' + sprintf('%J', status) + ', which is not a status');\n",
+		"replace": "\treturn status;\n",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a close answering something that is not a status comes back as null"
+	},
+	{
+		"label": "uciImportWrite leaking the handle it cannot write to - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\t\thandle.close();\n\n\t\treturn unanswered('uciImportWrite', 'the shell handle cannot be written to');",
+		"replace": "\t\treturn unanswered('uciImportWrite', 'the shell handle cannot be written to');",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "and that handle was closed rather than leaked"
+	},
+	{
+		"label": "the SIGPIPE fence never installed - the write that kills the daemon - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\tlet fenced = (signal('PIPE', 'ignore') !== null);",
+		"replace": "\tlet fenced = false;",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "the write went out with SIGPIPE fenced"
+	},
+	{
+		"label": "the SIGPIPE fence never lifted - a process that stops dying everywhere else - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\tif (fenced)\n\t\tsignal('PIPE', sigpipe);\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "SIGPIPE is back to what it was before the write"
+	},
+	{
+		"label": "run() handing on a status that is not an int - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\t\tif (type(status) == 'int')\n\t\t\treturn status;\n\n\t\t// `system()` cannot get here (`lib.c:4053-4058` answers an int on\n\t\t// every road); an injected runner can, and a runner answering `true`\n\t\t// handed on untouched would be compared against 0 by a caller.\n\t\treturn unanswered('run', 'the shell answered ' + sprintf('%J', status) + ', which is not a status');\n",
+		"replace": "\t\treturn status;\n",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a runner answering a bool is normalised to null, never handed on"
+	},
+	{
+		"label": "run() handing the runner a copy instead of the builder's own array - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "runner.run(argv, ms)",
+		"replace": "runner.run(slice(argv, 0), ms)",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "and the runner was handed that array itself, not a copy"
+	},
+	{
+		"label": "the popen refusal that does not say which package - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "'the shell would not start for uci import ' + pkg",
+		"replace": "'the shell would not start for uci import'",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "and it says the shell never started"
+	},
+	{
+		"label": "run()'s refusal offering only the \"never built\" reading - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "'an argv no builder in bm.api.shell_argv made, or one it made too long ago for the register ring to still hold - '",
+		"replace": "'an argv no builder in bm.api.shell_argv made - '",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "the refusal offers the ring as the other reading"
+	},
+	{
+		"label": "a service name shape that admits a path separator - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "const SERVICE = /^[a-z][a-z0-9_-]{0,31}$/;",
+		"replace": "const SERVICE = /^[a-z][a-z0-9_/-]{0,31}$/;",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a service name carrying a path separator is refused"
+	},
+	{
+		"label": "words() losing the check that an argument list is an array - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "\tif (type(args) != 'array' || !length(args))",
+		"replace": "\tif (!length(args))",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "an argument list that is not an array is refused"
+	},
+	{
+		"label": "logTail losing its upper bound on the line count - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "lines < 1 || lines > 1000",
+		"replace": "lines < 1",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a line count past 1000 is refused"
+	},
+	{
+		"label": "deferredRestart losing its upper bound on the delay - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "sec < 1 || sec > 600",
+		"replace": "sec < 1",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "a restart delay past 600 s is refused"
+	},
+	{
+		"label": "shell.attach swapping run() for a half-shape it then refuses - run and capture on different runners - reds api-shell",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell.uc",
+		"find": "\tif (type(deps) != 'object' || type(deps.run) != 'function' || !attachCapture(deps)) {",
+		"replace": "\tif (type(deps) != 'object' || type(deps.run) != 'function') {",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "AND THE PREVIOUS RUNNER IS STILL THE ONE run() REACHES"
+	}
+]

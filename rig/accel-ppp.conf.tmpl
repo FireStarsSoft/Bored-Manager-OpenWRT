@@ -1,8 +1,12 @@
 [modules]
+path=@ACCEL@/logs
 log_file
+path=@ACCEL@/ctrl/pppoe
 pppoe
+path=@ACCEL@/auth
 auth_pap
 auth_chap_md5
+path=@ACCEL@/extra
 ippool
 chap-secrets
 
@@ -10,7 +14,7 @@ chap-secrets
 thread-count=4
 
 [log]
-log-file=/dev/null
+log-file=@WORK@/accel-runtime.log
 level=1
 
 [pppoe]
@@ -26,7 +30,8 @@ chap-secrets=@CHAP@
 
 [ip-pool]
 gw-ip-address=10.64.0.1
-10.64.0.2-10.64.15.254
+# accel-ppp accepts a CIDR or x.x.x.x-lastOctet, not two full addresses.
+10.64.0.2/19
 
 [ppp]
 verbose=0

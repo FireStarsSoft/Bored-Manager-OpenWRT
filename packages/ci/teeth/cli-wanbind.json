@@ -1,0 +1,146 @@
+[
+	{
+		"label": "fail() answering 0 - every refusal road that used to exit(1) now says the command worked, which is what a script reads and nothing on the screen shows - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc",
+		"find": "\t\t\tio.err('bmwan: ' + substr(message, length(REFUSAL_PREFIX)) + '\\n');\n\n\t\t\treturn 1;\n\t\t}",
+		"replace": "\t\t\tio.err('bmwan: ' + substr(message, length(REFUSAL_PREFIX)) + '\\n');\n\n\t\t\treturn 0;\n\t\t}",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "with no daemon on the bus, status exits 1"
+	},
+	{
+		"label": "a bind's own refusal moved to stderr - a script capturing only stdout sees nothing bind refused, the same asymmetry cli-pppoe.json guards against - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_bind.uc",
+		"find": "\tif (!result.ok) {\n\t\tctx.io.out(sprintf('%s\\n', result.reason));\n\t\tprintFindings(ctx.io, result.findings);\n\t\treturn 1;\n\t}",
+		"replace": "\tif (!result.ok) {\n\t\tctx.io.err(sprintf('%s\\n', result.reason));\n\t\tprintFindings(ctx.io, result.findings);\n\t\treturn 1;\n\t}",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "with the refusal on stdout, not stderr"
+	},
+	{
+		"label": "check asking the bus - a stopped daemon breaks the one command this port promises never needs one - reds cli/bmwan_offline",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc",
+		"find": "export function check(ctx) {\n\tlet snap = offline.snapshot();",
+		"replace": "export function check(ctx) {\n\tctx.call('info', {});\n\tlet snap = offline.snapshot();",
+		"probe": "packages/ci/probes/cli/bmwan_offline.uc",
+		"expect": "check --json exits 0"
+	},
+	{
+		"label": "flush going over the bus - the one write 2.5.0 never asked the daemon for stops working the moment the service is stopped, which is exactly when prerm runs it - reds cli/bmwan_offline",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc",
+		"find": "export function flush(ctx) {\n\tlet result = offlineCtl.flush({ instance: ctx.instance });",
+		"replace": "export function flush(ctx) {\n\tlet result = ctx.call('flush', { instance: ctx.instance });",
+		"probe": "packages/ci/probes/cli/bmwan_offline.uc",
+		"expect": "and says so on stderr"
+	},
+	{
+		"label": "offline delete passing no caller - a guard armed under auto never gets its arm answer back, so the delete it was meant to run never runs at all - reds cli/bmwan_offline",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/offline.uc",
+		"find": "\tsetCtl.instanceDelete(args, (answer) => {\n\t\theld = answer;\n\n\t\treturn answer;\n\t}, directCaller());",
+		"replace": "\tsetCtl.instanceDelete(args, (answer) => {\n\t\theld = answer;\n\n\t\treturn answer;\n\t}, function() {});",
+		"probe": "packages/ci/probes/cli/bmwan_offline.uc",
+		"expect": "instance delete with no daemon exits 0"
+	},
+	{
+		"label": "settle confirming before the follow-up read - a change nothing answered afterwards gets confirmed anyway, which is the one case a guard exists to catch - reds cli/bmwan_offline",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc",
+		"find": "\t\tlet answered = (road == 'offline') ? agentAnswers() : (ask('info', {}) !== null);\n\n\t\tif (!answered) {\n\t\t\tio.err(sprintf(\n\t\t\t\t'bmwan: the change was applied but not confirmed, so this router will put snapshot %s back: nothing answered afterwards\\n',\n\t\t\t\tg.snapshot));\n\n\t\t\treturn 1;\n\t\t}\n\n\t\tlet confirmed = confirm();",
+		"replace": "\t\tlet confirmed = confirm();\n\t\tlet answered = (road == 'offline') ? agentAnswers() : (ask('info', {}) !== null);\n\n\t\tif (!answered) {\n\t\t\tio.err(sprintf(\n\t\t\t\t'bmwan: the change was applied but not confirmed, so this router will put snapshot %s back: nothing answered afterwards\\n',\n\t\t\t\tg.snapshot));\n\n\t\t\treturn 1;\n\t\t}",
+		"probe": "packages/ci/probes/cli/bmwan_offline.uc",
+		"expect": "and does not confirm when nothing answered afterwards"
+	},
+	{
+		"label": "settle not confirming at all - a write is reported confirmed without ever asking bm.agent, so a guard nobody answered for is left standing - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc",
+		"find": "\t\tlet confirmed = confirm();",
+		"replace": "\t\tlet confirmed = { ok: true };",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "and confirms once the router still answers"
+	},
+	{
+		"label": "a guard flag on a verb that never arms one silently accepted - pin --guard stops refusing and the flag is simply dropped instead of saying so - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc",
+		"find": "\tif (guardCount == 1 && !armingCommand()) {\n\t\tfail('--guard, --guard-id and --no-guard are for the writes that can arm a guard - ' +\n\t\t\t'bind, unbind, instance add, set and delete, and settings key=value; this command never arms one');\n\t}",
+		"replace": "\tif (false && guardCount == 1 && !armingCommand()) {\n\t\tfail('--guard, --guard-id and --no-guard are for the writes that can arm a guard - ' +\n\t\t\t'bind, unbind, instance add, set and delete, and settings key=value; this command never arms one');\n\t}",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "a guard flag on a verb that never arms one is refused"
+	},
+	{
+		"label": "--no-guard arming a guard instead of running without one - the one flag meant to skip a guard becomes the one that arms it - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc",
+		"find": "\t\tif (has('no-guard'))\n\t\t\tout.guard = 'off';",
+		"replace": "\t\tif (has('no-guard'))\n\t\t\tout.guard = 'arm';",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "a bind under --no-guard arms nothing"
+	},
+	{
+		"label": "printPage counting the router's whole instead of the filtered total - a footer under a narrowed list claims to show all of it - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_print.uc",
+		"find": "\tlet total = (type(result.filteredCount) == 'int') ? result.filteredCount : result.total;",
+		"replace": "\tlet total = result.total;",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "and the footer counts the filtered total, not the router's whole"
+	},
+	{
+		"label": "boolean settings printed as - instead of yes or no - the exact 2.5.0 bug this port fixed by reading type rather than name - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc",
+		"find": "\t\tif (type(value) == 'bool')\n\t\t\tshown = value ? 'yes' : 'no';",
+		"replace": "\t\tif (false)\n\t\t\tshown = value ? 'yes' : 'no';",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "and prints lan_local as yes or no, never a dash"
+	},
+	{
+		"label": "the events header moved to stderr - a person piping `bmwan events` into a file gets rows with no column names above them - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_seats.uc",
+		"find": "\t\tctx.io.out(sprintf('%-10s %-9s %-18s %-16s %-12s %s\\n', 'WHEN', 'KIND', 'MAC', 'IP', 'WAN', 'FROM'));",
+		"replace": "\t\tctx.io.err(sprintf('%-10s %-9s %-18s %-16s %-12s %s\\n', 'WHEN', 'KIND', 'MAC', 'IP', 'WAN', 'FROM'));",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "with the header on stdout"
+	},
+	{
+		"label": "a paging flag dropped by ctx.paging() - --filter is accepted by the parser and typed but never reaches the daemon, so every row comes back unfiltered - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc",
+		"find": "\t\tif (has('filter'))\n\t\t\tout.filter = flag('filter');",
+		"replace": "\t\tif (false)\n\t\t\tout.filter = flag('filter');",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "the filter really narrows the rows"
+	},
+	{
+		"label": "the CLI reading the bus's own envelope instead of the reply inside it - every field a verb reads off the answer is missing, the same shape cli-pppoe.json's daemon.uc case catches - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/daemon.uc",
+		"find": "\tlet answer = busCall(OBJECT, name, (type(args) == 'object') ? args : {}, { timeoutSec: TIMEOUT_S });\n\n\treturn (type(answer) == 'object' && answer.ok === true && type(answer.data) == 'object')\n\t\t? answer.data\n\t\t: null;",
+		"replace": "\tlet answer = busCall(OBJECT, name, (type(args) == 'object') ? args : {}, { timeoutSec: TIMEOUT_S });\n\n\treturn (type(answer) == 'object') ? answer : null;",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "and names the module API"
+	},
+	{
+		"label": "the address form of the derived id losing its zero padding - 192.0.2.93 and 19.20.2.93 become the same section name, so binding the second silently edits the first - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_bind.uc",
+		"find": "sprintf('%03d%03d%03d%03d', int(octets[1]), int(octets[2]), int(octets[3]), int(octets[4]))",
+		"replace": "sprintf('%d%d%d%d', int(octets[1]), int(octets[2]), int(octets[3]), int(octets[4]))",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "a bind with no --id derives one from the address"
+	},
+	{
+		"label": "the MAC form of the derived id losing its `m` - a MAC made only of decimal digits can then derive the very name an address does - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_bind.uc",
+		"find": "id = 'bm' + replace(mac, /:/g, '');",
+		"replace": "id = 'b' + replace(mac, /:/g, '');",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "and a dash-spelled MAC derives one from its twelve hex digits"
+	},
+	{
+		"label": "`--reserved` undeclared again, the 2.5.0 state - `bmwan waiting --reserved`, which the usage text offers, is refused as a flag nothing knows - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc",
+		"find": "\t'reserved', 'no-reasons'\n];",
+		"replace": "\t'no-reasons'\n];",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "waiting --reserved is a flag the parser knows"
+	},
+	{
+		"label": "`--no-reasons` undeclared again, the 2.5.0 state - `bmwan rules --no-reasons` is refused before the verb runs - reds cli/bmwan",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc",
+		"find": "\t'reserved', 'no-reasons'\n];",
+		"replace": "\t'reserved'\n];",
+		"probe": "packages/ci/probes/cli/bmwan.uc",
+		"expect": "rules --no-reasons is a flag the parser knows"
+	}
+]

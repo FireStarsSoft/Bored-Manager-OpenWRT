@@ -29,7 +29,7 @@ vi.mock('../../openwrt/main/agent/manifest', async (importOriginal) => {
 
 const { default: activate } = await import('../../openwrt/main/index')
 const { moduleHarness, sharedModuleConfig } = await import('../helpers/module-harness')
-const { isProbeCommand, routerProbeOutput } = await import('../helpers/router')
+const { isBootstrapCommand, routerBootstrapOutput } = await import('../helpers/router')
 
 const ok = (stdout = '', stderr = '', code = 0): ModuleExecResult => ({ code, stdout, stderr })
 
@@ -64,7 +64,7 @@ describe('a module build with nothing pinned', () => {
       config: sharedModuleConfig(null)
     })
     harness.exec.mockImplementation(async (command) =>
-      isProbeCommand(command) ? ok(routerProbeOutput({ agent: null })) : ok()
+      isBootstrapCommand(command) ? ok(routerBootstrapOutput({ agent: null })) : ok()
     )
     const runtime = activate(harness.ctx)
     runtime.applyPollers?.()

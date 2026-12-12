@@ -1,0 +1,34 @@
+[
+	{
+		"label": "sticky selection trusts the old free pool - a same-up audit made the saved WAN usable, but a returning client is sent through fallback and its saved choice is overwritten",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/engine.uc",
+		"find": "\tif (!wan && !opts.prefer && st.instance.sticky && st.sticky[mac] &&\n\t    refreshWan(st, st.sticky[mac], wanTables))",
+		"replace": "\tif (!wan && !opts.prefer && st.instance.sticky && st.sticky[mac])",
+		"probe": "packages/ci/probes/wanbind/sticky_facts.uc",
+		"expect": "returning client keeps its currently usable sticky WAN"
+	},
+	{
+		"label": "a one-interface fold leaves the named facts index stale - current list rows permit the preferred WAN while the allocator still sees its young boot-time row",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tst.byName[one.name] = one;\n\treturn true;\n};",
+		"replace": "\t// The list was updated, but the named view was left behind.\n\treturn true;\n};",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "the index sees the replacement table"
+	},
+	{
+		"label": "fallback trusts a stale usable pool entry - a currently pending WAN receives a client rule before any priority, sticky choice or queue safety check can defer it",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/engine.uc",
+		"find": "\t\tif (wan && !refreshWan(st, wan, wanTables)) {",
+		"replace": "\t\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/sticky_facts.uc",
+		"expect": "stale fallback queues instead of binding an unusable line"
+	},
+	{
+		"label": "table readback updates a distinct facts list but omits its named view - one-shot allocation still reads the table from before the successful netifd status answer",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/tables.uc",
+		"find": "\t\t\twansModel.fold(opt.facts, seen.iface);",
+		"replace": "\t\t\twansModel.foldInto(list, seen.iface);",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "readback replaces its named table too"
+	}
+]

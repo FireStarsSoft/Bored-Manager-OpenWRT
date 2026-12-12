@@ -1,0 +1,82 @@
+[
+  {
+    "label": "down netifd table omission loses configured retained-rule identity and bypasses bound grace through initial fallback",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc",
+    "find": "\tif (length(untabled) && length(owned) && read) {",
+    "replace": "\tif (false) {",
+    "probe": "packages/ci/probes/wanbind/sticky_table_loss.uc",
+    "expect": "missing: configured down WAN keeps its client rule before grace"
+  },
+  {
+    "label": "pending down state discards a retained rule between the error event and reconnect",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc",
+    "find": "\t\telse if (wan.up === false)",
+    "replace": "\t\telse if (wan.up === false && model.state(wan, st.instance.wanWarnUptime) == 'error')",
+    "probe": "packages/ci/probes/wanbind/sticky_table_loss.uc",
+    "expect": "a pending down WAN retains its original rule"
+  },
+  {
+    "label": "configuration is treated as effective evidence for an up WAN that has no usable routing table",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc",
+    "find": "\t\telse if (wan.up === false)",
+    "replace": "\t\telse",
+    "probe": "packages/ci/probes/wanbind/sticky_table_loss.uc",
+    "expect": "an up WAN without an effective table cannot adopt from configuration"
+  },
+  {
+    "label": "competing configured owners of a retained table are accepted as one down WAN's identity",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc",
+    "find": "configuredOwners[key]?.conflict === true",
+    "replace": "false",
+    "probe": "packages/ci/probes/wanbind/sticky_table_loss.uc",
+    "expect": "configured: competing table owners defer"
+  },
+  {
+    "label": "instance reconciliation skips the early identity refusal and reports an unread down-table pass as completed",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile.uc",
+    "find": "\tlet identity = adoptCtl.tableIdentity(st, present, pool, adoptionProof);\n\tif (identity.read !== true) {",
+    "replace": "\tlet identity = adoptCtl.tableIdentity(st, present, pool, adoptionProof);\n\tif (false) {",
+    "probe": "packages/ci/probes/wanbind/sticky_table_loss.uc",
+    "expect": "unread identity proof defers the uncertain pass"
+  },
+  {
+    "label": "direct adoption ignores an unread identity proof and clears existing device ownership",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc",
+    "find": "\tlet identity = tableIdentity(st, present, pool, proof);",
+    "replace": "\tlet identity = tableIdentity(st, present, pool, proof?.network?.read === false ? { ...proof, network: { read: true, sections: [] } } : proof);",
+    "probe": "packages/ci/probes/wanbind/sticky_table_loss.uc",
+    "expect": "the direct adoption door also refuses unread down-table identity"
+  },
+  {
+    "label": "a direct caller's incomplete global view hides colliding effective pool owners",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc",
+    "find": "\t// A caller's wider list can add exclusions, never hide a pool collision.\n\tfor (let wan in pool)\n\t\tclaimTable(owners, configuredTable(model.tableOf(wan)), wan.name);",
+    "replace": "\t// Trust the supplied global owner list without checking pool members.",
+    "probe": "packages/ci/probes/wanbind/sticky_table_loss.uc",
+    "expect": "an incomplete global view cannot hide colliding pool owners"
+  },
+  {
+    "label": "configured adoption ignores an effective table owner outside the instance pool",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc",
+    "find": "\tlet effective = type(given.effectiveWans) == 'array' ? given.effectiveWans : pool;",
+    "replace": "\tlet effective = pool;",
+    "probe": "packages/ci/probes/wanbind/sticky_table_loss.uc",
+    "expect": "effective-outside: competing table owners defer"
+  },
+  {
+    "label": "configured down-table adoption ignores the per-WAN seat limit and retains excess client rules",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc",
+    "find": "\t\tif (!wan || !mac || !engine.wanRoom(st, wan) || st.devices[mac].wan) {",
+    "replace": "\t\tif (!wan || !mac || st.devices[mac].wan) {",
+    "probe": "packages/ci/probes/wanbind/sticky_table_loss.uc",
+    "expect": "a down retained rule beyond the seat limit is removed"
+  },
+  {
+    "label": "the shared pass omits its captured network proof so a real down notification cannot use the bound remap path",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+    "find": "\t\tnetwork: captured.network,",
+    "replace": "\t\tnetwork: null,",
+    "probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+    "expect": "the pass reports the move as a remap"
+  }
+]

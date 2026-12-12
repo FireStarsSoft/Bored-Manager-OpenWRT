@@ -1,0 +1,137 @@
+[
+	{
+		"label": "ubus.ts sends each call on its own the moment batching is dropped - reds the one-batch test",
+		"file": "packages/bm-ui/src/api/ubus.ts",
+		"find": "    if (!scheduled) {\n      scheduled = true\n      queueMicrotask(flush)\n    }\n",
+		"replace": "    flush()\n",
+		"probe": "packages/bm-ui/src/api/ubus.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "sends calls made in one turn as one batch, the session first in params, and resolves each to its reply"
+	},
+	{
+		"label": "ubus.ts stops telling the access-denied listeners about -32002 - the sign-in dialog would never open",
+		"file": "packages/bm-ui/src/api/ubus.ts",
+		"find": "    if (code === ACCESS_DENIED) for (const listener of deniedListeners) listener(failure)\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/api/ubus.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "rejects a JSON-RPC error with its code, and tells the access-denied listeners about -32002"
+	},
+	{
+		"label": "ubus.ts stops splitting a batch at uhttpd's 64 KB body limit - reds the split test",
+		"file": "packages/bm-ui/src/api/ubus.ts",
+		"find": "    if (batch.length && size + one.bytes + 1 > MAX_POST_BYTES) {",
+		"replace": "    if (batch.length && size + one.bytes + 1 > MAX_POST_BYTES * 4) {",
+		"probe": "packages/bm-ui/src/api/ubus.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "splits a batch that would pass uhttpd's 64 KB body limit, and refuses a single call larger than it without sending it"
+	},
+	{
+		"label": "describe.ts says a transport timeout the way it says ubus status 7 - a write that may have gone through would read as refused",
+		"file": "packages/bm-ui/src/api/describe.ts",
+		"find": "      case 'timeout':\n        return t(",
+		"replace": "      case 'timeout':\n        return t('The router took too long to answer.') || t(",
+		"probe": "packages/bm-ui/src/api/describe.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps a timeout apart from a ubus timeout status: the router may have done it"
+	},
+	{
+		"label": "run.ts arms the guard one apiVersion too late (> instead of >=) - reds the arming test",
+		"file": "packages/bm-ui/src/api/run.ts",
+		"find": "  return v !== null && v >= since ? { guard: 'arm' } : {}",
+		"replace": "  return v !== null && v > since ? { guard: 'arm' } : {}",
+		"probe": "packages/bm-ui/src/api/run.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "arms the guard only on a method of the list, for a router that reports a policy and carries the key"
+	},
+	{
+		"label": "run.ts confirms whenever a guard key comes back, armed or not - reds the confirm test",
+		"file": "packages/bm-ui/src/api/run.ts",
+		"find": "  if (guard && data.guard && data.guard.armed === true) {",
+		"replace": "  if (guard && data.guard) {",
+		"probe": "packages/bm-ui/src/api/run.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "confirms only after a reply that says it armed, and a failed confirm leaves the change done but unconfirmed"
+	},
+	{
+		"label": "run.ts ask() rethrows instead of answering a sentence - a page would need a catch of its own",
+		"file": "packages/bm-ui/src/api/run.ts",
+		"find": "  } catch (cause) {\n    return { ok: false, error: describeError(cause), cause }\n  }",
+		"replace": "  } catch (cause) {\n    throw cause\n  }",
+		"probe": "packages/bm-ui/src/api/run.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "never rejects: a rejected call and a synchronous throw both come back as a sentence"
+	},
+	{
+		"label": "session.ts reopens the sign-in for a refusal in the first seconds of a session - an ACL refusal would loop the dialog",
+		"file": "packages/bm-ui/src/api/session.ts",
+		"find": "    if (Date.now() - signedInAt >= FRESH_SESSION_MS) endSession(describeError(error))",
+		"replace": "    endSession(describeError(error))",
+		"probe": "packages/bm-ui/src/api/session.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "does not reopen it for a refusal in the first seconds of a session - that is the ACL, not an ended session"
+	},
+	{
+		"label": "session.ts keeps the password - reds the test that it lives only in the request body",
+		"file": "packages/bm-ui/src/api/session.ts",
+		"find": "    useSession.setState({ sid, username, signedInAt: Date.now(), ended: null })",
+		"replace": "    window.localStorage.setItem('bm-ui.last-password', password)\n    useSession.setState({ sid, username, signedInAt: Date.now(), ended: null })",
+		"probe": "packages/bm-ui/src/api/session.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "uses a memory-only session even in the standalone development fixture"
+	},
+	{
+		"label": "SignInForm.tsx leaves the password in its field after sending it (T75; T77 moved the form out of SignIn.tsx)",
+		"file": "packages/bm-ui/src/pages/SignInForm.tsx",
+		"find": "    if (passwordField) passwordField.value = ''\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/SignIn.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "signs in, and the password leaves the field the moment it is sent"
+	},
+	{
+		"label": "t.ts formats %d as the raw number rather than its integer part",
+		"file": "packages/bm-ui/src/i18n/t.ts",
+		"find": "    const n = Math.trunc(Number(arg))",
+		"replace": "    const n = Number(arg)",
+		"probe": "packages/bm-ui/src/i18n/t.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "fills %s and %d in order, keeps a %% as one sign, and leaves a placeholder with no argument showing"
+	},
+	{
+		"label": "App.tsx drops the page for the sign-in screen when a session ends - what the person was looking at is lost instead of paused behind the dialog (T77)",
+		"file": "packages/bm-ui/src/app/App.tsx",
+		"find": "{sid || ended ? <Shell /> : <SignIn />}",
+		"replace": "{sid ? <Shell /> : <SignIn />}",
+		"probe": "packages/bm-ui/src/app/App.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps the page and opens the sign-in dialog with the reason when the session ends (scenario expired)"
+	},
+	{
+		"label": "An initially hidden frame must not start a router poll",
+		"file": "packages/bm-ui/src/app/usePoll.ts",
+		"find": "    if (visible) void tick()\n",
+		"replace": "    void tick()\n",
+		"probe": "packages/bm-ui/src/app/usePoll.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "asks nothing in a tab opened hidden until the page is on screen again"
+	},
+	{
+		"label": "usePoll.ts never hears that the page went hidden - a tab left in the background keeps polling and its session never ends",
+		"file": "packages/bm-ui/src/app/usePoll.ts",
+		"find": "  }, [visible, intervalMs])\n",
+		"replace": "  }, [intervalMs])\n",
+		"probe": "packages/bm-ui/src/app/usePoll.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "stops asking while the page is hidden, so an unattended session can end"
+	},
+	{
+		"label": "An in-flight answer after LuCI removed the view must not replace the held value",
+		"file": "packages/bm-ui/src/app/usePoll.ts",
+		"find": "      if (stopped) return\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/app/luci.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "stops polling when LuCI leaves the view and ignores an in-flight answer"
+	}
+]

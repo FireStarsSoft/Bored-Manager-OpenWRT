@@ -14,8 +14,7 @@
  * is read by the wiring.
  */
 import type { ModuleContext, ModulePoller } from '@shared/modules'
-import { DEFAULT_RULES } from '../config'
-import { emptyCapabilities, probeOpenWrt, type OpenWrtCapabilities } from '../probe'
+import { emptyCapabilities, readRouter, type OpenWrtCapabilities } from '../probe'
 import type { FastSweep } from '../service'
 
 export const INTERVAL_KEY = 'openwrt'
@@ -45,19 +44,6 @@ export interface CapabilityLatch {
    */
   fastWanted: () => boolean
   /**
-   * The preference the binding engine starts writing assignment rules at. The
-   * probe needs it to decide what counts as a competing rule, and it is read
-   * per probe rather than captured once because the Rules editor can change it
-   * while the module is running.
-   */
-  prefBase: () => number
-  /**
-   * The base of the one-to-one band, read on the same terms and for the same
-   * reason: the probe has to know which rules are this module's own before it
-   * can call the rest competing.
-   */
-  directPrefBase: () => number
-  /**
    * The interval the fast poller is currently running at, or null while it is
    * stopped. Held so a tab switch can re-time it without going back through the
    * probe the layout key guards.
@@ -80,8 +66,6 @@ export function createCapabilityLatch(
   ctx: ModuleContext,
   service: FastSweep,
   fastWanted: () => boolean = () => true,
-  prefBase: () => number = () => DEFAULT_RULES.rulePrefBase,
-  directPrefBase: () => number = () => DEFAULT_RULES.directPrefBase,
   secondaryPollers: () => void = () => {}
 ): CapabilityLatch {
   const latch: CapabilityLatch = {
@@ -94,8 +78,6 @@ export function createCapabilityLatch(
     applied: null,
     probing: null,
     fastWanted,
-    prefBase,
-    directPrefBase,
     secondaryPollers,
     fastAppliedMs: null,
     readinessOn: false,
@@ -144,17 +126,19 @@ export function stopReadinessPoller(latch: CapabilityLatch): void {
 }
 
 export function refreshCapabilities(latch: CapabilityLatch): Promise<OpenWrtCapabilities> {
-  // A probe is a command, and a module the host has stopped may not send one.
-  // `stopped` was only read after the probe came back, so a readiness tick
-  // already queued when `dispose()` ran - and either explicit re-check reached
-  // through a handler the host has not dropped yet - still put a PROBE_COMMAND
-  // on the wire to a machine nothing is managing any more. The last verdict is
-  // handed back instead; nobody is left to be told a new one.
+  // A readiness round trip is a command (the bootstrap blob, and then
+  // `bm.agent readiness` when the bootstrap says it can be asked), and a
+  // module the host has stopped may not send one. `stopped` was only read
+  // after it came back, so a readiness tick already queued when `dispose()`
+  // ran - and either explicit re-check reached through a handler the host has
+  // not dropped yet - still put a command on the wire to a machine nothing is
+  // managing any more. The last verdict is handed back instead; nobody is
+  // left to be told a new one.
   if (latch.stopped) return Promise.resolve(latch.capabilities)
   if (latch.flight) return latch.flight
   const ctx = latch.ctx
   const generation = latch.generation
-  const pending = probeOpenWrt(ctx, latch.prefBase(), latch.directPrefBase())
+  const pending = readRouter(ctx)
     .then((next) => {
       if (latch.stopped || generation !== latch.generation) return next
       const wasBlocked = isBlocked(latch.capabilities)
@@ -203,7 +187,9 @@ function fastIntervalFor(latch: CapabilityLatch, fastMs: number, slowSec: number
 /**
  * Re-time a fast poller that is already running. The layout key deliberately
  * does not carry the idle state: a tab switch changes the cadence, and putting
- * it in the key would send every one of them back through a PROBE_COMMAND.
+ * it in the key would send every one of them back through a readiness round
+ * trip - the bootstrap blob and, on a router that can answer it, `bm.agent
+ * readiness`.
  */
 function retimeFast(latch: CapabilityLatch, wantedMs: number): void {
   if (latch.fastAppliedMs === null || latch.fastAppliedMs === wantedMs) return
@@ -213,9 +199,10 @@ function retimeFast(latch: CapabilityLatch, wantedMs: number): void {
 }
 
 /**
- * `known` is a probe result the caller has just awaited. Without it every
- * explicit re-check paid for a second identical PROBE_COMMAND over SSH,
- * because refreshCapabilities() had already settled by the time this ran.
+ * `known` is a readiness verdict the caller has just awaited. Without it every
+ * explicit re-check paid for a second identical bootstrap-and-`bm.agent
+ * readiness` round trip, because refreshCapabilities() had already settled by
+ * the time this ran.
  */
 export function startPollers(latch: CapabilityLatch, known?: OpenWrtCapabilities): void {
   const { ctx, service } = latch
@@ -245,12 +232,12 @@ export function startPollers(latch: CapabilityLatch, known?: OpenWrtCapabilities
       if (available.problem) {
         // Record the key for a verdict the router actually gave us: there is
         // nothing to poll until the connection or the intervals change, and
-        // leaving it unset re-ran the probe over SSH on every applyPollers()
-        // - every connect, settings change, tab switch and module toggle -
-        // for each pooled machine that is not a router. A probe that threw
-        // or came back empty stays retryable. Explicit re-checks (sweepNow,
-        // refreshSlow) call refreshCapabilities() directly, and reset()
-        // clears the key.
+        // leaving it unset re-ran the readiness round trip on every
+        // applyPollers() - every connect, settings change, tab switch and
+        // module toggle - for each pooled machine that is not a router. A
+        // round trip that threw or came back empty stays retryable. Explicit
+        // re-checks (sweepNow, refreshSlow) call refreshCapabilities()
+        // directly, and reset() clears the key.
         if (available.probed) latch.applied = key
         latch.probing = null
         latch.secondaryPollers()
@@ -265,7 +252,7 @@ export function startPollers(latch: CapabilityLatch, known?: OpenWrtCapabilities
         service.fastPoller.start(latch.fastAppliedMs)
       }
       if (slowSec > 0) service.slowPoller.start(slowSec * 1_000)
-      else if (Object.keys(service.uciTables).length === 0) void service.runSlow()
+      else void service.runSlow()
       latch.secondaryPollers()
     },
     () => {

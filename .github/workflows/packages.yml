@@ -9,26 +9,39 @@ on:
     branches: [main]
     paths:
       - 'packages/**'
+      - 'rig/**'
       - 'scripts/check-packages.mjs'
       - 'scripts/check-ucode.sh'
+      - 'scripts/*package*.mjs'
+      - 'scripts/sign-package-manifest.sh'
+      - 'scripts/build-rtnl-backport.py'
+      - 'scripts/build-network-backport.py'
+      - 'scripts/build-luci-backport.py'
+      - 'scripts/build-ubusd-backport.py'
       - '.github/workflows/packages.yml'
+      - '.github/workflows/packages-release.yml'
   pull_request:
     paths:
       - 'packages/**'
+      - 'rig/**'
       - 'scripts/check-packages.mjs'
       - 'scripts/check-ucode.sh'
+      - 'scripts/*package*.mjs'
+      - 'scripts/sign-package-manifest.sh'
+      - 'scripts/build-rtnl-backport.py'
+      - 'scripts/build-network-backport.py'
+      - 'scripts/build-luci-backport.py'
+      - 'scripts/build-ubusd-backport.py'
       - '.github/workflows/packages.yml'
+      - '.github/workflows/packages-release.yml'
   workflow_dispatch:
   # Called by packages-release.yml, so a tag builds through exactly the steps
   # main already builds through rather than a second copy of them that drifts.
   workflow_call:
 
 env:
-  # The release the SDK is fetched from. Anything here is PKGARCH:=all, so the
-  # target only decides which SDK is downloaded, not what comes out - x86/64 is
-  # the one that is always published and always quick.
-  OPENWRT_RELEASE: '25.12.0'
-  OPENWRT_TARGET: 'x86/64'
+  # SDK/libc used for the candidate and VM acceptance. Native is target-specific.
+  OPENWRT_RELEASE: '25.12.5'
 
 jobs:
   # Every mistake this catches would otherwise be found by a router: a typo, an
@@ -55,6 +68,33 @@ jobs:
       # build fail on a path several minutes later.
       - run: npm run packages:check
 
+      - name: Verify observation and maintenance separation
+        run: python3 -m unittest discover -s rig -p test_observe.py -v
+
+      - name: Verify host elapsed clock selection and reporting
+        run: python3 -m unittest discover -s rig -p test_elapsed_clock.py -v
+
+      - name: Preserve unread and capped pages in VM diagnostics
+        run: python3 -m unittest discover -s rig -p test_diagnose_vm.py -v
+
+      - name: Verify bounded serial trace transfer and binary identity
+        run: python3 -m unittest discover -s rig -p test_vm_trace.py -v
+
+      - name: Keep slow-pass resource context separate from acceptance
+        run: python3 -m unittest discover -s rig -p test_observer_context.py -v
+
+      - name: Refuse stale process identities when stopping endurance
+        run: python3 -m unittest discover -s rig -p test_endurance_job.py -v
+
+      - name: Restore temporary LuCI endurance compatibility window
+        run: python3 -m unittest discover -s rig -p test_luci_window.py -v
+
+      - name: Reject conflicting multi-LAN load identities
+        run: python3 -m unittest discover -s rig -p test_load_topology.py -v
+
+      - name: Reject stale or incorrectly permissioned APK payloads
+        run: python3 -m unittest discover -s rig -p test_collect_packages.py -v
+
       # One script, so what CI checks and what a developer can check on their
       # own machine are the same thing rather than two copies that drift. It
       # builds the exact ucode OpenWrt 25.12 ships, pinned to the commit in
@@ -63,14 +103,171 @@ jobs:
       - name: Install the ucode build prerequisites
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends cmake pkg-config libjson-c-dev build-essential
+          sudo apt-get install -y --no-install-recommends cmake pkg-config libjson-c-dev build-essential signify-openbsd
+
+      - name: Reject unsigned or untrusted release manifests
+        run: python3 -m unittest discover -s rig -p test_manifest_signing.py -v
+
+      - name: Reject incompatible or unsafe rtnl compatibility artifacts
+        run: python3 -m unittest discover -s rig -p test_rtnl_backport.py -v
+
+      - name: Reject mismatched network shell backport inputs
+        run: python3 -m unittest discover -s rig -p test_network_backport.py -v
+
+      - name: Reject mismatched LuCI compatibility artifact inputs
+        run: python3 -m unittest discover -s rig -p test_luci_backport.py -v
+
+      - name: Reject unsafe ubusd compatibility inputs
+        run: python3 -m unittest discover -s rig -p test_ubusd_backport.py -v
 
       - name: Compile every .uc file against the ucode OpenWrt ships
         run: sh scripts/check-ucode.sh
 
-  build:
-    needs: syntax
+      - name: Verify capacity shell commands with controlled system utilities
+        run: python3 -m unittest discover -s rig -p test_capacity_command.py -v
+
+      - name: Reject incomplete or wrong-WAN transport evidence
+        run: python3 -m unittest discover -s rig -p test_transport.py -v
+
+      - name: Reject repeated passes and unread or exhausted resources
+        run: python3 -m unittest discover -s rig -p test_measurement_quality.py -v
+
+      - name: Verify reusable rig cases and failed measurement summaries
+        run: python3 -m unittest discover -s rig -p test_rig_tools.py -v
+
+      - name: Verify DHCP renewal packets and reject stale lease evidence
+        run: python3 -m unittest discover -s rig -p test_dhcp_renew.py -v
+
+      - name: Verify reusable browser target, pagination and credential handling
+        run: node --test rig/luci_case.test.mjs
+
+      - name: Reject changed candidate source and bound local test workers
+        run: node --test rig/test-check-candidate.mjs
+
+      - name: Reject incomplete HTTP bodies and incorrect RPC batches
+        run: node --test rig/http_rpc.test.mjs
+
+      - name: Verify sealed candidate build inputs and SDK ownership
+        run: python3 -m unittest discover -s rig -p test_candidate_build.py -v
+
+      - name: Verify package recovery, kernel comparison and DNS evidence
+        run: python3 -m unittest discover -s rig -p test_package_transition.py -v
+
+      - name: Verify pinned LuCI stats and isolated VM recovery guards
+        run: python3 -m unittest discover -s rig -p test_luci_stats.py -v
+
+      - name: Verify backend selection and recovery after partial restart
+        run: python3 -m unittest discover -s rig -p test_backend_window.py -v
+
+      - name: Verify bounded WAN reconnect, foreign rules and recovery guards
+        run: python3 -m unittest discover -s rig -p test_reconnect_window.py -v
+
+      - name: Verify actual daemon restarts and start-only recovery guards
+        run: python3 -m unittest discover -s rig -p test_daemon_window.py -v
+
+      - name: Verify network restart kernel proof and console recovery guards
+        run: python3 -m unittest discover -s rig -p test_network_window.py -v
+
+      - name: Verify DHCP history and fresh ACK gates across VM boots
+        run: python3 -m unittest discover -s rig -p test_dhcp_boot.py -v
+
+      - name: Verify exact VM descriptor and idempotent resume guards
+        run: python3 -m unittest discover -s rig -p test_vm_boot.py -v
+
+      - name: Check complete recovery state and resource gates
+        run: python3 -m unittest discover -s rig -p test_scale_state.py -v
+
+      - name: Check cold-boot identity, private backup and resume guards
+        run: python3 -m unittest discover -s rig -p test_cold_boot.py -v
+
+      - name: Check continuous ucode endurance accounting and bounded windows
+        run: python3 -m unittest discover -s rig -p test_endurance.py -v
+
+      - name: Check activity pass boundaries and retained overruns
+        run: python3 -m unittest discover -s rig -p test_activity_metrics.py -v
+
+      - name: Check topology host ownership guards
+        run: python3 -m unittest discover -s rig -p test_host_topology.py -v
+
+      - name: Check exact support boundary identities and recovery guards
+        run: python3 -m unittest discover -s rig -p test_support_boundary.py -v
+      - name: Lab mapping recovery oracle
+        run: python3 -m unittest discover -s rig -p test_restore_mappings.py -v
+
+      - name: Check diagnostic pass stream timing and lost-sample detection
+        run: python3 -m unittest discover -s rig -p test_pass_observer.py -v
+
+      - name: Check fixed-candidate mutation retry provenance
+        run: node --test rig/test-check-mutations.mjs
+
+      - name: Check throughput evidence, CPU accounting and scoped traffic
+        run: python3 -m unittest discover -s rig -p test_throughput.py -v
+
+      - name: Check isolated default-rule diagnostic and fixture cleanup
+        run: python3 -m unittest discover -s rig -p test_default_rules.py -v
+
+      - name: Reject hidden pass failures between observations
+        run: python3 -m unittest discover -s rig -p test_pass_totals.py -v
+
+      - name: Recheck measurement gates before combining reports
+        run: python3 -m unittest discover -s rig -p test_measurement_summary.py -v
+
+      - name: Reject unsafe reference workload growth
+        run: python3 -m unittest discover -s rig -p test_vlan_growth.py -v
+
+      - name: Exercise the C module against an isolated Linux kernel namespace
+        run: |
+          sudo apt-get install -y --no-install-recommends iproute2 busybox
+          sudo env UCODE_WORK=/tmp/bm-ucode RIG_NATIVE_WORK=/tmp/bm-native-test BM_NATIVE_SANITIZE=1 ASAN_OPTIONS=detect_leaks=1:abort_on_error=1 UBSAN_OPTIONS=halt_on_error=1 sh rig/native-test.sh
+
+      - name: Verify real DHCP renewal UDP sockets and namespace cleanup
+        run: sudo env BM_RENEW_NETNS_TEST=1 python3 -m unittest discover -s rig -p test_dhcp_renew.py -v
+
+      - name: Refuse unsafe offline archives before BusyBox extraction
+        run: |
+          node --import tsx --input-type=module -e 'import fs from "node:fs"; import { BUNDLE_VALIDATE_UCODE } from "./openwrt/main/agent/bundle-archive.ts"; fs.writeFileSync("/tmp/bundle-validator.uc", BUNDLE_VALIDATE_UCODE)'
+          UCODE_BIN=/tmp/bm-native-test/runtime/ucode UCODE_FS_DIR=/tmp/bm-native-test/runtime BUNDLE_VALIDATOR=/tmp/bundle-validator.uc python3 rig/test_bundle_archive.py -v
+
+      # The teeth matrix, all three probe kinds - the .uc cases included,
+      # which is why it sits in this job: ucode is built two steps above and
+      # nowhere else in CI. `npm run check` carries only the gate-script
+      # cases (`teeth:gates`), because those need neither WSL nor a vitest
+      # boot; the ucode and vitest halves are proven here.
+      #
+      # Until this step existed, `npm run teeth` ran in no workflow and was
+      # in no npm script anything else called, while
+      # packages/docs/architecture.md listed teeth.mjs in its gate table
+      # beside eight gates that really do run on every push. A gate nothing
+      # invokes is documentation.
+      - name: Prove every teeth case still reds at its own assertion
+        run: npm run teeth
+
+  targets:
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.targets.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: targets
+        run: |
+          node --input-type=module <<'JS' >> "$GITHUB_OUTPUT"
+          import fs from 'node:fs'
+          const policy = JSON.parse(fs.readFileSync('packages/native-targets.json', 'utf8'))
+          const include = policy.buildTargets.map(target => {
+            if (!/^[a-z0-9_-]+\/[a-z0-9_-]+$/.test(target)) throw new Error('invalid SDK target')
+            return { target, id: target.replaceAll('/', '-') }
+          })
+          console.log('matrix=' + JSON.stringify({ include }))
+          JS
+
+  build:
+    needs: [syntax, targets]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
+    env:
+      OPENWRT_TARGET: ${{ matrix.target }}
     steps:
       - uses: actions/checkout@v4
 
@@ -83,7 +280,7 @@ jobs:
           # it, and it is what OpenWrt's own build prerequisites list.
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            build-essential ccache gawk gettext git libncurses-dev libssl-dev \
+            build-essential cmake ccache gawk gettext git libncurses-dev libssl-dev \
             python3-setuptools rsync unzip zlib1g-dev file wget zstd
 
           BASE="https://downloads.openwrt.org/releases/${OPENWRT_RELEASE}/targets/${OPENWRT_TARGET}"
@@ -110,7 +307,9 @@ jobs:
           done
           ./scripts/feeds update -a
           ./scripts/feeds install -a
+          python3 "$GITHUB_WORKSPACE/rig/sdk-config.py" "$PWD" bm-agent bm-wanbind bm-pppoe-pool bm-ui luci-app-bm bm-native
           make defconfig
+          python3 "$GITHUB_WORKSPACE/rig/sdk-check.py" "$PWD" "$OPENWRT_RELEASE" "$OPENWRT_TARGET"
           for dir in "$GITHUB_WORKSPACE"/packages/*/; do
             [ -f "$dir/Makefile" ] || continue
             make "package/$(basename "$dir")/compile" -j"$(nproc)" V=s
@@ -119,25 +318,129 @@ jobs:
       - name: Collect the archives
         run: |
           set -euo pipefail
-          mkdir -p out
-          # luci.mk builds a separate `luci-i18n-<basename>-<lang>` package out
-          # of every directory under po/, so luci-app-bm also produces
-          # luci-i18n-bm-vi - a name that matches neither of the other two
-          # patterns. It was built and then left behind, and pack-bundle.mjs,
-          # which derives the same name from po/, refused to pack a bundle
-          # missing it. Parenthesised and given an explicit -print so the
-          # next name added here cannot change what the others match.
-          # PKGARCH:=all puts everything under bin/packages/all/, but the glob
-          # stays wide so a package that ever stops being architecture-free is
-          # collected rather than silently missing from the release.
-          find sdk/bin/packages \( -name 'bm-*.apk' -o -name 'luci-app-bm*.apk' -o -name 'luci-i18n-bm-*.apk' \) -print | while read -r file; do
-            cp "$file" out/
-          done
-          test -n "$(ls -A out)" || { echo "no .apk was produced" >&2; exit 1; }
+          python3 rig/collect-packages.py sdk "$GITHUB_WORKSPACE" out bm-agent bm-wanbind bm-pppoe-pool bm-ui luci-app-bm bm-native
           cd out && sha256sum ./*.apk | tee sha256sums.txt
 
       - uses: actions/upload-artifact@v4
         with:
-          name: bm-packages-${{ github.sha }}
+          name: bm-packages-${{ github.sha }}-${{ matrix.id }}
           path: out/
+          if-no-files-found: error
+
+      - name: Build the separate network shell compatibility artifact
+        if: matrix.target == 'x86/64'
+        run: |
+          python3 scripts/build-network-backport.py --sdk sdk --output out-network \
+            --sdk-archive "$(python3 -c 'import json; print(json.load(open("packages/compat/network-shell/recipe.json"))["sdk"]["file"])')"
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.target == 'x86/64'
+        with:
+          name: bm-network-backport-${{ github.sha }}-${{ matrix.id }}
+          path: out-network/
+          if-no-files-found: error
+
+      - name: Build the separate LuCI statistics compatibility artifact
+        if: matrix.target == 'x86/64'
+        run: |
+          python3 scripts/build-luci-backport.py --sdk sdk --output out-luci \
+            --sdk-archive "$(python3 -c 'import json; print(json.load(open("packages/compat/luci-stats/recipe.json"))["sdk"]["file"])')"
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.target == 'x86/64'
+        with:
+          name: bm-luci-backport-${{ github.sha }}-${{ matrix.id }}
+          path: out-luci/
+          if-no-files-found: error
+
+      # Compatibility artifacts are never fed to merge-package-builds or the
+      # portable bundle. Their manifest is signed separately at final release.
+      - name: Build the isolated ubusd compatibility artifact
+        if: matrix.target == 'x86/64'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os, pathlib, shutil, urllib.request
+          recipe = json.loads(pathlib.Path('packages/compat/ubusd/recipe.json').read_text())
+          source = recipe['source']
+          archive = pathlib.Path('sdk/dl') / source['file']
+          if not archive.is_file():
+              data = urllib.request.urlopen('https://sources.openwrt.org/' + source['file'], timeout=60).read()
+              if hashlib.sha256(data).hexdigest() != source['sha256']:
+                  raise RuntimeError('Pinned ubus source archive checksum differs')
+              archive.parent.mkdir(parents=True, exist_ok=True)
+              archive.write_bytes(data)
+          elif hashlib.sha256(archive.read_bytes()).hexdigest() != source['sha256']:
+              raise RuntimeError('Cached ubus source archive checksum differs')
+          original = recipe['original']
+          file = pathlib.Path(os.environ['RUNNER_TEMP']) / original['file']
+          local = pathlib.Path('sdk/bin/packages') / recipe['firmware']['architecture'] / 'base' / original['file']
+          if local.is_file() and hashlib.sha256(local.read_bytes()).hexdigest() == original['sha256']:
+              shutil.copyfile(local, file)
+          else:
+              roots = [f"targets/{recipe['firmware']['target']}/packages", f"packages/{recipe['firmware']['architecture']}/base"]
+              for root in roots:
+                  try:
+                      url = f"https://downloads.openwrt.org/releases/{recipe['firmware']['version']}/{root}/{original['file']}"
+                      data = urllib.request.urlopen(url, timeout=60).read()
+                  except Exception:
+                      continue
+                  if hashlib.sha256(data).hexdigest() != original['sha256']:
+                      raise RuntimeError('Pinned ubusd rollback APK checksum differs')
+                  file.write_bytes(data)
+                  break
+              else:
+                  raise RuntimeError('Pinned ubusd rollback APK is unavailable')
+          PY
+          python3 scripts/build-ubusd-backport.py --sdk sdk --output "$RUNNER_TEMP/out-ubusd" \
+            --sdk-archive "$(python3 -c 'import json; print(json.load(open("packages/compat/ubusd/recipe.json"))["sdk"]["file"])')" \
+            --rollback-apk "$RUNNER_TEMP/$(python3 -c 'import json; print(json.load(open("packages/compat/ubusd/recipe.json"))["original"]["file"])')"
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.target == 'x86/64'
+        with:
+          name: bm-ubusd-backport-${{ github.sha }}-${{ matrix.id }}
+          path: |
+            ${{ runner.temp }}/out-ubusd/*.apk
+            ${{ runner.temp }}/out-ubusd/bm-ubusd-backport.json
+            ${{ runner.temp }}/out-ubusd/build-result.json
+          if-no-files-found: error
+
+      - name: Build the pinned rtnl backport and retain its exact rollback APK
+        if: matrix.target == 'x86/64'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.request
+          recipe = json.loads(pathlib.Path('packages/compat/ucode-rtnl/recipe.json').read_text())
+          sdk = pathlib.Path(recipe['sdk']['file'])
+          assert hashlib.sha256(sdk.read_bytes()).hexdigest() == recipe['sdk']['sha256'], 'SDK pin differs'
+          original = recipe['original']
+          file = pathlib.Path(original['file'])
+          roots = [f"targets/{recipe['firmware']['target']}/packages", f"packages/{recipe['firmware']['architecture']}/base"]
+          for root in roots:
+              try:
+                  url = f"https://downloads.openwrt.org/releases/{recipe['firmware']['version']}/{root}/{original['file']}"
+                  data = urllib.request.urlopen(url, timeout=60).read()
+              except Exception:
+                  continue
+              if hashlib.sha256(data).hexdigest() != original['sha256']:
+                  raise RuntimeError('Firmware rollback APK checksum differs')
+              file.write_bytes(data)
+              break
+          else:
+              raise RuntimeError('Pinned firmware rollback APK is unavailable')
+          PY
+          python3 scripts/build-rtnl-backport.py --sdk sdk --output out-rtnl \
+            --sdk-archive "$(python3 -c 'import json; print(json.load(open("packages/compat/ucode-rtnl/recipe.json"))["sdk"]["file"])')" \
+            --rollback-apk "$(python3 -c 'import json; print(json.load(open("packages/compat/ucode-rtnl/recipe.json"))["original"]["file"])')"
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.target == 'x86/64'
+        with:
+          name: bm-rtnl-backport-${{ github.sha }}-${{ matrix.id }}
+          path: |
+            out-rtnl/*.apk
+            out-rtnl/bm-rtnl-backport.json
+            out-rtnl/build-result.json
           if-no-files-found: error

@@ -1,0 +1,72 @@
+{
+  "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/engine.uc": [
+    {
+      "old": "import * as events from 'bm.wanbind.ctl.events';",
+      "new": "import * as events from 'bm.wanbind.ctl.events';\nimport * as trace from 'bm.wanbind.ctl.decision_trace';"
+    },
+    {
+      "old": "\t\t\t' sticky choice(s) and ' + length(st.held) + ' hold(s)');\n\n\treturn st;",
+      "new": "\t\t\t' sticky choice(s) and ' + length(st.held) + ' hold(s)');\n\n\ttrace.remembered(st);\n\treturn st;"
+    },
+    {
+      "old": "export function bind(st, mac, wanTables, options) {",
+      "new": "function bindOriginal(st, mac, wanTables, options) {"
+    },
+    {
+      "old": "\treturn wan;\n};\n\n/**\n * Take `mac`'s WAN",
+      "new": "\treturn wan;\n};\n\nexport function bind(st, mac, wanTables, options, origin) {\n\ttrace.begin(st, mac, options, origin);\n\tlet result = bindOriginal(st, mac, wanTables, options);\n\ttrace.finish(st, mac, result);\n\treturn result;\n};\n\n/**\n * Take `mac`'s WAN"
+    },
+    {
+      "old": "\tif (!wan) {\n\t\twan = pool.poolTakeAny(st, opts.avoid);",
+      "new": "\tif (wan) trace.chosen(st, mac, wan, opts.prefer ? 'prefer' : 'sticky');\n\tif (!wan) {\n\t\twan = pool.poolTakeAny(st, opts.avoid);\n\t\ttrace.chosen(st, mac, wan, 'fallback');"
+    }
+  ],
+  "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc": [
+    {
+      "old": "import * as engine from 'bm.wanbind.ctl.engine';",
+      "new": "import * as engine from 'bm.wanbind.ctl.engine';\nimport * as trace from 'bm.wanbind.ctl.decision_trace';"
+    },
+    {
+      "old": "\t\tif (st.sticky[mac] != wan) {\n\t\t\tst.sticky[mac] = wan;",
+      "new": "\t\tif (st.sticky[mac] != wan) {\n\t\t\ttrace.decision(st, mac, wan, now, 'kernel-sticky-adopt', one);\n\t\t\tst.sticky[mac] = wan;"
+    },
+    {
+      "old": "\tst.wanErrorSince = next;",
+      "new": "\ttrace.timers(st, next, now);\n\tst.wanErrorSince = next;"
+    },
+    {
+      "old": "\tfor (let one in candidates) {\n\t\tengine.unbind(st, one.mac);",
+      "new": "\tfor (let one in candidates) {\n\t\ttrace.decision(st, one.mac, one.wan, now, 'bound-error-remap', st.devices[one.mac]);\n\t\tengine.unbind(st, one.mac);"
+    },
+    {
+      "old": "\tlet named = (type(current) == 'object') ? current : null;",
+      "new": "\ttrace.adoptionBegin(st, now);\n\tlet named = (type(current) == 'object') ? current : null;"
+    },
+    {
+      "old": "\t\tif (!wan || !mac || !engine.wanRoom(st, wan) || st.devices[mac].wan) {\n\t\t\tpush(strays, one);",
+      "new": "\t\tif (!wan || !mac || !engine.wanRoom(st, wan) || st.devices[mac].wan) {\n\t\t\ttrace.adoptionReject(st, mac, wan, now, one, !wan ? 'no-table-owner' : !mac ? 'no-client-owner' : !engine.wanRoom(st, wan) ? 'capacity' : 'duplicate-client-rule');\n\t\t\tpush(strays, one);"
+    },
+    {
+      "old": "\t\tif (st.reservedMacs[mac] !== null) {\n\t\t\tpush(strays, one);",
+      "new": "\t\tif (st.reservedMacs[mac] !== null) {\n\t\t\ttrace.adoptionReject(st, mac, wan, now, one, 'reserved-client');\n\t\t\tpush(strays, one);"
+    },
+    {
+      "old": "\t\tif (rtnl.remove(one.pref, one.cidr, one.table))\n\t\t\tremoved++;",
+      "new": "\t\tlet removal = rtnl.remove(one.pref, one.cidr, one.table);\n\t\ttrace.adoptionStray(st, one, now, removal);\n\t\tif (removal)\n\t\t\tremoved++;"
+    },
+    {
+      "old": "\tengine.prefRebuild(st, occupied);",
+      "new": "\ttrace.adoptionEnd(st, owned, byTable, now);\n\tengine.prefRebuild(st, occupied);"
+    }
+  ],
+  "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile.uc": [
+    {
+      "old": "engine.bind(st, mac, tables, options)",
+      "new": "engine.bind(st, mac, tables, options, 'drain')"
+    },
+    {
+      "old": "engine.bind(st, event.mac, st.tables, options)",
+      "new": "engine.bind(st, event.mac, st.tables, options, 'lease')"
+    }
+  ]
+}

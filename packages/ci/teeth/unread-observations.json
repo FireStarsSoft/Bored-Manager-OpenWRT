@@ -1,0 +1,122 @@
+[
+  {
+    "label": "unread observation 1: an unread lease file is unknown devices",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+    "find": "return (held === null) ? null : held.count();",
+    "replace": "return (held === null) ? 0 : held.count();",
+    "probe": "packages/ci/probes/agent/ctl_metrics.uc",
+    "expect": "an unread lease file is unknown devices"
+  },
+  {
+    "label": "unread observation 2: an unread lease file is unknown devices",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+    "find": "devices: (type(now.leases) == 'int' && now.leases >= 0) ? now.leases : null,",
+    "replace": "devices: intOr(now.leases, 0),",
+    "probe": "packages/ci/probes/agent/ctl_metrics.uc",
+    "expect": "an unread lease file is unknown devices"
+  },
+  {
+    "label": "unread observation 3: an unread lease count stays unknown in the series",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+    "find": "devices: (type(counts.devices) == 'int' && counts.devices >= 0) ? counts.devices : null,",
+    "replace": "devices: intOr(counts.devices, 0),",
+    "probe": "packages/ci/probes/agent/dashboard.uc",
+    "expect": "an unread lease count stays unknown in the series"
+  },
+  {
+    "label": "unread observation 4: unread clients remain unknown in the tuning load",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+    "find": "clients: (type(held) == 'object' && type(held.count) == 'function') ? held.count() : null,",
+    "replace": "clients: (type(held) == 'object' && type(held.count) == 'function') ? held.count() : 0,",
+    "probe": "packages/ci/probes/agent/ctl_tune.uc",
+    "expect": "unread clients remain unknown in the tuning load"
+  },
+  {
+    "label": "unread observation 5: unread configured sessions remain unknown in the tuning load",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+    "find": "sessions: (type(members) == 'array') ? length(members) : null",
+    "replace": "sessions: (type(members) == 'array') ? length(members) : 0",
+    "probe": "packages/ci/probes/agent/ctl_tune.uc",
+    "expect": "unread configured sessions remain unknown in the tuning load"
+  },
+  {
+    "label": "unread observation 6: a lease file that is not there is unknown",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc",
+    "find": "return held === null ? null : held.count();",
+    "replace": "return held === null ? 0 : held.count();",
+    "probe": "packages/ci/probes/agent/ctl_hardware.uc",
+    "expect": "a lease file that is not there is unknown"
+  },
+  {
+    "label": "unread observation 7: capacity live leases remain unknown on an unread file",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+    "find": "leases: router.leases,",
+    "replace": "leases: router.leases ?? 0,",
+    "probe": "packages/ci/probes/agent/ctl_capacity.uc",
+    "expect": "capacity live leases remain unknown on an unread file"
+  },
+  {
+    "label": "unread observation 8: an absent binder has no observed bound count",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+    "find": "bound: wanbind.answered ? wanbind.bound : null,",
+    "replace": "bound: wanbind.answered ? wanbind.bound : 0,",
+    "probe": "packages/ci/probes/agent/ctl_capacity.uc",
+    "expect": "an absent binder has no observed bound count"
+  },
+  {
+    "label": "unread observation 9: capacity live sessions are unknown when neither daemon nor sysfs can answer",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+    "find": "sessionsUp: pppoe.answered ? pppoe.up : pppoeDevices(),",
+    "replace": "sessionsUp: pppoe.answered ? pppoe.up : (pppoeDevices() ?? 0),",
+    "probe": "packages/ci/probes/agent/ctl_capacity.uc",
+    "expect": "capacity live sessions are unknown when neither daemon nor sysfs can answer"
+  },
+  {
+    "label": "unread observation 10: CLI names unknown clients rather than claiming zero",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli_print.uc",
+    "find": "sayInt(carrying.clients)",
+    "replace": "sprintf('%d', carrying.clients)",
+    "probe": "packages/ci/probes/cli/bmctl.uc",
+    "expect": "CLI names unknown clients rather than claiming zero"
+  },
+  {
+    "label": "unread observation 11: CLI distinguishes fallback recommendations from observed load",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli_print.uc",
+    "find": "if (carrying.clients === null || carrying.sessions === null)",
+    "replace": "if (false)",
+    "probe": "packages/ci/probes/cli/bmctl.uc",
+    "expect": "CLI distinguishes fallback recommendations from observed load"
+  },
+  {
+    "label": "unread observation 12: preserves missing binder measurements and load as unknown, including history gaps",
+    "file": "openwrt/main/service/poll.ts",
+    "find": "devices: measured(said?.devices),",
+    "replace": "devices: count(said?.devices),",
+    "probe": "tests/unit/openwrt-poll-road.test.ts",
+    "expect": "preserves missing binder measurements and load as unknown, including history gaps"
+  },
+  {
+    "label": "unread observation 13: says unknown rather than zero where the router would not answer",
+    "file": "openwrt/main/capacity/normalize.ts",
+    "find": "sessionsUp: figure(live.sessionsUp),",
+    "replace": "sessionsUp: count(live.sessionsUp),",
+    "probe": "tests/unit/openwrt-capacity.test.ts",
+    "expect": "says unknown rather than zero where the router would not answer"
+  },
+  {
+    "label": "unread observation 14: says unknown rather than zero where the router would not answer",
+    "file": "openwrt/main/capacity/normalize.ts",
+    "find": "bound: figure(live.bound),",
+    "replace": "bound: count(live.bound),",
+    "probe": "tests/unit/openwrt-capacity.test.ts",
+    "expect": "says unknown rather than zero where the router would not answer"
+  },
+  {
+    "label": "unread observation 15: says unknown rather than zero where the router would not answer",
+    "file": "openwrt/main/capacity/normalize.ts",
+    "find": "leases: figure(live.leases),",
+    "replace": "leases: count(live.leases),",
+    "probe": "tests/unit/openwrt-capacity.test.ts",
+    "expect": "says unknown rather than zero where the router would not answer"
+  }
+]

@@ -1,0 +1,434 @@
+[
+	{
+		"label": "board() answering an empty table instead of null when the bus is silent - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (answer.ok !== true)\n\t\treturn unread(method, 'ubus system ' + method + ': ' + answer.reason);",
+		"replace": "\tif (answer.ok !== true)\n\t\treturn {};",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "BOARD() IS NULL WHEN THE BUS IS SILENT, never an empty table"
+	},
+	{
+		"label": "info() answering an empty table instead of null when the bus is silent - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (answer.ok !== true)\n\t\treturn unread(method, 'ubus system ' + method + ': ' + answer.reason);",
+		"replace": "\tif (answer.ok !== true)\n\t\treturn {};",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "AND SO IS INFO()"
+	},
+	{
+		"label": "a ubus reply that is not a table read as a board with no fields - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\t\treturn unread(method, 'ubus system ' + method + ' answered no table');",
+		"replace": "\t\treturn {};",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "a board reply that is not a table is null, not an empty object"
+	},
+	{
+		"label": "board asking an object procd does not publish - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "const OBJECT = 'system';",
+		"replace": "const OBJECT = 'board';",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "board() answers procd table"
+	},
+	{
+		"label": "the release key pattern losing its line anchor, so BM_DISTRIB_ARCH answers for DISTRIB_ARCH - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tlet found = match(body, regexp('(^|\\n)' + prefix + key + value));",
+		"replace": "\tlet found = match(body, regexp('(^|.)' + prefix + key + value));",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "a key that merely ENDS with the one asked for cannot answer for it"
+	},
+	{
+		"label": "openwrt_release read with os-release quoting, so DISTRIB_ARCH comes back wearing its quotes - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "releaseFrom(body, 'DISTRIB_', [ 'RELEASE', 'ARCH', 'TARGET' ], true)",
+		"replace": "releaseFrom(body, 'DISTRIB_', [ 'RELEASE', 'ARCH', 'TARGET' ], false)",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "RELEASE() YIELDS DISTRIB_ARCH"
+	},
+	{
+		"label": "a release key the image does not carry read back as the empty string - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (!found)\n\t\treturn null;\n\n\tlet text = trim(found[2]);",
+		"replace": "\tif (!found)\n\t\treturn '';\n\n\tlet text = trim(found[2]);",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "AND THE MISSING VERSION IS NULL, not the empty string"
+	},
+	{
+		"label": "a release key the image does not carry read back as the empty string, so a first file that named nothing looks like an answer - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (!found)\n\t\treturn null;\n\n\tlet text = trim(found[2]);",
+		"replace": "\tif (!found)\n\t\treturn '';\n\n\tlet text = trim(found[2]);",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "a first file with no keys in it still falls through"
+	},
+	{
+		"label": "release() answering a table of nulls when neither file could be read - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\treturn unread('release', 'neither ' + OPENWRT_RELEASE + ' nor ' + OS_RELEASE + ' names a release');",
+		"replace": "\treturn { version: null, arch: null, target: null };",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "with neither file on disk, release() is null"
+	},
+	{
+		"label": "a generic image name taken as the router's model - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (named === GENERIC)\n\t\tnamed = null;\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "a generic model falls back to board.json"
+	},
+	{
+		"label": "board.json's model name winning over /tmp/sysinfo/model - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\t\tmodel: (named !== null) ? named : modelFromJson(parsed),",
+		"replace": "\t\tmodel: (modelFromJson(parsed) !== null) ? modelFromJson(parsed) : named,",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "/tmp/sysinfo/model wins, the way procd reads it first"
+	},
+	{
+		"label": "boardJson() answering a shape when neither of its two files could be read - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (named === null && parsed === null)\n\t\treturn unread('boardJson', 'neither ' + SYSINFO_MODEL + ' nor ' + BOARD_JSON + ' could be read');\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "with neither file, boardJson() is null"
+	},
+	{
+		"label": "uid() converting whatever id printed instead of checking it is digits - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (line === null || !match(line, DIGITS))",
+		"replace": "\tif (line === null)",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "OUTPUT THAT IS NOT DIGITS IS NULL, never a truncated number"
+	},
+	{
+		"label": "uid() reading the output of a command that never ran - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (got.code !== 0)\n\t\treturn unread('uid', 'id -u answered status ' + got.code);\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "and a status that says the command never ran is null"
+	},
+	{
+		"label": "uid() forking with a thirty-second timeout instead of the short-read ceiling - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "const SHORT_MS = 5000;",
+		"replace": "const SHORT_MS = 30000;",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "with the five-second short-read ceiling"
+	},
+	{
+		"label": "the pattern allowlist left to the argv builder, so a refused pattern reaches it - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\tif (!allowed(pattern))\n\t\treturn refuse('not-allowed', sprintf('%J', pattern) + ' is not a log pattern - this door is closed at ' + join(' and ', PATTERNS) + ', or null for the whole tail',\n\t\t\t{ allowed: slice(PATTERNS, 0) });\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "NO BUILDER WAS ASKED - the refusal happened before an argv existed"
+	},
+	{
+		"label": "the allowlist shrunk to one word, so netifd can no longer be asked for - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "const PATTERNS = [ 'pppd', 'netifd' ];",
+		"replace": "const PATTERNS = [ 'pppd' ];",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "the other member of the set builds too"
+	},
+	{
+		"label": "the unfiltered whole-tail read refused along with everything else - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\tif (pattern === null)\n\t\treturn true;\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "one call reached the shell"
+	},
+	{
+		"label": "the default line count no longer the 300 the app reads - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "const DEFAULT_LINES = 300;",
+		"replace": "const DEFAULT_LINES = 100;",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "as logread -l 300, the default §4.18 names"
+	},
+	{
+		"label": "the log read given thirty seconds to block a daemon instead of five - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "const TIMEOUT_MS = 5000;",
+		"replace": "const TIMEOUT_MS = 30000;",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "with the five-second short-read ceiling and not thirty"
+	},
+	{
+		"label": "the same thirty seconds, measured on a child that really is killed - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "const TIMEOUT_MS = 5000;",
+		"replace": "const TIMEOUT_MS = 30000;",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "AND THE KILL CAME AT FIVE SECONDS, not thirty and not never"
+	},
+	{
+		"label": "a killed child's partial output handed back as a log - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\tif (got.code === 0) {",
+		"replace": "\tif (got.code !== 127) {",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "a NEGATIVE status is a killed child and answers null, never a partial log"
+	},
+	{
+		"label": "a negative status read as a successful read, so a killed logread hands back the half line it managed to print - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\tif (got.code === 0) {",
+		"replace": "\tif (got.code === 0 || got.code < 0) {",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "a NEGATIVE status is a killed child and answers null, never a partial log"
+	},
+	{
+		"label": "status 1 accepted with bytes on it, so a shell error message becomes a log line - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\tif (got.code === 1 && got.out === '') {",
+		"replace": "\tif (got.code === 1) {",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "STATUS 1 WITH BYTES IS null"
+	},
+	{
+		"label": "the trailing newline becoming a line of its own - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\t\tif (i == length(rows) - 1 && row === '')\n\t\t\tcontinue;\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "and the trailing newline does not become a fifth empty line"
+	},
+	{
+		"label": "every empty line dropped, not just the one the final newline makes - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\t\tif (i == length(rows) - 1 && row === '')",
+		"replace": "\t\tif (row === '')",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "AN EMPTY LINE IN THE MIDDLE IS KEPT, because dropping it would move the rest"
+	},
+	{
+		"label": "the carriage return left on a line from a serial console - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\t\tpush(out, replace(row, /\\r$/, ''));",
+		"replace": "\t\tpush(out, row);",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "a CR from a serial console is taken off the end"
+	},
+	{
+		"label": "the log sorted instead of left in the order the router printed it - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\tlet rows = split(body, '\\n');",
+		"replace": "\tlet rows = sort(split(body, '\\n'));",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "oldest first, the order logread printed them in"
+	},
+	{
+		"label": "the caller's line count dropped for the default on the way to the builder - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\tlet argv = logTail(want, pattern);",
+		"replace": "\tlet argv = logTail(DEFAULT_LINES, pattern);",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "as its own -e word, with the line count it was given"
+	},
+	{
+		"label": "the byte ceiling read as a whole tail instead of a cut read - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\t\tif (length(got.out) >= MAX_BYTES)\n\t\t\treturn unread('logread filled the whole ' + MAX_BYTES + '-byte ceiling, so the read was cut at it - and os.readfile cuts from the START, which means the NEWEST lines are the ones missing and the last one kept is half a line. Ask for fewer lines');\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "A FULL BYTE CEILING IS null"
+	},
+	{
+		"label": "the same cut read handed back with nothing logged to say which end went - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\t\tif (length(got.out) >= MAX_BYTES)\n\t\t\treturn unread('logread filled the whole ' + MAX_BYTES + '-byte ceiling, so the read was cut at it - and os.readfile cuts from the START, which means the NEWEST lines are the ones missing and the last one kept is half a line. Ask for fewer lines');\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "and the line an operator finds says which end went missing"
+	},
+	{
+		"label": "a ceiling set below a legitimate tail, so a whole log is refused - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "const MAX_BYTES = 262144;",
+		"replace": "const MAX_BYTES = 65536;",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "A BODY JUST UNDER THE CEILING IS STILL A LOG - the rule is a cut read, not a big log"
+	},
+	{
+		"label": "the pattern door opened by truthiness, so an empty pattern reaches the builder - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\tif (pattern === null)\n\t\treturn true;",
+		"replace": "\tif (!pattern)\n\t\treturn true;",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "AND NO BUILDER WAS ASKED FOR ANY OF THE OTHERS EITHER"
+	},
+	{
+		"label": "a status outside the rule accepted as nothing matched - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\tif (got.code === 1 && got.out === '') {",
+		"replace": "\tif ((got.code === 1 || got.code === 2) && got.out === '') {",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "A STATUS THE RULE DOES NOT NAME IS NULL, empty output or not"
+	},
+	{
+		"label": "an empty line at the front dropped as well as the one the final newline makes - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\t\tif (i == length(rows) - 1 && row === '')",
+		"replace": "\t\tif ((i == 0 || i == length(rows) - 1) && row === '')",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "AND SO IS ONE AT THE FRONT - the piece the FINAL newline makes is the only one that goes"
+	},
+	{
+		"label": "a carriage return taken out of the middle of a line, not off its end - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\t\tpush(out, replace(row, /\\r$/, ''));",
+		"replace": "\t\tpush(out, replace(row, /\\r/, ''));",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "a CR in the MIDDLE of a line is not a line ending and stays where it is"
+	},
+	{
+		"label": "the tail filtering to pppd and netifd itself, so the caller stops owing a filter - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\t\tpush(out, replace(row, /\\r$/, ''));",
+		"replace": "\t\tif (match(row, /pppd|netifd/))\n\t\t\tpush(out, replace(row, /\\r$/, ''));",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "AN UNFILTERED TAIL CARRIES EVERY DAEMON, which is why the pppoe caller owes a filter"
+	},
+	{
+		"label": "the same silent filter, measured on the line it would have dropped - reds api-logread",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc",
+		"find": "\t\tpush(out, replace(row, /\\r$/, ''));",
+		"replace": "\t\tif (match(row, /pppd|netifd/))\n\t\t\tpush(out, replace(row, /\\r$/, ''));",
+		"probe": "packages/ci/probes/api-logread.uc",
+		"expect": "the odhcpd line among them, word for word"
+	},
+	{
+		"label": "the no-table guard passing the reply through instead of refusing it - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\t\treturn unread(method, 'ubus system ' + method + ' answered no table');",
+		"replace": "\t\treturn answer.data;",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "AND THE GUARD IS WHAT SAID SO, not a null falling through it"
+	},
+	{
+		"label": "board() imposing a floor procd does not promise, so a partial reply is refused - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "export function board() {\n\treturn askBus('board');\n};",
+		"replace": "export function board() {\n\tlet got = askBus('board');\n\n\treturn (got !== null && exists(got, 'model')) ? got : null;\n};",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "A PARTIAL PROCD REPLY IS PASSED ON WHOLE, not refused for the keys it lacks"
+	},
+	{
+		"label": "the same floor, measured on the one key procd did send - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "export function board() {\n\treturn askBus('board');\n};",
+		"replace": "export function board() {\n\tlet got = askBus('board');\n\n\treturn (got !== null && exists(got, 'model')) ? got : null;\n};",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "carrying the one key procd sent"
+	},
+	{
+		"label": "board() filling in a key procd never sent - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "export function board() {\n\treturn askBus('board');\n};",
+		"replace": "export function board() {\n\tlet got = askBus('board');\n\n\tif (got !== null && !exists(got, 'model'))\n\t\tgot.model = 'generic';\n\n\treturn got;\n};",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "AND NOTHING INVENTED FOR THE ONES IT DID NOT"
+	},
+	{
+		"label": "the first release file never enough, so os-release answers over it - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tlet enough = (first !== null && (first.version !== null || first.arch !== null));",
+		"replace": "\tlet enough = false;",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "WITH BOTH FILES ON DISK, /etc/openwrt_release IS THE ONE THAT ANSWERS"
+	},
+	{
+		"label": "the same reversal, measured on the source key that would have named it - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tlet enough = (first !== null && (first.version !== null || first.arch !== null));",
+		"replace": "\tlet enough = false;",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "and source names it, so the two can never be confused afterwards"
+	},
+	{
+		"label": "a first release file accepted on a target alone, with the architecture unread next door - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tlet enough = (first !== null && (first.version !== null || first.arch !== null));",
+		"replace": "\tlet enough = (first !== null);",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "A FIRST FILE THAT NAMES ONLY A TARGET IS NOT ENOUGH - version or arch is the test"
+	},
+	{
+		"label": "the same target-only acceptance, measured on the file the answer names - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tlet enough = (first !== null && (first.version !== null || first.arch !== null));",
+		"replace": "\tlet enough = (first !== null);",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "and the answer says the second file is where it came from"
+	},
+	{
+		"label": "a target the first file did name thrown away when the second names nothing - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (first !== null) {\n\t\tfirst.source = OPENWRT_RELEASE;\n\n\t\treturn first;\n\t}\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "WITH NO SECOND FILE THE TARGET-ONLY FIRST FILE IS THE ANSWER AFTER ALL"
+	},
+	{
+		"label": "the same discarded target, measured on the source key - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (first !== null) {\n\t\tfirst.source = OPENWRT_RELEASE;\n\n\t\treturn first;\n\t}\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "still named as coming from the file that carried it"
+	},
+	{
+		"label": "a byte ceiling trimming a release file instead of leaving it unread - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (length(body) < limit)\n\t\treturn body;\n\n\treturn unread(what, path + ' filled the whole ' + limit + '-byte ceiling, so what came back is the head of a bigger file and not the file');",
+		"replace": "\treturn body;",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "A RELEASE FILE THAT FILLS ITS CEILING IS NOT PARSED AS FAR AS IT GOT - the file beside it answers"
+	},
+	{
+		"label": "the same trim, with nothing logged to say the file was cut - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (length(body) < limit)\n\t\treturn body;\n\n\treturn unread(what, path + ' filled the whole ' + limit + '-byte ceiling, so what came back is the head of a bigger file and not the file');",
+		"replace": "\treturn body;",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "and the line an operator finds names the ceiling it filled"
+	},
+	{
+		"label": "the same trim on the model file, so a fragment becomes the name of the router - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tif (length(body) < limit)\n\t\treturn body;\n\n\treturn unread(what, path + ' filled the whole ' + limit + '-byte ceiling, so what came back is the head of a bigger file and not the file');",
+		"replace": "\treturn body;",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "AN OVERSIZED /tmp/sysinfo/model IS NOT READ AS A MODEL AT ALL, and board.json names the router"
+	},
+	{
+		"label": "a model name split at the newline alone, where the strtok procd uses stops at a tab - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tlet line = trim(split(split(text, '\\n')[0], '\\t')[0]);",
+		"replace": "\tlet line = trim(split(text, '\\n')[0]);",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "A TAB ENDS THE MODEL NAME, the way strtok does it for procd"
+	},
+	{
+		"label": "the whitespace left on a hand-written model file - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\tlet line = trim(split(split(text, '\\n')[0], '\\t')[0]);",
+		"replace": "\tlet line = split(split(text, '\\n')[0], '\\t')[0];",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "and the whitespace around a hand-written model file comes off"
+	},
+	{
+		"label": "a generic name inside board.json taken as the model of the router - reds api-board",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/board.uc",
+		"find": "\treturn (type(name) == 'string' && length(name) && name != GENERIC) ? name : null;",
+		"replace": "\treturn (type(name) == 'string' && length(name)) ? name : null;",
+		"probe": "packages/ci/probes/api-board.uc",
+		"expect": "GENERIC IN BOARD.JSON IS NOT A NAME EITHER, and null beats a lie"
+	}
+]

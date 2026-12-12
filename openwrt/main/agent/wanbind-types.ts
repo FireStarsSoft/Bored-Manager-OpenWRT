@@ -1,15 +1,18 @@
 /**
  * The shapes `bm.wanbind` answers with, and the ones it is asked in.
  *
- * A file of nothing but types, which is unusual here and is the point: from
- * packages 2.4.0 this contract *is* WAN Binding. The module keeps no record of
- * an instance or a binding, plans no rule and writes nothing to the router - it
- * asks, it shows, and it sends changes back. Everything the pages render comes
- * through here, so an interface that quietly disagreed with the daemon would be
- * a surface reporting confidently on a router it has misread.
+ * From T70 these are aliases of the generated contract
+ * (`openwrt/main/agent/contract/`), not hand-copied fields: every record and
+ * reply of `bm.wanbind` lives in `bm-wanbind.records.gen.ts` and
+ * `bm-wanbind.replies.gen.ts`, generated from `packages/contract/bm.wanbind.json`
+ * (`packages/contract/README.md` "records", "`reply`"). This file keeps the
+ * exported names so importers do not move, narrows each all-optional reply to
+ * the keys this module actually relies on with `Answer` (`agent/contract/index.ts`),
+ * and still hand-writes the handful of things that are not the daemon's to
+ * describe: this module's own driven-version floors, and the app-side input
+ * shapes a form composes before the daemon ever sees them.
  *
- * Two conventions run through all of it, and both are the daemon's rather than
- * this side's:
+ * Two conventions ran through the hand-written version and still hold:
  *
  * **Field names are the daemon's own spelling.** The arguments are snake_case
  * because ubus type-checks a call against the template the daemon published, and
@@ -20,10 +23,12 @@
  * **An absent argument means "keep what the section has".** Every mutating verb
  * is create-and-edit in one, so an edit that says only which WAN an address
  * leaves by must not also be read as saying it has no name, sits behind no LAN
- * and holds when its WAN goes down. The wrappers in `wanbind.ts` therefore omit
- * a field rather than sending it empty, and there is deliberately no spelling
- * for "clear it" - a field is emptied at a router shell with `uci delete`.
+ * and holds when its WAN goes down. The wrappers in `wanbind-api.ts` therefore
+ * omit a field rather than sending it empty, and there is deliberately no
+ * spelling for "clear it" - a field is emptied at a router shell with `uci
+ * delete`.
  */
+import type { Answer, BindingState, FindingLevel, WanbindRecords, WanbindReplies } from './contract'
 
 /**
  * The contract generation this module drives.
@@ -31,362 +36,83 @@
  * 1 is packages 2.0.0 to 2.3.0: the daemon owned binding *instances* and the
  * module still wrote one-to-one bindings itself. 2 is 2.4.0, where it owns both
  * and this module writes no rule at all. The two cannot be mixed - see
- * `requirements.ts` for the sentence a router on the older contract gets.
+ * `requirements.ts` for the sentence a router on the older contract gets. Not
+ * generated: it is this module's own driven-version floor, not a fact
+ * `bm.wanbind.json` states about the daemon.
  */
 export const WANBIND_API = 2
 
 /**
- * The main section: what an instance gets when it does not name its own.
+ * The contract whose `rules` verb takes `bands_only` and answers `outranking`.
  *
- * Every one of these is a default for instances created *afterwards*. A section
- * already on the router keeps the numbers it was stamped with, because those are
- * what the rules standing in the kernel were written against, and re-deriving
- * them would make the next pass fail to recognise its own work and write a
- * second copy of everything.
+ * Not a minimum - the probe falls back to reading the rule table by shape. It is
+ * how a surface tells "no binding daemon here" from "one that cannot answer this
+ * question yet", which are two different sentences to put in front of a person.
+ * Not generated, for the same reason as `WANBIND_API`.
  */
-export interface WanbindSettings {
-  /** The instance half's switch. Bindings are reconciled either way. */
-  enabled: boolean
-  /** Seconds between full passes. */
-  interval: number
-  direct_pref_base: number
-  rule_pref_base: number
-  catch_all_pref_base: number
-  catch_all_table: number
-  wan_table_base: number
-  wan_warn_uptime: number
-  wan_error_grace: number
-  release_grace: number
-  /**
-   * Whether a bound address may still reach the networks this router serves.
-   *
-   * A one-to-one binding sends everything from an address to its WAN's routing
-   * table, and that table knows only how to leave the building - so with this
-   * off a bound machine has the internet and not the printer on the next desk,
-   * and the packet for the printer leaves by the WAN port addressed to a
-   * private network that drops it. On by default.
-   */
-  lan_local: boolean
-  /** Where those rules sit: sixty-four priorities from here, one per LAN. */
-  local_pref_base: number
-}
+export const WANBIND_VERDICT_API = 3
 
-/** Whether the one-to-one priority band is safe to allocate from, and why not. */
-export interface WanbindBand {
-  base: number
-  span: number
-  top: number
-  reason: string | null
-  usable: boolean
-}
+export type WanbindSettings = WanbindRecords.Settings
+export type WanbindBand = WanbindRecords.Band
+export type WanbindFindingLevel = FindingLevel
+export type WanbindFinding = WanbindRecords.Finding
+export type WanbindInstanceConfig = WanbindRecords.InstanceConfig
+export type WanbindInstanceState = WanbindRecords.InstanceState
+export type WanbindNetlinkCounters = WanbindRecords.NetlinkCounters
 
-export type WanbindFindingLevel = 'error' | 'warning' | 'info' | 'pass'
+export type WanbindInfo = Answer<
+  WanbindReplies.InfoReply,
+  | 'name'
+  | 'release'
+  | 'apiVersion'
+  | 'enabled'
+  | 'bindingsMaintained'
+  | 'interval'
+  | 'uptime'
+  | 'settings'
+  | 'instances'
+  | 'configured'
+  | 'core'
+  | 'netlink'
+>
 
-export interface WanbindFinding {
-  level: WanbindFindingLevel
-  label: string
-  detail?: string
-}
+/** No importer today - kept as an alias rather than dropped (T70 keeps API surface). */
+export type WanbindStats = Answer<
+  WanbindReplies.StatsReply,
+  'rssKb' | 'uptime' | 'eventsHandled' | 'assigned' | 'released' | 'queueDepth' | 'lastPassMs' | 'netlink'
+>
+
+export type WanbindAssignment = WanbindRecords.Assignment
+export type WanbindWaiting = WanbindRecords.WaitingRow
+
+/** The empty string is a binding with no rule and therefore no state yet. */
+export type WanbindBindingState = BindingState | ''
+
+export type WanbindBinding = WanbindRecords.Binding
+
+export type WanbindBindingsReply = Answer<
+  WanbindReplies.BindingsReply,
+  'bindings' | 'filtered' | 'counts' | 'band' | 'instances' | 'maintained'
+>
+
+export type WanbindVerdict = WanbindRecords.Verdict
+
+export type WanbindLayoutReply = Answer<WanbindReplies.LayoutReply, 'ok' | 'interfaces' | 'stated'>
+
+export type WanbindWan = WanbindRecords.Wan
+
+export type WanbindWansReply = Answer<WanbindReplies.WansReply, 'ok' | 'wans' | 'carriers'>
 
 /**
- * One `config instance` as the daemon reads it, refused ones included.
+ * What `instance_check` and `instance_set` are given. `id` travels beside it.
  *
- * A refused section is in this list on purpose. An instance that has simply
- * disappeared from every list is the hardest kind of mistake to find: nothing is
- * broken, nothing is red, and the row that should be there is not.
+ * Hand-written, not generated: this is the app's own INPUT shape, which
+ * `instanceArgs()` in `wanbind-api.ts` translates into the daemon's snake_case
+ * arguments - the generated args type exists too, but types every enum-like
+ * argument as `string` by the contract's rule (`packages/contract/README.md`
+ * "`args`" - "an enum reaches an argument as a `\"string\"`"), which is not a
+ * shape worth composing a form against.
  */
-export interface WanbindInstanceConfig {
-  id: string
-  name: string
-  enabled: boolean
-  usable: boolean
-  reason: string | null
-  lan: string
-  carrier: string
-  sticky: boolean
-  remap: boolean
-  /** Empty means the whole LAN. Both are set together or not at all. */
-  rangeFrom: string
-  rangeTo: string
-  /** 1 = a WAN each, N = that many share one, 0 = no limit. */
-  clientsPerWan: number
-  slot: number
-  rulePrefBase: number
-  catchAllPref: number
-  catchAllTable: number
-  wanWarnUptime: number
-  wanErrorGrace: number
-  releaseGrace: number
-}
-
-/** And what the running daemon has made of it. */
-export interface WanbindInstanceState {
-  id: string
-  ready: boolean
-  lanCidr: string | null
-  /** Clients seated, which above one per WAN is not the number of WANs taken. */
-  bound: number
-  /** WANs carrying at least one client. */
-  carrying: number
-  /** What the pool could seat in total; -1 when there is no limit. */
-  seats: number
-  clientsPerWan: number
-  range: { from: string; to: string } | null
-  /** The address blocks this instance fences, which is its catch-all. */
-  cidrs: string[]
-  waiting: number
-  held: number
-  free: number
-  devices: number
-  lastPassAt: number
-  lastPassMs: number
-  reason: string
-}
-
-/** How many rules the kernel took, and how many it was not holding afterwards. */
-export interface WanbindNetlinkCounters {
-  written: number
-  verified: number
-  unverified: number
-  removed: number
-  lastUnverified: Array<{ pref: number; cidr: string; table: number }>
-}
-
-export interface WanbindInfo {
-  name: string
-  release: string
-  apiVersion: number
-  /**
-   * The instance half's switch, and nothing else.
-   *
-   * Hand-placed bindings are reconciled either way, which is what
-   * `bindingsMaintained` says out loud. A surface reading this one field as
-   * "the daemon is doing nothing" would report a router keeping every binding
-   * in force as a stopped daemon.
-   */
-  enabled: boolean
-  bindingsMaintained: boolean
-  interval: number
-  uptime: number
-  /**
-   * When the daemon started, on the router's own clock.
-   *
-   * With `uptime` it gives the router's `time()` - which is the clock every
-   * timestamp in this reply was taken from. A duration worked out by
-   * subtracting one of those from this machine's clock is wrong by whatever the
-   * two disagree by, and a router with no NTP disagrees by years.
-   */
-  started?: number
-  settings: WanbindSettings
-  instances: WanbindInstanceState[]
-  configured: WanbindInstanceConfig[]
-  core: {
-    ready: boolean
-    reason: string
-    bindings: number
-    bound: number
-    held: number
-    fallback: number
-    stranded: number
-    shadowed: number
-    waiting: number
-    disabled: number
-    refused: number
-  }
-  netlink: WanbindNetlinkCounters
-}
-
-export interface WanbindStats {
-  rssKb: number
-  uptime: number
-  eventsHandled: number
-  assigned: number
-  released: number
-  queueDepth: number
-  lastPassMs: number
-  netlink: WanbindNetlinkCounters
-}
-
-export interface WanbindAssignment {
-  instance: string
-  mac: string
-  ip: string
-  host: string
-  wan: string
-  pref: number
-  table: number
-  assignedAt: number
-  /** False when the kernel is not holding the rule this row describes. */
-  verified: boolean
-}
-
-export interface WanbindWaiting {
-  instance: string
-  mac: string
-  ip: string
-  host: string
-  order: number
-  since: number
-  held: boolean
-  /**
-   * Why, as a code rather than as the sentence beside it.
-   *
-   * `exhausted` is the one that is not about the queue - the instance has run
-   * out of ip rule priorities, so no WAN coming free will help. `reserved` is
-   * the newest: a one-to-one binding already follows this address, so the
-   * instance leaves it alone rather than writing a second rule for it that the
-   * kernel would never reach. Branching on the sentence would break the first
-   * time either side reworded it.
-   */
-  why: 'queued' | 'held' | 'exhausted' | 'reserved'
-  reason: string
-}
-
-export type WanbindBindingState =
-  | ''
-  | 'bound'
-  | 'held'
-  | 'fallback'
-  | 'stranded'
-  | 'shadowed'
-  | 'waiting'
-  | 'disabled'
-  | 'refused'
-
-/** One binding as the router reports it. */
-export interface WanbindBinding {
-  id: string
-  name: string
-  enabled: boolean
-  /** False when the daemon's own configuration reader refused the section. */
-  usable: boolean
-  /**
-   * Who placed it. `manual` is a `config direct` section somebody wrote; an
-   * instance id is a seat that instance handed out. The field exists so that no
-   * reader has to infer it from a priority band.
-   */
-  source: string
-  instance: string
-  targetKind: 'ip' | 'mac' | ''
-  /** The normalised address or MAC, for a sentence about it. */
-  label: string
-  mac: string
-  host: string
-  wan: string
-  lan: string
-  lanCidr: string
-  lanZone: string
-  wanZone: string
-  whenDown: 'hold' | 'fallback'
-  pref: number
-  /** What its rule points at right now; 0 when no rule is written. */
-  table: number
-  /** `option table` as written in the section. */
-  stampedTable: number
-  /** netifd's live `ip4table` for the WAN; 0 when it has none. */
-  wanTable: number
-  state: WanbindBindingState
-  /** What is holding this address when it is not on its WAN. */
-  parkedBy: 'hold-table' | 'catch-all' | ''
-  ip: string
-  /** Seconds, on the router's clock. This side counts in milliseconds. */
-  since: number
-  /** Prose for a person. Never branched on - `state` and `usable` are that. */
-  reason: string
-  shadowedBy: string
-  forwarding: 'ok' | 'missing' | 'wrong' | 'no-lan' | 'no-zone' | ''
-  needsForwarding: boolean
-  needsTable: boolean
-  /** Why the router read this binding's WAN as one of its own LANs, if it did. */
-  evidence: string
-  /** False when the kernel is not holding the rule this row describes. */
-  verified: boolean
-}
-
-export interface WanbindBindingsReply {
-  bindings: WanbindBinding[]
-  /**
-   * Whether an id or a source was asked for.
-   *
-   * An empty list means two different things and nothing else in the reply
-   * tells them apart: this router holds no binding, or none matched what was
-   * asked. A surface that could not distinguish them states a fact about the
-   * whole router while showing a view that can never contain a row.
-   */
-  filtered: boolean
-  counts: { manual: number; derived: number; byState: Record<string, number> }
-  band: WanbindBand
-  instances: Array<{
-    id: string
-    base: number
-    top: number
-    catchAllPref: number
-    catchAllTable: number
-    scope: string[]
-  }>
-  maintained: boolean
-}
-
-/** One interface, as the router's own classifier weighs it up. */
-export interface WanbindVerdict {
-  name: string
-  role: 'lan' | 'uplink' | 'unclear'
-  cidr: string
-  device: string
-  zone: string
-  zoneMasquerades: boolean
-  /** Both lists, always. The losing side is the half a refusal has to quote. */
-  lanEvidence: string[]
-  uplinkEvidence: string[]
-}
-
-export interface WanbindLayoutReply {
-  ok: boolean
-  interfaces: WanbindVerdict[]
-  /** False when the router could not read /etc/config at all. */
-  stated: boolean
-  /** Why not. Present only on a refusal. */
-  reason?: string
-}
-
-/**
- * One interface a WAN port or a carrier could be, with what the router says.
- *
- * The list a form offers, and the reason it is asked of the router rather than
- * derived here: the two halves must not be able to reach different conclusions
- * about which side of the router an interface is on. This module used to decide
- * it from the device name, which was true of a stock build and of nothing else.
- */
-export interface WanbindWan {
-  name: string
-  proto: string
-  device: string
-  l3Device: string
-  up: boolean
-  pending: boolean
-  uptime: number
-  errorCode: string
-  ipv4: { addr: string; mask: number } | null
-  table: number | null
-  zone: string
-  role: 'lan' | 'uplink' | 'unclear'
-  evidence: string[]
-  /** The instance whose pool it is in, or empty. */
-  instance: string
-  /** The MACs currently seated on it. */
-  holders: string[]
-  state: 'available' | 'bound' | 'warning' | 'error' | 'dialing'
-}
-
-export interface WanbindWansReply {
-  ok: boolean
-  wans: WanbindWan[]
-  carriers: Array<{ device: string; up: boolean; wans: string[] }>
-  /** Why not. Present only on a refusal - netifd giving no answer, usually. */
-  reason?: string
-}
-
-/** What `instance_check` and `instance_set` are given. `id` travels beside it. */
 export interface WanbindInstanceSpec {
   name?: string
   lan: string
@@ -414,68 +140,27 @@ export interface WanbindInstanceSpec {
   raise_dhcp_limits?: boolean
 }
 
-export interface WanbindInstanceCheckReply {
-  ok: boolean
-  findings: WanbindFinding[]
-  allocated: {
-    rule_pref_base: number
-    catch_all_pref: number
-    catch_all_table: number
-    slot: number
-  }
-  scope: { lanCidr: string; cidrs: string[] } | null
-  pool: string[]
-  /**
-   * What applying this would move, and therefore flush first.
-   *
-   * A list rather than a flag, because a page that says only "this will
-   * disturb the rules already on the router" has told somebody to be nervous
-   * without telling them what about. Empty means nothing standing changes.
-   */
-  moves: Array<{ field: string; from: string; to: string }>
-  reason?: string
-}
+export type WanbindInstanceCheckReply = Answer<
+  WanbindReplies.InstanceCheckReply,
+  'ok' | 'findings' | 'allocated' | 'scope' | 'pool' | 'moves'
+>
 
-export interface WanbindInstanceSetReply {
-  ok: boolean
-  reason?: string
-  findings: WanbindFinding[]
-  instance?: WanbindInstanceConfig
-  flushed: number
-  prepared: {
-    tables: Array<{ wan: string; table: number }>
-    forwardings: number
-    /** The address blocks the fence was written as, not merely that it was. */
-    catchAll: string[]
-    /** Absent unless the spec asked for the lease ceilings to be raised. */
-    dhcp: { ok: boolean; wrote: boolean; reason: string } | null
-  }
-  /**
-   * Rules the kernel was holding afterwards, and how many it was not.
-   *
-   * `read` is what tells a clean pass from one where the rule table could not
-   * be read at all - without it `unverified: 0` means both, and the surface
-   * that reports "everything landed" would be saying it about a router nobody
-   * managed to ask.
-   */
-  read: boolean
-  verified: number
-  unverified: number
-}
+export type WanbindInstanceSetReply = Answer<
+  WanbindReplies.InstanceSetReply,
+  'ok' | 'findings' | 'flushed' | 'prepared' | 'read' | 'verified' | 'unverified'
+>
 
-export interface WanbindInstanceDeleteReply {
-  ok: boolean
-  id: string
-  removed: number
-  forwardings: number
-  /** Non-null on a success too: the section is gone, something needs a hand. */
-  reason: string | null
-}
+export type WanbindInstanceDeleteReply = Answer<
+  WanbindReplies.InstanceDeleteReply,
+  'ok' | 'id' | 'removed' | 'forwardings' | 'reason'
+>
 
 /**
  * What `bind` is given. One method for create and for update, because the
  * router is the source of truth: a module that lost track of what it wrote has
  * to converge on it rather than make a second binding for one address.
+ *
+ * Hand-written, not generated, for the same reason as `WanbindInstanceSpec`.
  */
 export interface WanbindBindSpec {
   id: string
@@ -490,18 +175,14 @@ export interface WanbindBindSpec {
   enabled?: boolean
 }
 
-export interface WanbindBindReply {
-  ok: boolean
-  binding?: WanbindBinding
-  findings?: WanbindFinding[]
-  reason?: string
-}
+/**
+ * `findings` dropped: the daemon's `bind` reply has never carried one (only
+ * `bind_check` does) - a hand-mirror mistake T70's records draft caught, not a
+ * field the contract removed.
+ */
+export type WanbindBindReply = Answer<WanbindReplies.BindReply, 'ok'>
 
-export interface WanbindCheckReply {
-  ok: boolean
-  findings: WanbindFinding[]
-  reason?: string
-}
+export type WanbindCheckReply = Answer<WanbindReplies.BindCheckReply, 'ok' | 'findings'>
 
 /**
  * What `bind_many` answers: one row per spec, in the order they were sent.
@@ -510,31 +191,18 @@ export interface WanbindCheckReply {
  * handover is what the rule already standing was written at - the caller sent
  * them and the daemon adopting them is the whole point of the call.
  */
-export interface WanbindBindManyReply {
-  ok: boolean
-  written: number
-  refused: number
-  pending?: boolean
-  due?: number
-  reason?: string
-  results: Array<{ id: string; ok: boolean; pref: number; table: number; reason: string }>
-}
+export type WanbindBindManyReply = Answer<
+  WanbindReplies.BindManyReply,
+  'ok' | 'written' | 'refused' | 'results'
+>
 
 /** What `unbind_many` answers: one row per id, whether or not it went. */
-export interface WanbindUnbindManyReply {
-  ok: boolean
-  removed: number
-  pending?: boolean
-  due?: number
-  reason?: string
-  results: Array<{ id: string; ok: boolean; reason: string }>
-}
+export type WanbindUnbindManyReply = Answer<
+  WanbindReplies.UnbindManyReply,
+  'ok' | 'removed' | 'results'
+>
 
-export interface WanbindUnbindReply {
-  ok: boolean
-  id: string
-  removed: number
-  swept: number
-  /** Non-null on a success too: the section is gone, something needs a hand. */
-  reason: string | null
-}
+export type WanbindUnbindReply = Answer<
+  WanbindReplies.UnbindReply,
+  'ok' | 'id' | 'removed' | 'swept' | 'reason'
+>

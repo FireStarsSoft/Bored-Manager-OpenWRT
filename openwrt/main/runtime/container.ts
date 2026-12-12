@@ -82,14 +82,20 @@ export function createRuntime(ctx: ModuleContext): OpenWrtRuntime {
   // exist.
   const guarded = guardedJobs(jobs, { ctx, capability: () => latch.capabilities.agent })
   const service = new FastSweep(ctx, config, store, {
+    // Which road the collector takes, read per tick. Hoisted like the two
+    // automations below and for the same reason: the latch is built from the
+    // collector, and by the time a tick runs it exists.
+    agent: () => latch.capabilities.agent,
     onSample() {
       pppoe.onSample()
       // One read of the router, and nothing written back into the sample.
       //
       // The two halves this replaced each folded their own rule writes into
-      // `model.rules` so that whichever ran second planned against what the
-      // router now held. Neither writes any more - the daemon owns every rule -
-      // so there is nothing to fold and no ordering to get right.
+      // the model itself so that whichever ran second planned against what
+      // the router now held. Neither writes any more - the daemon owns every
+      // rule - so there is nothing to fold and no ordering to get right, and
+      // the model this sample once carried the rules on is gone with the
+      // shell sweep that built it.
       binding.onSample()
     },
     onRouterReboot() {
@@ -98,48 +104,14 @@ export function createRuntime(ctx: ModuleContext): OpenWrtRuntime {
         'reboot',
         'Router reboot detected; bm-wanbind reapplies its rules on its next pass'
       )
-    },
-    bindingTotals() {
-      return binding.list().reduce(
-        (total, instance) => ({
-          bound: total.bound + instance.devices.bound,
-          waiting: total.waiting + instance.devices.waiting,
-          // Charted beside `bound` and `waiting` because the three only mean
-          // anything together: a queue that is growing while free WANs sit
-          // unused is a different fault from one that is growing because the
-          // pool is full, and the counters alone cannot tell them apart.
-          wanFree: total.wanFree + instance.wan.available,
-          // This pool's own failures, which is not what `wanErr` counts - that
-          // is the PPPoE dialer's. A chart pairing free WANs with the dialer's
-          // errors reads as a flat zero on a router whose binding carrier is a
-          // DHCP uplink.
-          wanErrBound: total.wanErrBound + instance.wan.error
-        }),
-        { bound: 0, waiting: 0, wanFree: 0, wanErrBound: 0 }
-      )
-    },
-    directTotals() {
-      return binding.directTotals()
-    },
-    pppoeTotals() {
-      const latest = pppoe.latest
-      return {
-        total: latest.interfaces,
-        up: latest.up,
-        // The dashboard pie has no slice for `down`; a session netifd is not
-        // actively dialling still belongs with the busy slice rather than
-        // with the deliberate stops.
-        dialing: latest.dialing + latest.down,
-        error: latest.error,
-        // Nor for `unwritten`: a member recorded and not written counts with
-        // stopped so the slices keep adding up to the pool total. The PPPoE
-        // page reports it separately, where it is worth acting on.
-        stopped: latest.stopped + latest.unwritten
-      }
-    },
-    pppoeRanges() {
-      return pppoe.managedRanges()
     }
+    // `bindingTotals`, `directTotals`, `pppoeTotals` and `pppoeRanges` used to
+    // live here: the fast shell sweep's own dashboard counted the managed pool
+    // out of its interface dump, and these hooks folded the two automations'
+    // own totals into it. T83 removed that projection along with the sweep -
+    // the dashboard is `bm.agent dashboard`'s own payload now, already
+    // carrying the pool and the binder's counts, so there is nothing left
+    // here for either automation to fold in.
   })
 
   const sharedService = {
@@ -186,8 +158,6 @@ export function createRuntime(ctx: ModuleContext): OpenWrtRuntime {
 
   const queries = new Queries(
     () => service.latest,
-    () => service.uciTables,
-    config,
     store,
     // Read lazily, the way the capability latch is: the device table is built
     // on demand and has to see whatever the binding half last heard, not what
@@ -197,7 +167,8 @@ export function createRuntime(ctx: ModuleContext): OpenWrtRuntime {
       deviceView: () => binding.deviceView(),
       heldKeys: () => binding.heldKeys(),
       instanceLans: () => binding.instanceLans()
-    }
+    },
+    { ctx, capability: () => latch.capabilities.agent }
   )
   // No topology lock any more, and nothing to lock. The settings this editor
   // holds were once the priority bands the rules on the router had been written
@@ -207,15 +178,15 @@ export function createRuntime(ctx: ModuleContext): OpenWrtRuntime {
   // own housekeeping, which no rule on any router was written against.
   const rules = new RulesEditor(ctx, config)
 
-  // Whether the fast sweep is worth its full rate on this router. Anything
+  // Whether the fast tick is worth its full rate on this router. Anything
   // automated here has to be reconciled every tick whether or not a surface is
   // open - a client bound to a WAN that just dropped stays off the internet
-  // until the next sweep sees it - so the answer is simply yes. With neither
-  // automation configured the sweep only feeds a dashboard, and a router nobody
-  // is looking at was still being asked thirty times a minute, over SSH, for
-  // every pooled machine the app is connected to. Re-read on every
-  // applyPollers(), which the host already runs on each tab switch, connect and
-  // settings change.
+  // until the next tick sees it - so the answer is simply yes. With neither
+  // automation configured the tick only feeds a dashboard, and a router
+  // nobody is looking at is best left on the slow cadence rather than asked
+  // for its dashboard thirty times a minute for every pooled machine the app
+  // is connected to. Re-read on every applyPollers(), which the host already
+  // runs on each tab switch, connect and settings change.
   latch = createCapabilityLatch(
     ctx,
     service,
@@ -223,13 +194,6 @@ export function createRuntime(ctx: ModuleContext): OpenWrtRuntime {
       if (binding.instanceCount() > 0 || pppoe.poolCount() > 0) return true
       return ctx.streamActive('overview') || ctx.tabActive
     },
-    // Read off the daemon rather than out of this module's settings, because
-    // they are the daemon's numbers now: a probe holding the shipped defaults
-    // on a router whose bands had been moved would report the daemon's own
-    // rules as competing ones, which is the readiness card telling somebody to
-    // go and remove the thing that is working.
-    () => binding.settings().rule_pref_base,
-    () => binding.settings().direct_pref_base,
     // The monitor's and the capacity tab's own pollers follow the same verdict,
     // and are built just below - so they are reached lazily, like the two
     // automations above.
@@ -301,9 +265,9 @@ export function createRuntime(ctx: ModuleContext): OpenWrtRuntime {
     event: (kind, text) => events.record('router', kind, text)
   })
 
-  // The scale limits: read off the slow sweep, sized from what the two
-  // automations are actually carrying, written by the agent when it is new
-  // enough to own the write and over SSH when it is not.
+  // The scale limits: read off the slow tick's own `tune_get`, sized from
+  // what the two automations are actually carrying, and written by the
+  // router's own agent - the only writer left since T83.
   const limits = new LimitsManager({
     ctx,
     agentDeps: { ctx, capability: () => latch.capabilities.agent },
@@ -316,7 +280,7 @@ export function createRuntime(ctx: ModuleContext): OpenWrtRuntime {
       memTotalKb: Math.floor((service.overview?.sys.memTotal ?? 0) / 1024),
     }),
     scale: () => ({
-      clients: service.latest?.leases.length ?? 0,
+      clients: service.overview?.counts.devices ?? service.latest?.leases.length ?? 0,
       sessions: pppoe.latest.interfaces
     }),
     afterApply: () => {
@@ -348,6 +312,10 @@ export function createRuntime(ctx: ModuleContext): OpenWrtRuntime {
           changes
         )
         if (!reply.ok) return { ok: false, error: reply.error ?? 'the daemon refused the change' }
+        // A fix that landed under the router's own guard with no confirm is a
+        // fix the router is about to undo. The capacity page reports a success
+        // either way - the write happened - so the trail is where it is said.
+        if (reply.warning) events.record('router', 'capacity', reply.warning)
         service.forceDumpNextTick()
         await binding.refresh()
         return { ok: true }

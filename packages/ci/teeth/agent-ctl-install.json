@@ -1,0 +1,130 @@
+[
+	{
+		"label": "the space gate stops gating - an apk add that runs out of room part way leaves a package tree the router has to be told about, and the reading before it is the only thing that refuses - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\t\t\tif (kb < SPACE_BAD_KB) {",
+		"replace": "\t\t\tif (kb < 0) {",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "with the overlay full, the next install refuses"
+	},
+	{
+		"label": "an overlay that did not report its free space refusing the install - a df that will not answer is no evidence an install would run out of room, and a router whose space reporting is broken becomes un-installable for good - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\t\t\t\tnote(entry, 'space', true, 'not read');\n\t\t\t\twalk();\n\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tif (kb < SPACE_BAD_KB) {",
+		"replace": "\t\t\t\tnote(entry, 'space', false, 'not read');\n\t\t\t\tnext({ ok: false, reason: 'the overlay did not report its free space' });\n\n\t\t\t\treturn;\n\t\t\t}\n\n\t\t\tif (kb < SPACE_BAD_KB) {",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "an overlay that did not report does not refuse the install"
+	},
+	{
+		"label": "a failed apk update cancelling the install - one unreachable feed then stops an install of packages the router already has cached - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\t\t\tif (kind == 'update') {\n\t\t\t\tnote(entry, 'update', got.ok, got.ok ? 'index refreshed' : tailOf(got.out));",
+		"replace": "\t\t\tif (false) {\n\t\t\t\tnote(entry, 'update', got.ok, got.ok ? 'index refreshed' : tailOf(got.out));",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "a failed apk update does not cancel the install"
+	},
+	{
+		"label": "a runner answer that is not an envelope read as SUCCESS - a step that never ran is recorded as one that did, and the job reports a package installed that apk was never asked for - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\t\treturn { ok: false, out: 'the step runner answered ' + type(env) + ', not a {ok, out, code}', code: null };",
+		"replace": "\t\treturn { ok: true, out: '', code: 0 };",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "a runner that answered a string fails the job too"
+	},
+	{
+		"label": "two installs allowed to run at once - both write the same package tree through the same apk, and the ring's one running slot describes whichever finished last - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\tif (running == null)\n\t\treturn null;",
+		"replace": "\treturn null;\n\n\tif (running == null)\n\t\treturn null;",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "a second install while one is running refuses"
+	},
+	{
+		"label": "the ring unbounded - a daemon that installs on a schedule keeps every record it ever made, in a process that never restarts - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "const RING_MAX = 20;",
+		"replace": "const RING_MAX = 1000;",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "the ring is bounded at twenty"
+	},
+	{
+		"label": "status() handing out its own records - a caller that wrote to one would be writing to the record the next reader gets, and nothing in the process would say so - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\t\t\tpush(out, { ...one, steps: [ ...one.steps ] });\n\n\t\treturn {\n\t\t\tok: true,\n\t\t\tjobs: out,",
+		"replace": "\t\t\tpush(out, one);\n\n\t\treturn {\n\t\t\tok: true,\n\t\t\tjobs: out,",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "the ring hands out copies, not its own records"
+	},
+	{
+		"label": "the ipfull group gone from the old door as well as the new table - install_packages {group:'ipfull'} is a call a 3.5.0 module makes today and the verb does not retire until 3.0.0 - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "const LEGACY_ONLY = {\n\tipfull: [ 'ip-full' ]\n};",
+		"replace": "const LEGACY_ONLY = {};",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "ipfull still installs through the old door"
+	},
+	{
+		"label": "the refusal listing the model's three groups instead of the four this verb answers for - a caller is told ipfull is not a group in the same breath the verb would have installed it - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\tlet out = [ ...groupKeys() ];\n\n\tfor (let key in keys(LEGACY_ONLY))\n\t\tpush(out, key);",
+		"replace": "\tlet out = [ ...groupKeys() ];",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "and the sentence lists all four, not the model's three"
+	},
+	{
+		"label": "updateOk answered true whatever the update step did - the key then says the index was refreshed on a router with no feed reachable, which is the defect bm/requirements.uc:239 shipped - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\t\t\t\tif (one.step == 'update')\n\t\t\t\t\tupdated = (one.ok === true);",
+		"replace": "\t\t\t\tif (one.step == 'update')\n\t\t\t\t\tupdated = true;",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "and says the index was NOT refreshed"
+	},
+	{
+		"label": "an add that waited on apk's own lock no longer reported - the retry is invisible and a slow install looks like a hung one - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\t\t\tif (got.lockedRetry === true)\n\t\t\t\tentry.lockedRetry = true;\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "an add that waited on apk's lock says so"
+	},
+	{
+		"label": "a package outside the table reaching a runner - the allowlist is what keeps a caller's string out of an apk command line, and a refusal that runs first is not one - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\tlet made = onePlan(req);\n\n\tif (isRefusal(made)) {\n\t\treturn { ok: false, reason: 'unknown package \"' + text(req.name) + '\" - one of: ' +\n\t\t\tjoin(', ', sort(allPackages())) };\n\t}\n\n\tlet entry = record('one', made.name, [ made.name ]);",
+		"replace": "\tlet made = onePlan(req);\n\n\tif (isRefusal(made)) {\n\t\treturn { ok: false, reason: 'unknown package' };\n\t}\n\n\tlet entry = record('one', made.name, [ made.name ]);",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "and the refusal lists what there is"
+	},
+	{
+		"label": "D175: a job's own reply loses started:true - the one flag that lets a caller tell a real, running job apart from a refusal on the deferred road, before the ring entry is the only thing left to look at - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\t\tlockedRetry: false,\n\t\tstarted: true\n\t};",
+		"replace": "\t\tlockedRetry: false,\n\t\tstarted: false\n\t};",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "and started:true, so a caller can tell a real job apart from a refusal"
+	},
+	{
+		"label": "D175: status(job) matching the WRONG id - a caller asking about one job would be told about every other job instead, or a caller polling a real job would be told it never existed - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\t\tif (one.job == want) {",
+		"replace": "\t\tif (one.job != want) {",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "status(job) finds the one job by id"
+	},
+	{
+		"label": "D175: dry_run inverted - a caller asking what an install WOULD do instead runs it for real, against a busy latch and a ring it was never supposed to touch - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\tif (req.dry_run === true) {\n\t\tlet planned = onePlan(req);",
+		"replace": "\tif (req.dry_run === false) {\n\t\tlet planned = onePlan(req);",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "and nothing was queued for an executor to run"
+	},
+	{
+		"label": "D175: free() never answers busy - a second job while the first is still deferred (or still synchronously running) is let through instead of refused, racing the same apk over the same package tree - reds agent/ctl_install",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+		"find": "\tif (running == null)\n\t\treturn null;",
+		"replace": "\treturn null;\n\n\tif (running == null)\n\t\treturn null;",
+		"probe": "packages/ci/probes/agent/ctl_install.uc",
+		"expect": "a second one() while the first is still deferred is refused, not queued"
+	}
+]

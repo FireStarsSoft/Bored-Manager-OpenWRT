@@ -1,0 +1,66 @@
+[
+	{
+		"label": "an unbound controller answering ok:false with no internal flag - a caller reading only ok would retry a call this build will never answer, for ever - reds wanbind/ctl_router",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/router.uc",
+		"find": "\t\treturn {\n\t\t\tok: false,\n\t\t\tinternal: true,\n\t\t\treason: 'bm.wanbind ' + controller + ' is published but nothing binds it in this build'\n\t\t};",
+		"replace": "\t\treturn {\n\t\t\tok: false,\n\t\t\tinternal: false,\n\t\t\treason: 'bm.wanbind ' + controller + ' is published but nothing binds it in this build'\n\t\t};",
+		"probe": "packages/ci/probes/wanbind/ctl_router.uc",
+		"expect": "and says it is this build-s own fault, not the caller-s"
+	},
+	{
+		"label": "an unbound controller-s reason not naming which one - the one line in logread that would have said which method to bind is gone - reds wanbind/ctl_router",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/router.uc",
+		"find": "reason: 'bm.wanbind ' + controller + ' is published but nothing binds it in this build'",
+		"replace": "reason: 'nothing binds it in this build'",
+		"probe": "packages/ci/probes/wanbind/ctl_router.uc",
+		"expect": "naming the controller nothing binds"
+	},
+	{
+		"label": "a sync controller-s raise answered with a reason that does not say a controller raised - the one clue that this is a bug in a handler and not a real refusal is gone - reds wanbind/ctl_router",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/router.uc",
+		"find": "\t\treturn { ok: false, internal: true, reason: 'the handler raised: ' + e };",
+		"replace": "\t\treturn { ok: false, internal: true, reason: 'a controller went wrong' };",
+		"probe": "packages/ci/probes/wanbind/ctl_router.uc",
+		"expect": "naming what raised"
+	},
+	{
+		"label": "the sync road answering the controller-s raw reply instead of the view-s format - every read verb-s reply shape stops being what the contract-s recorded fixture says - reds wanbind/ctl_router",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/router.uc",
+		"find": "\treturn format(answer, argv);",
+		"replace": "\treturn answer;",
+		"probe": "packages/ci/probes/wanbind/ctl_router.uc",
+		"expect": "the sync road always runs the view-s own format, not the controller-s raw answer"
+	},
+	{
+		"label": "a guarded verb on a deferrable request never actually deferring - the fence-s raw.defer() is skipped, so a real ubus request would be answered from inside the handler that opened it, which uc_ubus_request_reply refuses - reds wanbind/ctl_router",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/router.uc",
+		"find": "\tlet marker = busDefer(request);",
+		"replace": "\tlet marker = null;",
+		"probe": "packages/ci/probes/wanbind/ctl_router.uc",
+		"expect": "a guarded verb on a deferrable request opens it"
+	},
+	{
+		"label": "defer() refusing no longer falling back to the inline road - a request the fence offered but the C would not open is answered with a bare marker nobody will ever reply to, and the caller hangs until ubus times it out - reds wanbind/ctl_router",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/router.uc",
+		"find": "\tif (marker === null)\n\t\treturn inlineGuarded(controller, fn, args, argv, format);",
+		"replace": "\tif (false)\n\t\treturn inlineGuarded(controller, fn, args, argv, format);",
+		"probe": "packages/ci/probes/wanbind/ctl_router.uc",
+		"expect": "defer() refusing falls back to the inline road"
+	},
+	{
+		"label": "a reply the bus refuses dropped in silence instead of logged - the one line in logread that would have said a write ran and nobody ever heard back is gone - reds wanbind/ctl_router",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/router.uc",
+		"find": "\t\tif (type(answer) != 'object' || answer.ok !== true) {\n\t\t\tlet reason = (type(answer) == 'object' && type(answer.reason) == 'string')\n\t\t\t\t? answer.reason : 'unknown';\n\n\t\t\terr('router: the reply from ' + controller + ' never reached its caller: ' + reason);\n\t\t}",
+		"replace": "\t\tif (type(answer) != 'object' || answer.ok !== true) {\n\t\t\tlet reason = (type(answer) == 'object' && type(answer.reason) == 'string')\n\t\t\t\t? answer.reason : 'unknown';\n\t\t}",
+		"probe": "packages/ci/probes/wanbind/ctl_router.uc",
+		"expect": "and it is said out loud rather than dropped in silence"
+	},
+	{
+		"label": "the guarded road-s own try around a raising format removed - a view bug in formatting one reply leaves the ubus request that opened it held open for ever instead of answered - reds wanbind/ctl_router",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/router.uc",
+		"find": "\t\tlet out;\n\n\t\ttry {\n\t\t\tout = format(answer, argv);\n\t\t}\n\t\tcatch (e) {\n\t\t\tout = { ok: false, internal: true, reason: 'the reply could not be formatted: ' + e };\n\t\t}\n\n\t\tsend(out);",
+		"replace": "\t\tlet out = format(answer, argv);\n\n\t\tsend(out);",
+		"probe": "packages/ci/probes/wanbind/ctl_router.uc",
+		"expect": "the request is still answered exactly once"
+	}
+]

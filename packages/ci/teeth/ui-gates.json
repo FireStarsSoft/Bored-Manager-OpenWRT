@@ -1,0 +1,83 @@
+[
+	{
+		"label": "usage.mjs stops reading a destructuring - a page that destructures a client function would escape check 8",
+		"file": "packages/ci/ui/usage.mjs",
+		"find": "          } else if (ts.isVariableDeclaration(parent) && parent.initializer === ref && ts.isObjectBindingPattern(parent.name)) {",
+		"replace": "          } else if (false && ts.isVariableDeclaration(parent)) {",
+		"probe": "packages/ci/ui/usage.test.mjs",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "reads a property access, a string element access, an alias and a destructuring as the method they reach"
+	},
+	{
+		"label": "usage.mjs quietly skips a namespace handed over whole instead of refusing it",
+		"file": "packages/ci/ui/usage.mjs",
+		"find": "            problems.push(`${where}: ${node.text} is handed over whole - any of its functions could be called from there, so name each function instead`)",
+		"replace": "            // handed over whole: skipped",
+		"probe": "packages/ci/ui/usage.test.mjs",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "refuses what no static reading can resolve: a computed member, a namespace handed over whole, a rest destructuring"
+	},
+	{
+		"label": "usage.mjs counts the metadata tables as client namespaces - SINCE/ARGS read as calls",
+		"file": "packages/ci/ui/usage.mjs",
+		"find": "      if (!ts.isIdentifier(decl.name) || !names.has(decl.name.text)) continue",
+		"replace": "      if (!ts.isIdentifier(decl.name)) continue",
+		"probe": "packages/ci/ui/usage.test.mjs",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "does not count the metadata tables, a test file, or src/test/ as a reference"
+	},
+	{
+		"label": "i18n-keys.mjs matches t() by spelling rather than by what it resolves to",
+		"file": "packages/ci/ui/i18n-keys.mjs",
+		"find": "        if (symbol && markers.has(symbol)) {",
+		"replace": "        if (symbol && (markers.has(symbol) || node.text === 't')) {",
+		"probe": "packages/ci/ui/i18n-keys.test.mjs",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "ignores a function that merely happens to be called t"
+	},
+	{
+		"label": "i18n-keys.mjs lets a computed sentence through outside src/i18n/",
+		"file": "packages/ci/ui/i18n-keys.mjs",
+		"find": "            } else if (!inI18n) {\n              problems.push(`${where}: ${node.text}() is given a computed sentence",
+		"replace": "            } else if (false) {\n              problems.push(`${where}: ${node.text}() is given a computed sentence",
+		"probe": "packages/ci/ui/i18n-keys.test.mjs",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "refuses a computed sentence outside src/i18n/, and a marker used without a call"
+	},
+	{
+		"label": "fake-rpc.mjs lets a signed-in session call past the generated ACL - the mock would teach pages what no non-root login allows",
+		"file": "packages/ci/ui/fake-rpc.mjs",
+		"find": "    return acl.has(`${object} ${method}`)",
+		"replace": "    return true",
+		"probe": "packages/ci/ui/fake-rpc.test.mjs",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "grants a signed-in session exactly what the generated ACL grants"
+	},
+	{
+		"label": "fake-rpc.mjs hands back an answer without checking it against the contract",
+		"file": "packages/ci/ui/fake-rpc.mjs",
+		"find": "    checkReplyAgainstContract(object, method, data)\n    return reply({ result: [0, data] })",
+		"replace": "    return reply({ result: [0, data] })",
+		"probe": "packages/ci/ui/fake-rpc.test.mjs",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "refuses an answer that breaks the contract, rather than hand the page a shape no daemon sends"
+	},
+	{
+		"label": "fake-rpc.mjs keeps a session alive past five idle minutes",
+		"file": "packages/ci/ui/fake-rpc.mjs",
+		"find": "      at - found.lastUsed > SESSION_IDLE_MS || (state.scenario",
+		"replace": "      at - found.lastUsed > SESSION_IDLE_MS * 10 || (state.scenario",
+		"probe": "packages/ci/ui/fake-rpc.test.mjs",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "forgets a session after five idle minutes, and in scenario expired after fifteen seconds whatever it does"
+	},
+	{
+		"label": "check-ui.mjs's policy reader stops decoding &#39; - the built page's own policy would read as missing its quotes",
+		"file": "scripts/check-ui.mjs",
+		"find": "  const policy = meta[1].replace(/&#39;|&apos;/g, \"'\").replace(/&quot;/g, '\"').replace(/&amp;/g, '&')",
+		"replace": "  const policy = meta[1]",
+		"probe": "packages/ci/ui/check-ui.test.mjs",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "accepts the policy the build writes, entity-escaped quotes and all"
+	}
+]

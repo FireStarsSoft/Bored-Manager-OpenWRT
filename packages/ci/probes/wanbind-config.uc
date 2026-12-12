@@ -14,7 +14,7 @@
 
 import { cursor } from 'uci';
 
-import * as cfg from 'bm.wanbind.config';
+import * as cfg from 'bm.wanbind.ctl.config';
 
 import { check, report, says } from 'probe';
 
@@ -96,7 +96,7 @@ check('sticky is on unless it is turned off', by.home.sticky, true);
 // Good, and everything it does not say taken from the defaults: hold when the
 // WAN is down, enabled, and named after its own section.
 uci.set('bm_wanbind', 'pin', 'direct');
-uci.set('bm_wanbind', 'pin', 'ip', '12.10.10.10');
+uci.set('bm_wanbind', 'pin', 'ip', '198.51.100.10');
 uci.set('bm_wanbind', 'pin', 'wan', 'wan2');
 uci.set('bm_wanbind', 'pin', 'lan', 'lan');
 uci.set('bm_wanbind', 'pin', 'pref', '19000');
@@ -168,7 +168,7 @@ uci.set('bm_wanbind', 'device', 'table', '10001');
 // Refused: `pin` above already follows this address, and only the lower-
 // numbered rule would ever be reached.
 uci.set('bm_wanbind', 'twin', 'direct');
-uci.set('bm_wanbind', 'twin', 'ip', '12.10.10.10');
+uci.set('bm_wanbind', 'twin', 'ip', '198.51.100.10');
 uci.set('bm_wanbind', 'twin', 'wan', 'wan');
 uci.set('bm_wanbind', 'twin', 'pref', '19008');
 uci.set('bm_wanbind', 'twin', 'table', '10001');
@@ -199,7 +199,7 @@ for (let one in bindings)
 
 check('pin is usable', byId.pin.usable, true);
 check('and follows an address', byId.pin.targetKind, 'ip');
-check('which is the one it was given', byId.pin.target.ip, '12.10.10.10');
+check('which is the one it was given', byId.pin.target.ip, '198.51.100.10');
 check('holds when its WAN is down unless told otherwise', byId.pin.whenDown, 'hold');
 check('and is named after its section when nothing else says', byId.pin.name, 'pin');
 
@@ -246,7 +246,7 @@ check('in file order, pin first', live[0].id, 'pin');
 check('then roam', live[1].id, 'roam');
 check('then off, which is a decision and not a fault', live[2].id, 'off');
 
-check('directBinding() finds one by name', cfg.directBinding('pin').target.ip, '12.10.10.10');
+check('directBinding() finds one by name', cfg.directBinding('pin').target.ip, '198.51.100.10');
 check('and does not find a refused one', cfg.directBinding('high'), null);
 
 // The band, which has to be answered before any binding exists to be refused.

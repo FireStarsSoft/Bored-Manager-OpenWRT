@@ -1,0 +1,90 @@
+[
+	{
+		"label": "the guard record written AFTER the timer starts - a timer whose first act is to read a file that is not there yet - reds agent/ctl_guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\tif (write(NAME, entry) !== true)\n\t\treturn { ok: false, reason: 'cannot write the guard record' };",
+		"replace": "\tif (write(NAME, entry) === 'never')\n\t\treturn { ok: false, reason: 'cannot write the guard record' };",
+		"probe": "packages/ci/probes/agent/ctl_guard.uc",
+		"expect": "a guard whose record will not write is not armed"
+	},
+	{
+		"label": "the arm testing procd's raw code instead of its ok - a timer that never ran reads as one that started - reds agent/ctl_guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\tif (type(started) != 'object' || started.ok !== true) {",
+		"replace": "\tif (type(started) == 'object' && started.code !== 0 && started.code !== null) {",
+		"probe": "packages/ci/probes/agent/ctl_guard.uc",
+		"expect": "A TIMER THAT NEVER RAN AT ALL IS ALSO A FAILURE TO ARM - api/procd answers code:null there"
+	},
+	{
+		"label": "the arm not rolling the record back when the timer will not start - a guard armed with nothing behind it - reds agent/ctl_guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\t\tif (remove(NAME) !== true)",
+		"replace": "\t\tif (false)",
+		"probe": "packages/ci/probes/agent/ctl_guard.uc",
+		"expect": "THE RECORD IS GONE - a record with no timer behind it is the one outcome this file exists to prevent"
+	},
+	{
+		"label": "an empty reason let through because it is a string - the snapshot called guard- with a dangling hyphen - reds agent/ctl_guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\tlet reason = length(said) ? said : 'guard';",
+		"replace": "\tlet reason = (type(opts.reason) == 'string') ? opts.reason : 'guard';",
+		"probe": "packages/ci/probes/agent/ctl_guard.uc",
+		"expect": "THE RECORD CARRIES THE WORD GUARD, not an empty string a surface would render as nothing"
+	},
+	{
+		"label": "a non-int timeout substituted instead of refused - the caller asks for sixty seconds and gets a hundred and twenty - reds agent/ctl_guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\tif (opts.timeout !== null && type(opts.timeout) != 'int') {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_guard.uc",
+		"expect": "a timeout handed over as a STRING is refused, not silently replaced by the default"
+	},
+	{
+		"label": "the guard snapshot prefix cut to a bare label - R20's retention grouping matches nothing - reds agent/ctl_guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\tlet snapshot = take('guard-' + reason);",
+		"replace": "\tlet snapshot = take(reason);",
+		"probe": "packages/ci/probes/agent/ctl_guard.uc",
+		"expect": "THE SNAPSHOT IT TOOK IS A GUARD SNAPSHOT BY THE MODEL THAT PRUNES THEM"
+	},
+	{
+		"label": "finish restoring before it removes the record - a slow restore starts a second one on top of itself - reds agent/ctl_guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\tif (remove(NAME) !== true)\n\t\terr('guard: the guard record was not removed before restoring '",
+		"replace": "\tif (false)\n\t\terr('guard: the guard record was not removed before restoring '",
+		"probe": "packages/ci/probes/agent/ctl_guard.uc",
+		"expect": "THE RECORD WENT BEFORE THE RESTORE READ ANYTHING - a record still there starts a second restore on top of this one"
+	},
+	{
+		"label": "expire answering 0 for a poll that came early - the timer stops counting inside the deadline - reds agent/ctl_guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\tif (time() < entry.deadline)",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/agent/ctl_guard.uc",
+		"expect": "AND ANSWERS 2, which is the only value that makes the timer ask again"
+	},
+	{
+		"label": "expire answering 0 over a restore that failed - another few seconds will not fix it and the loop stops asking - reds agent/ctl_guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\treturn { done: true, code: result.ok ? 0 : 1, result: result };",
+		"replace": "\treturn { done: true, code: 0, result: result };",
+		"probe": "packages/ci/probes/agent/ctl_guard.uc",
+		"expect": "AND ANSWERS 1 - something is wrong that another few seconds will not fix"
+	},
+	{
+		"label": "the already-armed refusal reworded - the one sentence three other files compare by value - reds agent/ctl_guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "const ALREADY = 'a guard is already armed - confirm or cancel it first';",
+		"replace": "const ALREADY = 'a guard is already armed; confirm or cancel it first';",
+		"probe": "packages/ci/probes/agent/ctl_guard.uc",
+		"expect": "IN THE EXACT SENTENCE bm/guard.uc COMPARES BY VALUE"
+	},
+	{
+		"label": "finish restoring without snapshotFirst - the broken state undone with no copy of what went wrong - reds agent/ctl_guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\tlet result = restore(entry.snapshot, { snapshotFirst: true });",
+		"replace": "\tlet result = restore(entry.snapshot, { snapshotFirst: false });",
+		"probe": "packages/ci/probes/agent/ctl_guard.uc",
+		"expect": "AND THE BROKEN STATE WAS COPIED BEFORE IT WAS UNDONE - the before-restore snapshot is what makes a cancel diagnosable"
+	}
+]

@@ -1,0 +1,66 @@
+[
+	{
+		"label": "the peerdns guard dropped from the DNS list - a pool with peerdns on writes a resolver list nothing reads, and an operator edits it expecting it to matter - reds pppoe/desired",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/desired.uc",
+		"find": "\tif (!one.peerdns && length(one.dns))",
+		"replace": "\tif (length(one.dns))",
+		"probe": "packages/ci/probes/pppoe/desired.uc",
+		"expect": "peerdns on writes no dns list"
+	},
+	{
+		"label": "the per-slot Host-Uniq replaced by the pool's own - every direct session dials the same tag on one wire, and no pppd can pick its own PADO out of the broadcast replies - reds pppoe/desired",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/desired.uc",
+		"find": "\tif (one.carrierMode == 'direct')\n\t\tout.host_uniq = hostUniqFor(one.hostUniq, one.id, member.vlan);",
+		"replace": "\tif (one.carrierMode == 'direct')\n\t\tout.host_uniq = one.hostUniq;",
+		"probe": "packages/ci/probes/pppoe/desired.uc",
+		"expect": "every direct member gets a Host-Uniq of its own"
+	},
+	{
+		"label": "the pool account written for a single-mode member - every session in a one-account-per-VLAN pool dials with the shared credentials the pool does not use - reds pppoe/desired",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/desired.uc",
+		"find": "\t\tusername: one.mode == 'single' ? member.username : one.username,",
+		"replace": "\t\tusername: one.username,",
+		"probe": "packages/ci/probes/pppoe/desired.uc",
+		"expect": "a single pool writes the member's own account"
+	},
+	{
+		"label": "a macvlan derived for a direct pool that shares the carrier MAC - a device section appears for a pool whose whole point is that it has none, and the member dials over a macvlan instead of the carrier - reds pppoe/desired",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/desired.uc",
+		"find": "\t\t\tif (one.macMode == 'auto') {\n\t\t\t\tlet device = {\n\t\t\t\t\ttype: 'macvlan',",
+		"replace": "\t\t\tif (true) {\n\t\t\t\tlet device = {\n\t\t\t\t\ttype: 'macvlan',",
+		"probe": "packages/ci/probes/pppoe/desired.uc",
+		"expect": "sharing the carrier MAC needs NO device section at all"
+	},
+	{
+		"label": "a MAC derived for a tagged device of an inherit-mode pool - every VLAN is given an address the pool was configured not to present - reds pppoe/desired",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/desired.uc",
+		"find": "\t\t\tif (one.macMode == 'auto' && length(text(carrierMac)))",
+		"replace": "\t\t\tif (length(text(carrierMac)))",
+		"probe": "packages/ci/probes/pppoe/desired.uc",
+		"expect": "but derives no MAC for it"
+	},
+	{
+		"label": "a device section derived for the untagged member - VLAN 0 dials the bare carrier and has no tagged device, so this writes an 802.1Q section with vid 0 - reds pppoe/desired",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/desired.uc",
+		"find": "\t\telse if (member.vlan >= 1) {",
+		"replace": "\t\telse if (member.vlan >= 0) {",
+		"probe": "packages/ci/probes/pppoe/desired.uc",
+		"expect": "and a device section only for the tagged one"
+	},
+	{
+		"label": "the routing table no longer derived from the VLAN - every member of a pool is stamped with the pool's base, so all of them write into one table - reds pppoe/desired",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/desired.uc",
+		"find": "\t\tip4table: sprintf('%d', tableFor(one.tableBase, member.vlan)),",
+		"replace": "\t\tip4table: sprintf('%d', one.tableBase),",
+		"probe": "packages/ci/probes/pppoe/desired.uc",
+		"expect": "its routing table is base + VLAN"
+	},
+	{
+		"label": "the MTU written whether or not one is set - every section grows `option mtu '0'`, and pppd is handed a zero where it had a default - reds pppoe/desired",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/desired.uc",
+		"find": "\tif (one.mtu)\n\t\tout.mtu = sprintf('%d', one.mtu);",
+		"replace": "\tif (true)\n\t\tout.mtu = sprintf('%d', one.mtu);",
+		"probe": "packages/ci/probes/pppoe/desired.uc",
+		"expect": "an unset MTU is absent, not empty"
+	}
+]

@@ -2,10 +2,11 @@
 //
 // Every other assertion in this file's future - one cursor per operation, one
 // netifd dump per pass, one firewall commit for five hundred bindings - is a
-// number produced by the fixtures and counters in `lib/scale.uc`, `lib/uci.uc`,
-// `lib/uloop.uc` and `stubs/rtnl.uc`. A counter that does not count, or a
-// fixture that quietly builds four hundred and ninety-nine of something, would
-// make every one of those assertions agree with a daemon that was wrong.
+// number produced by the fixtures and counters in `fakes/scale.uc`,
+// `fakes/uci.uc`, `fakes/uloop.uc` and `fakes/rtnl.uc`. A counter that does not
+// count, or a fixture that quietly builds four hundred and ninety-nine of
+// something, would make every one of those assertions agree with a daemon that
+// was wrong.
 //
 // So this block measures the instruments. It is the only part of the scale work
 // that asserts about the probe library rather than about the router.
@@ -17,11 +18,22 @@ import * as rtnl from 'rtnl';
 import * as scale from 'scale';
 import * as uloop from 'uloop';
 import * as uciLib from 'uci';
-import * as service from 'bm.wanbind.service';
-import * as cfg from 'bm.wanbind.config';
-import * as direct from 'bm.wanbind.direct';
-import * as prepare from 'bm.wanbind.prepare';
-import * as netlink from 'bm.wanbind.netlink';
+
+import * as cfg from 'bm.wanbind.ctl.config';
+import * as direct from 'bm.wanbind.ctl.direct';
+import * as prepare from 'bm.wanbind.ctl.prepare';
+import * as apiRtnl from 'bm.api.rtnl';
+
+import * as wansCtl from 'bm.wanbind.ctl.wans';
+import * as passCtl from 'bm.wanbind.ctl.pass';
+import * as infoCtl from 'bm.wanbind.ctl.info';
+import * as reloadCtl from 'bm.wanbind.ctl.reload';
+import * as bindCtl from 'bm.wanbind.ctl.bind';
+import * as bindCheckCtl from 'bm.wanbind.ctl.bind_check';
+import * as monitorCtl from 'bm.wanbind.ctl.monitor';
+import * as seatsCtl from 'bm.wanbind.ctl.seats';
+import * as verifyCtl from 'bm.wanbind.ctl.verify';
+import * as ubusView from 'bm.wanbind.view.ubus';
 
 import { check, report, says } from 'probe';
 
@@ -56,13 +68,13 @@ check('and all three name one table', netifd[2].table, 10001);
 let ids = scale.manualSections(uci, 500, 19000, 500);
 
 check('bindings written', length(ids), 500);
-check('the first is numbered from the base', uci.get('bm_wanbind', 'bmdir_000', 'pref'), '19000');
-check('and follows an address', uci.get('bm_wanbind', 'bmdir_000', 'ip'), '10.9.0.10');
-check('every fourth follows a MAC', uci.get('bm_wanbind', 'bmdir_003', 'mac'), '02:00:00:00:03:01');
-check('which has no address', uci.get('bm_wanbind', 'bmdir_003', 'ip'), null);
-check('the last is the five hundredth number', uci.get('bm_wanbind', 'bmdir_499', 'pref'), '19499');
-check('sections are bindings', uci.get('bm_wanbind', 'bmdir_499'), 'direct');
-check('clients spread over the four LANs', uci.get('bm_wanbind', 'bmdir_001', 'ip'), '10.9.1.10');
+check('the first is numbered from the base', uci.get('bm_wanbind', 'bmdir000', 'pref'), '19000');
+check('and follows an address', uci.get('bm_wanbind', 'bmdir000', 'ip'), '10.9.0.10');
+check('every fourth follows a MAC', uci.get('bm_wanbind', 'bmdir003', 'mac'), '02:00:00:00:03:01');
+check('which has no address', uci.get('bm_wanbind', 'bmdir003', 'ip'), null);
+check('the last is the five hundredth number', uci.get('bm_wanbind', 'bmdir499', 'pref'), '19499');
+check('sections are bindings', uci.get('bm_wanbind', 'bmdir499'), 'direct');
+check('clients spread over the four LANs', uci.get('bm_wanbind', 'bmdir001', 'ip'), '10.9.1.10');
 
 let leases = scale.leases(500);
 
@@ -182,11 +194,18 @@ check('and being asked still counts', scale.busCounts().dump, 2);
 // ===========================================================================
 // One read of the file per question asked of it.
 //
-// Every reader in `bm.wanbind.config` used to open its own cursor, and they
+// Every reader in `bm.wanbind.ctl.config` used to open its own cursor, and they
 // call each other: the bindings need the band, the band needs the instances,
 // and the instances are a second walk of the same file. At four instances that
 // is invisible. At five hundred bindings it is the answer arriving late to a
 // page that asks every five seconds.
+
+// THE GUARD POLICY, PINNED. This file counts passes, netifd dumps and rule
+// writes at five hundred sessions; the countdown around a write is another
+// file's question, and under the 3.0.0 default (`auto`) every write here
+// would take the arming road and add a bus round trip to each count.
+uci.set('bm_agent', 'main', 'agent');
+uci.set('bm_agent', 'main', 'guard', 'off');
 
 uci.set('bm_wanbind', 'main', 'wanbind');
 uci.set('bm_wanbind', 'main', 'interval', '30');
@@ -194,7 +213,7 @@ uci.set('bm_wanbind', 'main', 'direct_pref_base', '19000');
 
 for (let i = 0; i < 4; i++) {
 	let lan = scale.lanOf(i);
-	let id = 'bmi_' + lan.name;
+	let id = 'bmi' + lan.name;
 
 	uci.set('network', lan.name, 'interface');
 	uci.set('network', lan.name, 'proto', 'static');
@@ -242,10 +261,10 @@ uci.set('firewall', 'zone_wan', 'masq', '1');
 rtnl.setRules(scale.kernelRules());
 rtnl.setRoutes([ { family: 2, type: 1, oif: 'pppoe-p001', gateway: '100.70.0.1', table: 254 } ]);
 
-service.attach(scale.busFor(router, {}));
+wansCtl.attach(scale.busFor(router, {}));
 let ran = [];
-service.attachSystem((command, timeout) => { push(ran, command); return 0; });
-service.load();
+prepare.attachSystem((command, timeout) => { push(ran, command); return 0; });
+reloadCtl.load();
 
 // What the readers cost when nothing is shared between them, which is what
 // every verb used to do: three questions about one file, three walks of it.
@@ -268,7 +287,7 @@ check('and it read the file', length(cfg.directConfigured(shared)), 500);
 // section, the band, the instances, the seven create-time defaults out of a
 // cursor of their own, and the bindings.
 uciLib.resetCounters();
-let facts = service.info();
+let facts = infoCtl.info();
 check('info() reads the file once', uciLib.opened(), 1);
 check('and still answers about every instance in it', length(facts.configured), 4);
 check('with the settings block filled in', facts.settings.rule_pref_base, 20000);
@@ -277,15 +296,89 @@ check('and the band it was asked about', facts.settings.band.base, 19000);
 // `bindings` cost seven, because the row builder asked the config four separate
 // questions and two of them asked it two more.
 uciLib.resetCounters();
-let rows = service.bindings('', '');
+let rows = bindCtl.bindings('', '');
 check('bindings() reads the file once', uciLib.opened(), 1);
 check('and answers about all five hundred', length(rows.bindings), 500);
 
-// A create check reads twice on purpose: once for the file, once for
-// /etc/config/network, which is a different file and not in the snapshot.
+// A CREATE CHECK READS SIX CURSORS, AND THE NUMBER IS NOT THE CLAIM.
+//
+// It read two before T60, and the comment here said why: once for
+// /etc/config/bm_wanbind, once for /etc/config/network. The five that arrived
+// with T60 are every one of them a file this check was always deciding from
+// and used to read through one hand-rolled cursor with three `foreach`es in
+// it - so the READS did not change, the doors did:
+//
+//   bm_wanbind   the snapshot every reader of this package shares.
+//   network      `option gateway` and `option ip6assign`, the two statements
+//                that say which side of the router an interface is on.
+//   dhcp         which interfaces are handing out leases - and, since T60, the
+//                `option leasefile` that says where the lease file IS, which
+//                this package used to assume.
+//   firewall     TWICE: once for fw4's own rendering of every zone
+//                (`api/firewall.zones`, D318's door) and once for the `masq`
+//                flag beside it, which `zoneRecord` does not carry. On a
+//                router these are one C pass - `api/uci.snapshot` caches on
+//                the file's mtime - and in this fixture they are two, because
+//                `/etc/config/firewall` is deliberately not on the fake
+//                filesystem (`probes/api/firewall.uc` writes that down), so
+//                nothing can be cached and the probe counts the worst case.
+//   the ceiling  `bm_agent.main.dump_max`, which `api/netifd` reads per dump
+//                so that one caller's ceiling cannot become another's default
+//                (D86, O56), and the lease file's own path, which
+//                `api/dnsmasq.leaseFile` reads once and then caches behind a
+//                uci-change invalidation. Between them they are the sixth.
+//
+// THE FIRST CALL IN A PROCESS READS ONE MORE THAN EVERY CALL AFTER IT, because
+// of that cache - so the count is taken on a SETTLED reader rather than on the
+// first question anybody asks. A first-call number would be a number that
+// changes the moment any other verb runs before it, which is a probe asserting
+// the order its own file is written in.
+//
+// WHAT IS WORTH ASSERTING IS THAT NONE OF THEM SCALES. This router carries
+// five hundred bindings and four instances; a check that read the file per
+// binding, or per zone, or per instance would be a check that gets slower as
+// the router gets bigger, and that is the fault this block was written for. So
+// the count is named per package - a read that moved would say WHICH file - and
+// a second check asking a different question opens exactly the same seven.
+// The first call, which warms the lease-path cache and is deliberately not
+// asserted on - see the paragraph above.
+bindCheckCtl.bindCheck({ id: 'warm', ip: '10.9.0.199', wan: 'p001' });
+
 uciLib.resetCounters();
-let verdict = service.bindCheck({ id: 'newone', ip: '10.9.0.200', wan: 'p001' });
-check('a create check reads twice', uciLib.opened(), 2);
+let verdict = bindCheckCtl.bindCheck({ id: 'newone', ip: '10.9.0.200', wan: 'p001' });
+// The seventh cursor preflights the configured interface count before dump.
+check('a create check reads seven cursors including dump preflight', uciLib.opened(), 7);
+check('one of them is bm_wanbind', uciLib.packageReadsOf('bm_wanbind'), 1);
+check('one is /etc/config/network', uciLib.packageReadsOf('network'), 1);
+check('one is /etc/config/dhcp', uciLib.packageReadsOf('dhcp'), 1);
+check('two are /etc/config/firewall - fw4\'s verdict and the masq flag beside it',
+	uciLib.packageReadsOf('firewall'), 2);
+
+// The teeth: the same seven whatever the question is. A reader that asked the
+// file per binding, per zone or per instance would answer a different number
+// here, on a router with five hundred bindings and four instances.
+uciLib.resetCounters();
+bindCheckCtl.bindCheck({ id: 'newtwo', ip: '10.9.0.201', wan: 'p002' });
+check('a different check opens the same seven', uciLib.opened(), 7);
+check('and still reads bm_wanbind once', uciLib.packageReadsOf('bm_wanbind'), 1);
+check('and /etc/config/firewall twice, not once per zone',
+	uciLib.packageReadsOf('firewall'), 2);
+
+// A CHECK ABOUT A MAC READS ONE MORE, and the extra one is /etc/config/dhcp.
+// A binding that follows a device has to be placed by the address its LEASE
+// holds, so the check reads the lease file - and since T60 it asks
+// `bm.api.dnsmasq` where that file is rather than assuming /tmp/dhcp.leases,
+// which is the case `reconcile.uc`'s own comment called "permanent wherever
+// `option leasefile` has been moved". The path is cached behind a uci-change
+// invalidation on a router; this fixture has no bus to arm that on, so the
+// probe counts it every time - the worst case, which is the one worth pinning.
+uciLib.resetCounters();
+bindCheckCtl.bindCheck({ id: 'newmac', mac: 'aa:bb:cc:dd:ee:07', wan: 'p002' });
+check('a check about a MAC opens one more, for the lease file-s own path',
+	uciLib.opened(), 8);
+check('which is /etc/config/dhcp read twice, not bm_wanbind read twice',
+	uciLib.packageReadsOf('dhcp'), 2);
+check('and bm_wanbind still once', uciLib.packageReadsOf('bm_wanbind'), 1);
 
 // ===========================================================================
 // One reading of netifd per pass, and a pass that says so when there is none.
@@ -298,49 +391,60 @@ check('a create check reads twice', uciLib.opened(), 2);
 scale.resetBusCounts();
 uciLib.resetCounters();
 
-let firstPass = service.pass();
+let firstPass = passCtl.pass();
 
 check('one dump for the whole pass', scale.busCounts().dump, 1);
 
-// Counted as walks of this package's own file rather than as cursors, because a
+// Counted as reads of this package's own file rather than as cursors, because a
 // pass legitimately opens others: /etc/config/network, /etc/config/firewall and
 // /etc/config/dhcp are read by the layout, and none of them is what the
 // snapshot holds. What the snapshot holds is this, and it is read once.
-check('the instances are walked once', uciLib.foreachCount('bm_wanbind', 'instance'), 1);
-check('and the bindings once', uciLib.foreachCount('bm_wanbind', 'direct'), 1);
+//
+// ONE `get_all`, WHERE THIS USED TO COUNT TWO `foreach`es, and the claim is the
+// same claim. Until T53 the readers walked the file themselves - once for
+// `instance`, once for `direct` - and this asserted one walk of each. They read
+// `bm.api.uci.snapshot` now (T53), which is a single whole-package `get_all`
+// that both readers then walk in memory, so `foreachCount` answers 0 for both
+// types: keeping the old two lines would have left this probe asserting nothing
+// while still printing ok, which is the failure `packages/docs/` calls a case
+// with no teeth. `packageReadsOf` is the same question asked of the mechanism
+// that now answers it, and it is still scoped to this one file.
+check('the pass reads bm_wanbind once', uciLib.packageReadsOf('bm_wanbind'), 1);
+check('and walks it for nothing else - the snapshot is what both readers read',
+	uciLib.foreachCount('bm_wanbind', 'instance') + uciLib.foreachCount('bm_wanbind', 'direct'), 0);
 check('every instance ran', length(firstPass), 4);
-check('netifd is answering', service.info().netifd.ok, true);
+check('netifd is answering', infoCtl.info().netifd.ok, true);
 
 // A netifd that will not answer is the one failure this daemon cannot work
 // around: every decision it makes is about interfaces, and reading "no answer"
 // as "this router has no interfaces" would take every rule off. So the pass
 // stops - and a pass that stopped quietly would leave every row reading exactly
 // as it did before with nothing anywhere saying why.
-service.attach(scale.busFor(router, { dumpNull: true }));
+wansCtl.attach(scale.busFor(router, { dumpNull: true }));
 scale.resetBusCounts();
 
-service.pass();
-service.pass();
+passCtl.pass();
+passCtl.pass();
 
-let noAnswer = service.info();
+let noAnswer = infoCtl.info();
 
 check('the failures are counted', noAnswer.netifd.failures, 2);
 check('and it is not pretending otherwise', noAnswer.netifd.ok, false);
 check('it tried once per pass', scale.busCounts().dump, 2);
 says('the daemon says what stopped', noAnswer.netifd.reason, /netifd did not answer/);
 says('and every instance says it too', noAnswer.instances[0].reason, /netifd did not answer/);
-check('nothing was reconciled', length(service.pass()), 0);
+check('nothing was reconciled', length(passCtl.pass()), 0);
 
 // And when it comes back, it says that as well rather than leaving a router
 // reading "not answering" for ever because nobody restarted anything.
-service.attach(scale.busFor(router, {}));
-service.pass();
+wansCtl.attach(scale.busFor(router, {}));
+passCtl.pass();
 
-let back = service.info();
+let back = infoCtl.info();
 
 check('netifd is answering again', back.netifd.ok, true);
 check('and the count starts over', back.netifd.failures, 0);
-check('the pass runs every instance again', length(service.pass()), 4);
+check('the pass runs every instance again', length(passCtl.pass()), 4);
 
 // ===========================================================================
 // The DHCP hook does not read the configuration.
@@ -368,7 +472,7 @@ check('and nothing was done about it', length(ignored.handled ?? []), 0);
 
 // A section that has just been unbound is out of the index before the pass that
 // would have rebuilt it, so a lease arriving in between finds nothing to move.
-direct.forget('bmdir_331');
+direct.forget('bmdir331');
 
 uciLib.resetCounters();
 let gone = direct.lease({ action: 'add', mac: followed, ip: '10.9.3.98' }, { now: 1000 });
@@ -390,15 +494,15 @@ scale.resetBusCounts();
 let deferred = null;
 
 for (let i = 0; i < 500; i++)
-	deferred = service.reconcileNow({});
+	deferred = passCtl.reconcileNow({});
 
 check('none of them ran a pass', scale.busCounts().dump, 0);
 check('one is due instead', uloop.pending(), 1);
 check('and the caller was told so', deferred.pending, true);
 check('rather than being told it was done', length(deferred.passes), 0);
-check('five hundred requests are waiting on it', service.stats().pass.waiting, 500);
-check('four hundred and ninety-nine of them found one already asked for', service.stats().pass.coalesced, 499);
-says('and the reason they gave is kept', sprintf('%J', service.stats().pass.owed), /reconcile/);
+check('five hundred requests are waiting on it', infoCtl.stats().pass.waiting, 500);
+check('four hundred and ninety-nine of them found one already asked for', infoCtl.stats().pass.coalesced, 499);
+says('and the reason they gave is kept', sprintf('%J', infoCtl.stats().pass.owed), /reconcile/);
 
 // A write that arrives while a pass is due joins it. Running one here and
 // another two seconds later is two sweeps of every binding on the router for
@@ -407,7 +511,7 @@ says('and the reason they gave is kept', sprintf('%J', service.stats().pass.owed
 // nothing: what a bind costs when it has to find one is the next block's
 // question.
 let beforeBind = scale.busCounts().dump;
-let joined = service.bind({ id: 'bmdir_new', ip: '10.9.0.201', wan: 'p002', lan: 'lan' });
+let joined = ubusView.call('bind', { id: 'bmdirnew', ip: '10.9.0.201', wan: 'p002', lan: 'lan' });
 
 check('the write went in', joined.ok, true);
 check('and says its rule is coming rather than claiming it is there', joined.pending, true);
@@ -424,15 +528,15 @@ check('the one already due is still the one due', uloop.pending(), 1);
 check('nothing runs before it is due', uloop.advance(1999), 0);
 check('and then exactly one pass does', uloop.advance(1), 1);
 check('which read netifd once', scale.busCounts().dump - beforeBind, 2);
-check('the pass says what asked for it', service.stats().pass.kind, 'coalesced');
-check('and how many it answered', service.stats().pass.folded, 501);
-check('nothing is owed afterwards', service.stats().pass.pending, false);
+check('the pass says what asked for it', infoCtl.stats().pass.kind, 'coalesced');
+check('and how many it answered', infoCtl.stats().pass.folded, 501);
+check('nothing is owed afterwards', infoCtl.stats().pass.pending, false);
 check('nor waiting', uloop.pending(), 0);
 
 // `wait` is what a person pressing a button sends, and it still runs the pass
 // and answers with what it did.
 scale.resetBusCounts();
-let asked = service.reconcileNow({ wait: true });
+let asked = passCtl.reconcileNow({ wait: true });
 
 check('an insisting caller gets a pass', length(asked.passes), 4);
 check('not a promise of one', asked.pending ?? false, false);
@@ -461,7 +565,7 @@ direct.reset();
 uciLib.resetCounters();
 ran = [];
 
-service.pass();
+passCtl.pass();
 
 check('the pass wrote them again', length(prepare.forwardings().rows), 2);
 check('committing the firewall once', uciLib.commits('firewall'), 1);
@@ -476,7 +580,7 @@ says('with fw4', ran[0] ?? '', /firewall reload/);
 let spare = { byName: {} };
 let waiting = [];
 
-spare.byName['lanA'] = { role: 'lan', zone: 'lan', cidr: '10.9.0.0/24', device: 'br-lan', lanEvidence: [] };
+spare.byName['lana'] = { role: 'lan', zone: 'lan', cidr: '10.9.0.0/24', device: 'br-lan', lanEvidence: [] };
 
 for (let i = 0; i < 100; i++) {
 	let wan = sprintf('spare%03d', i);
@@ -491,7 +595,7 @@ for (let i = 0; i < 100; i++) {
 		usable: true,
 		enabled: true,
 		wan: wan,
-		lan: 'lanA',
+		lan: 'lana',
 		table: 0,
 		label: sprintf('10.8.0.%d', i)
 	});
@@ -503,7 +607,35 @@ let batch = prepare.prepareMany(waiting, spare, { taken: {} });
 check('the batch stops at its budget', batch.writes, 64);
 check('and says how many are left for the next pass', batch.deferred, 36);
 check('one commit for all of them', uciLib.commits('network'), 1);
-check('and one cursor', uciLib.opened(), 2);
+// Four, and none of them per binding: one read of /etc/config/bm_pppoe to learn
+// which of these WANs are a pool's, the config cursor the batch writes through,
+// and TWO of /etc/config/firewall - the zone records and the forwardings, which
+// together are fw4's verdict on whether a pair is already covered. A commit is
+// not one of them - the counter counts cursors opened, and the assertion above
+// counts the commits. A hundred bindings must not be a hundred of any of them:
+// reading the pools per WAN instead of per batch makes this 66, which is how
+// that regression was caught the day it was written.
+//
+// IT WAS THREE UNTIL T59, and the fourth is what fw4's verdict costs. The
+// reader this file used to drive looked at two options on the section and never
+// at the zones, so it called a forwarding rendered that fw4 drops for naming a
+// zone that is not on the router - and read as cover, that is a binding writing
+// no forwarding of its own while nothing forwards its traffic. The zone records
+// are what the real verdict is made of; `api/uci`'s snapshot cache would serve
+// the second read on a router, and `/etc/config/firewall` is deliberately not
+// on the fake filesystem here (`probes/api/firewall.uc` writes that down), so
+// what this counts is the uncached worst case.
+//
+// The claim that has teeth is the one below it: the same four, whatever the
+// batch size.
+check('and a fixed number of cursors, whatever the batch size', uciLib.opened(), 4);
+// A deferral is not a failure. `run()` arms its five-minute retry throttle from
+// `made.failed` alone, so what this reports here decides whether the rest of a
+// cold start waits one pass or five minutes - and stamped before the call, as it
+// was, every binding past the budget waited the five while this file's own
+// sentence and `prepareMany`'s both said otherwise.
+check('a deferral leaves nothing in the failed list', length(batch.failed), 0);
+
 check('netifd is owed a reload', batch.network, true);
 check('the pair was already there, so the firewall is not', batch.firewall, false);
 check('sixty-four WANs were given a table', uci.get('network', 'spare063', 'ip4table') != null, true);
@@ -517,9 +649,15 @@ for (let i = 0; i < 100; i++) {
 		taken[already] = true;
 }
 
+uciLib.resetCounters();
 let second = prepare.prepareMany(waiting, spare, { taken: taken });
 
 check('the second pass finishes them', second.writes, 36);
+// The same four, for a batch that writes thirty-six tables instead of
+// sixty-four and claims no pair at all. That is the claim the number above is
+// worth having: not "four", but "four whatever the work is". A read moved
+// inside the per-binding loop reds here first and hardest.
+check('the same four, whatever the batch does', uciLib.opened(), 4);
 check('with nothing left over', second.deferred, 0);
 // `taken` is handed to both batches and each one adds the numbers it gave out,
 // so a hundred entries is a hundred WANs with a hundred different tables. Two
@@ -550,7 +688,7 @@ for (let i = 0; i < 200; i++) {
 	let subnet = (i < 100) ? '10.9.2' : '10.9.3';
 
 	push(batchSpecs, {
-		id: sprintf('bmhand_%03d', i),
+		id: sprintf('bmhand%03d', i),
 		ip: sprintf('%s.%d', subnet, 150 + (i % 100)),
 		wan: scale.wanName((i % 500) + 1),
 		lan: lan,
@@ -558,7 +696,7 @@ for (let i = 0; i < 200; i++) {
 	});
 }
 
-let handed = service.bindMany({ bindings: batchSpecs });
+let handed = ubusView.call('bind_many', { bindings: batchSpecs });
 
 check('every one of them was written', handed.written, 200);
 check('none refused', handed.refused, 0);
@@ -584,16 +722,350 @@ check('and no two the same', length(keys(seenPrefs)), 200);
 // The batch checks itself as well as the file: two entries naming one section,
 // or following one address, are caught here rather than by the read-back saying
 // only that one of them is broken.
-let clashes = service.bindMany({ bindings: [
-	{ id: 'bmclash_a', ip: '10.9.1.200', wan: 'p003', lan: 'LAN_WIRED' },
-	{ id: 'bmclash_a', ip: '10.9.1.201', wan: 'p003', lan: 'LAN_WIRED' },
-	{ id: 'bmclash_b', ip: '10.9.1.200', wan: 'p004', lan: 'LAN_WIRED' }
+let clashes = ubusView.call('bind_many', { bindings: [
+	{ id: 'bmclasha', ip: '10.9.1.200', wan: 'p003', lan: 'LAN_WIRED' },
+	{ id: 'bmclasha', ip: '10.9.1.201', wan: 'p003', lan: 'LAN_WIRED' },
+	{ id: 'bmclashb', ip: '10.9.1.200', wan: 'p004', lan: 'LAN_WIRED' }
 ] });
 
 check('the good one is written', clashes.written, 1);
 check('and the other two refused', clashes.refused, 2);
-says('one for its name', clashes.results[1].reason, /both called bmclash_a/);
+says('one for its name', clashes.results[1].reason, /both called bmclasha/);
 says('the other for its address', clashes.results[2].reason, /already follows 10\.9\.1\.200/);
+
+// One device in two spellings, which was two keys here and one to the reader.
+// Keyed on raw text, both entries were written, both committed to flash, the
+// read-back then refused one of them and `restore` committed a second time to
+// take it away - two writes to flash for a collision the batch had in front of
+// it. Asserted on the batch guard's own sentence rather than on `ok`, because
+// the read-back refuses it too and the two are told apart by nothing else.
+let spelled = ubusView.call('bind_many', { bindings: [
+	{ id: 'bmspella', mac: 'aa:bb:cc:dd:ee:80', wan: 'p003', lan: 'LAN_WIRED' },
+	{ id: 'bmspellb', mac: 'AA-BB-CC-DD-EE-80', wan: 'p004', lan: 'LAN_WIRED' }
+] });
+
+check('one device written two ways is one entry written', spelled.written, 1);
+says('and the batch says which mechanism caught the other',
+	spelled.results[1].reason, /another entry in this batch/);
+
+ubusView.call('unbind_many', { ids: [ 'bmspella', 'bmspellb' ] });
+
+// A batch entry that takes a priority a section already in the file holds.
+//
+// `readDirect` awards it to the section it reaches FIRST and refuses the one
+// after it - so the entry has to sit earlier in the file than its victim, or the
+// entry is the one refused and the ordinary read-back catches it without any of
+// this running at all. Written the other way round, the probe for this passed on
+// a code path that has nothing to do with it.
+check('two bindings stand on free priorities',
+	ubusView.call('bind', { id: 'bmearly', ip: '10.9.1.210', wan: 'p003', lan: 'LAN_WIRED', pref: 19900 }).ok, true);
+check('the second after the first in the file',
+	ubusView.call('bind', { id: 'bmlate', ip: '10.9.1.211', wan: 'p004', lan: 'LAN_WIRED', pref: 19901 }).ok, true);
+
+let broke = ubusView.call('bind_many', { bindings: [
+	{ id: 'bmearly', ip: '10.9.1.210', wan: 'p003', lan: 'LAN_WIRED', pref: 19901 }
+] });
+
+check('an entry that would take a standing binding off the router is refused',
+	broke.results[0].ok, false);
+says('naming the binding it would have taken', broke.results[0].reason, /binding bmlate/);
+check('nothing is counted as written', broke.written, 0);
+check('the entry is put back on its own number',
+	uci.get('bm_wanbind', 'bmearly', 'pref'), '19900');
+// The reader's verdict, not the raw option: nothing in `bind_many` ever writes
+// `bmlate`, so an assertion on its `pref` holds however broken the call left it.
+check('and the binding it would have taken still reads',
+	cfg.directBinding('bmlate').usable, true);
+
+ubusView.call('unbind_many', { ids: [ 'bmearly', 'bmlate' ] });
+
+// And the entry the batch blames is the one the READER blames, which is not
+// always the first one that matches.
+//
+// `readDirect` refuses a section for the first collision it finds, and it tests
+// the priority before the address. So with the address-taker earlier in the file
+// than the priority-taker, a blame worked out by scanning for anything that
+// matches names the address-taker - while the victim's own refusal names the
+// other one. The batch then put back an entry that had taken nothing and
+// reported the entry that had taken the priority as written.
+check('three bindings, in file order',
+	ubusView.call('bind', { id: 'bmtooktarget', ip: '10.9.1.220', wan: 'p003', lan: 'LAN_WIRED', pref: 19910 }).ok, true);
+check('the priority taker second',
+	ubusView.call('bind', { id: 'bmtookpref', ip: '10.9.1.221', wan: 'p003', lan: 'LAN_WIRED', pref: 19911 }).ok, true);
+check('and the one they will contest last',
+	ubusView.call('bind', { id: 'bmboth', ip: '10.9.1.222', wan: 'p004', lan: 'LAN_WIRED', pref: 19912 }).ok, true);
+
+let twoWays = ubusView.call('bind_many', { bindings: [
+	// Takes `bmboth`'s address, and sits earlier in the file than the entry that
+	// takes its priority - so the reader's first refusal does not name this one.
+	{ id: 'bmtooktarget', ip: '10.9.1.222', wan: 'p003', lan: 'LAN_WIRED', pref: 19910 },
+	// Takes `bmboth`'s priority, which is what the reader refuses it for first.
+	{ id: 'bmtookpref', ip: '10.9.1.221', wan: 'p003', lan: 'LAN_WIRED', pref: 19912 }
+] });
+
+check('the entry the reader blames first is put back', twoWays.results[1].ok, false);
+says('and its reason names the binding it took', twoWays.results[1].reason, /binding bmboth/);
+
+// And the other one with it, on the second round. `readDirect` records only the
+// first collision it finds and tests the priority before the address, so putting
+// back the priority-taker leaves the victim refused for its address - by an entry
+// this call had already answered `ok` for. Asked once, the batch reported that
+// entry as written while the binding it had taken off the router went
+// unmentioned and lost its rule at the next pass.
+check('and so is the one the next round blames', twoWays.results[0].ok, false);
+says('naming the same binding', twoWays.results[0].reason, /binding bmboth/);
+check('nothing is counted as written', twoWays.written, 0);
+
+// Which is the whole point: the binding neither entry was allowed to take is
+// still on the router, and still readable.
+check('the standing binding keeps its address',
+	uci.get('bm_wanbind', 'bmboth', 'ip'), '10.9.1.222');
+check('and its priority', uci.get('bm_wanbind', 'bmboth', 'pref'), '19912');
+
+ubusView.call('unbind_many', { ids: [ 'bmtooktarget', 'bmtookpref', 'bmboth' ] });
+
+// And a batch whose own restores break an entry it had already accepted.
+//
+// Every decision comes from the one snapshot taken after the commit, and putting
+// a section back changes the file again - so an entry judged clean against that
+// snapshot can be refused by the router a moment later, by a number a restore
+// handed back. Reported from the snapshot alone, the reply described a file that
+// no longer existed: one binding was counted as written while the router was
+// refusing it, and the module then forgot the record for it.
+ubusView.call('bind', { id: 'bmstand', ip: '10.9.1.220', wan: 'p003', lan: 'LAN_WIRED', pref: 19910 });
+ubusView.call('bind', { id: 'bmmover', ip: '10.9.1.221', wan: 'p003', lan: 'LAN_WIRED', pref: 19911 });
+ubusView.call('bind', { id: 'bmnext', ip: '10.9.1.222', wan: 'p004', lan: 'LAN_WIRED', pref: 19912 });
+
+let cascade = ubusView.call('bind_many', { bindings: [
+	// Refused: `bmstand` is earlier in the file and already holds 19910.
+	{ id: 'bmmover', ip: '10.9.1.221', wan: 'p003', lan: 'LAN_WIRED', pref: 19910 },
+	// Clean against the snapshot - 19911 was just vacated - and broken by the
+	// restore that puts `bmmover` back onto it.
+	{ id: 'bmnext', ip: '10.9.1.222', wan: 'p004', lan: 'LAN_WIRED', pref: 19911 }
+] });
+
+check('the entry the reader refused is reported refused', cascade.results[0].ok, false);
+check('and so is the one the restores broke', cascade.results[1].ok, false);
+// T56: refused BEFORE the write rather than repaired after it. Both entries ask
+// one plan now (`bm.wanbind.model.bind_plan`), and that plan runs the priority
+// collision check `bind_check` had always run and `bind` had not - so neither
+// section reaches the file, there are no restores to cascade, and the sentence
+// names the binding that holds the number instead of describing a repair. The
+// cascade in `bindMany` stays: it is what answers a displacement this plan
+// cannot predict, because each entry is planned against the file as it was read
+// rather than against the writes its siblings have made.
+says('which says what happened to it',
+	cascade.results[1].reason, /pref 19911 is already binding bmmover/);
+check('so nothing is counted as written that the router will not read', cascade.written, 0);
+
+// And the file says the same. `collateral` names bystanders only - it skips every
+// id in the batch - so an entry the batch's own restores broke was the one
+// refusal path here that reported a refusal and left the write on disk: the
+// section wrote no rule at the next pass, and would have started writing one at a
+// priority the caller was told did not stand the moment `bmmover` was removed.
+check('and the entry the restores broke is back on its own priority',
+	uci.get('bm_wanbind', 'bmnext', 'pref'), '19912');
+
+ubusView.call('unbind_many', { ids: [ 'bmstand', 'bmmover', 'bmnext' ] });
+
+// And a chain one link longer than that: an entry broken by the restore of an
+// entry that was itself broken by a restore.
+//
+// `putBack` edits in place - a restored section keeps its position in the file -
+// and `readDirect` settles a contested priority by file order, so a section put
+// back is earlier than every section the batch appended and can refuse one of
+// them. Judged once at the end, the LAST wave of restores went unjudged: the
+// third entry was refused on disk and still answered `ok: true`. That is not a
+// wrong count. `handover-bindings.ts` takes `row.ok` as the router's own
+// read-back, counts the write and hands the record to `forgetMany` - so the
+// module forgot a binding that was writing no rule on a router nobody was
+// looking at.
+ubusView.call('bind', { id: 'bmchainz', ip: '10.9.1.230', wan: 'p003', lan: 'LAN_WIRED', pref: 19920 });
+ubusView.call('bind', { id: 'bmchainu', ip: '10.9.1.231', wan: 'p003', lan: 'LAN_WIRED', pref: 19921 });
+ubusView.call('bind', { id: 'bmchains', ip: '10.9.1.232', wan: 'p004', lan: 'LAN_WIRED', pref: 19922 });
+
+let chain = ubusView.call('bind_many', { bindings: [
+	// Refused at the read-back: `bmchainz` is earlier in the file and holds 19920.
+	{ id: 'bmchainu', ip: '10.9.1.231', wan: 'p003', lan: 'LAN_WIRED', pref: 19920 },
+	// Clean against the snapshot - 19921 was just vacated - and broken by the
+	// restore that puts `bmchainu` back onto it.
+	{ id: 'bmchains', ip: '10.9.1.232', wan: 'p004', lan: 'LAN_WIRED', pref: 19921 },
+	// Clean too - 19922 was just vacated - and broken by the restore that puts
+	// `bmchains` back onto it, which is the wave nothing used to judge.
+	{ id: 'bmchaine', ip: '10.9.1.233', wan: 'p004', lan: 'LAN_WIRED', pref: 19922 }
+] });
+
+check('the entry the reader refused is reported refused', chain.results[0].ok, false);
+check('and the one the first wave of restores broke', chain.results[1].ok, false);
+check('and the one the LAST wave broke', chain.results[2].ok, false);
+says('which says what happened to it',
+	chain.results[2].reason, /pref 19922 is already binding bmchains/);
+check('nothing is counted as written', chain.written, 0);
+
+// The file, not the reply. A create that is put back is a delete, so the section
+// the third entry wrote is gone rather than sitting there at a priority the
+// caller was told did not stand.
+check('the section the last entry wrote is gone', uci.get('bm_wanbind', 'bmchaine'), null);
+check('the entry before it is back on its own priority',
+	uci.get('bm_wanbind', 'bmchains', 'pref'), '19922');
+check('and so is the one before that',
+	uci.get('bm_wanbind', 'bmchainu', 'pref'), '19921');
+check('while the standing binding none of them could take keeps its number',
+	uci.get('bm_wanbind', 'bmchainz', 'pref'), '19920');
+
+ubusView.call('unbind_many', { ids: [ 'bmchainz', 'bmchainu', 'bmchains' ] });
+
+// And the other direction, which is the one the chain above does NOT reach: the
+// entry that refuses a restored section is a sibling of the same batch sitting
+// EARLIER in the file.
+//
+// `putBack` restores in place, so the restored section keeps its old position -
+// later in the file than any sibling that is itself an edit of an earlier
+// section. `readDirect` awards the number to the earlier one. The victim is a
+// batch id, so `collateral` was told to ignore it; it is in `undone`, so the
+// specs walk skips it. Invisible to both, a binding that was working before the
+// call was left refused on disk, lost its rule at the next pass, and the caller
+// was handed one sentence naming the section that had displaced it in the FIRST
+// round - which by then held nothing of its. Both single paths refuse this write.
+ubusView.call('bind', { id: 'bmswapr', ip: '10.9.1.240', wan: 'p003', lan: 'LAN_WIRED', pref: 19930 });
+ubusView.call('bind', { id: 'bmswapq', ip: '10.9.1.241', wan: 'p003', lan: 'LAN_WIRED', pref: 19931 });
+ubusView.call('bind', { id: 'bmswapp', ip: '10.9.1.242', wan: 'p004', lan: 'LAN_WIRED', pref: 19932 });
+
+check('the binding this batch will strand reads before the call',
+	cfg.directBinding('bmswapp') != null, true);
+
+let swap = ubusView.call('bind_many', { bindings: [
+	// Clean: `bmswapp` vacates 19932 in the same commit. Earlier in the file
+	// than `bmswapp`, which is the whole point.
+	{ id: 'bmswapq', ip: '10.9.1.241', wan: 'p003', lan: 'LAN_WIRED', pref: 19932 },
+	// Refused: `bmswapr` is earlier and holds 19930. Put back onto 19932, where
+	// `bmswapq` now sits.
+	{ id: 'bmswapp', ip: '10.9.1.242', wan: 'p004', lan: 'LAN_WIRED', pref: 19930 }
+] });
+
+check('the entry the reader refused is reported refused', swap.results[1].ok, false);
+check('and so is the sibling whose write refused it once it was put back',
+	swap.results[0].ok, false);
+check('nothing is counted as written', swap.written, 0);
+
+// The file, which is the only thing the router acts on.
+check('the binding that was working before the call is back on its own priority',
+	uci.get('bm_wanbind', 'bmswapp', 'pref'), '19932');
+check('and the sibling is back on its own', uci.get('bm_wanbind', 'bmswapq', 'pref'), '19931');
+check('so the binding that was on the router before the call still reads',
+	cfg.directBinding('bmswapp') != null, true);
+check('and so does the one that displaced it', cfg.directBinding('bmswapq') != null, true);
+
+ubusView.call('unbind_many', { ids: [ 'bmswapr', 'bmswapq', 'bmswapp' ] });
+
+// ------------------------------- a write that brings a refused section to life
+//
+// The case neither block above reaches, because it touches neither the victim nor
+// the claimant. `readDirect` registers a priority and an address only for a
+// section that survives both tests, so a section that was ALREADY refused before
+// the call is holding nothing at all - and a third binding can be reading
+// precisely because of that. Free the number the refused section had lost, which
+// an ordinary edit of the section that beat it does, and it comes alive, takes
+// its claim, and puts the third binding out.
+//
+// The blame then names a section the write never touched, and the guard read that
+// as absolution: "stopped reading ... and not because of it" - the exact opposite
+// of the truth - about the one thing the call had just done. Nothing was put back
+// and the call answered ok.
+
+// In file order. `bmrevb` is written by hand because `bind` would refuse it,
+// which is the whole point of it: it is a section the reader throws out.
+ubusView.call('bind', { id: 'bmrevc', ip: '10.9.1.250', wan: 'p003', lan: 'LAN_WIRED', pref: 19940 });
+
+uci.set('bm_wanbind', 'bmrevb', 'direct');
+uci.set('bm_wanbind', 'bmrevb', 'ip', '10.9.1.251');
+uci.set('bm_wanbind', 'bmrevb', 'wan', 'p003');
+uci.set('bm_wanbind', 'bmrevb', 'lan', 'LAN_WIRED');
+uci.set('bm_wanbind', 'bmrevb', 'pref', '19940');
+uci.set('bm_wanbind', 'bmrevb', 'table', uci.get('bm_wanbind', 'bmrevc', 'table'));
+
+ubusView.call('bind', { id: 'bmrevv', ip: '10.9.1.251', wan: 'p004', lan: 'LAN_WIRED', pref: 19941 });
+
+check('the section that lost the priority is refused', cfg.directBinding('bmrevb'), null);
+check('so it holds no address either, and the third binding reads',
+	cfg.directBinding('bmrevv') != null, true);
+
+// And the check says so before the write is attempted. `bind` refuses this and
+// puts it back, so unasked here the check offered a Save for a write the router
+// would not take - the two halves disagreeing about the one thing they exist to
+// agree about.
+let foretold = bindCheckCtl.bindCheck({ id: 'bmrevc', ip: '10.9.1.250', wan: 'p003', lan: 'LAN_WIRED', pref: 19942 });
+
+let told = '';
+for (let one in foretold.findings) {
+	if (one.level == 'error')
+		told = told + ' ' + one.detail;
+}
+
+// T56 closed the gap the binding resurrection regression named. Until then this was a WARNING and
+// the write was a REFUSAL - deliberately, because answering it properly meant a
+// second copy of the reader's collision pass, which is two readers of one file.
+// There is still no second copy: the plan splices the section this write would
+// leave into the list the reader already read and hands it back to that same
+// reader's `settle`. So the check refuses, in the write's own sentence.
+check('the check refuses the write rather than warning about it', foretold.ok, false);
+says('naming the section it would bring back into force', told, /bmrevb/);
+says('and the binding that would come off the router', told, /bmrevv/);
+
+// A legal edit of the section that beat it. Nothing here names `bmrevb` or
+// `bmrevv`, and it takes `bmrevv` off the router.
+let revived = ubusView.call('bind', { id: 'bmrevc', ip: '10.9.1.250', wan: 'p003', lan: 'LAN_WIRED', pref: 19942 });
+
+check('a write that would bring a refused section back into force is refused',
+	revived.ok, false);
+says('naming the section it would revive', revived.reason, /bmrevb/);
+says('and the binding that would come off the router', revived.reason, /bmrevv/);
+check('the write is put back', uci.get('bm_wanbind', 'bmrevc', 'pref'), '19940');
+check('and the binding that was reading before the call still reads',
+	cfg.directBinding('bmrevv') != null, true);
+
+ubusView.call('unbind_many', { ids: [ 'bmrevc', 'bmrevv' ] });
+uci.delete('bm_wanbind', 'bmrevb');
+
+// And the same fact reached through a batch, where the section is revived by the
+// batch's own RESTORE rather than by its write. `bmtwob`'s write is refused and
+// put back - and put back it reads for the first time, because a sibling of the
+// same call vacated the number it had lost. The claimant is then an id this call
+// has already restored, so it is no longer one of the sections the call is
+// holding, and the branch above is the one that fires.
+ubusView.call('bind', { id: 'bmtwor', ip: '10.9.1.254', wan: 'p003', lan: 'LAN_WIRED', pref: 19960 });
+ubusView.call('bind', { id: 'bmtwoc', ip: '10.9.1.252', wan: 'p003', lan: 'LAN_WIRED', pref: 19950 });
+
+uci.set('bm_wanbind', 'bmtwob', 'direct');
+uci.set('bm_wanbind', 'bmtwob', 'ip', '10.9.1.253');
+uci.set('bm_wanbind', 'bmtwob', 'wan', 'p004');
+uci.set('bm_wanbind', 'bmtwob', 'lan', 'LAN_WIRED');
+uci.set('bm_wanbind', 'bmtwob', 'pref', '19950');
+uci.set('bm_wanbind', 'bmtwob', 'table', uci.get('bm_wanbind', 'bmtwor', 'table'));
+
+ubusView.call('bind', { id: 'bmtwov', ip: '10.9.1.253', wan: 'p004', lan: 'LAN_WIRED', pref: 19951 });
+
+check('the hand-written section is refused before the call', cfg.directBinding('bmtwob'), null);
+check('and the binding holding its address reads', cfg.directBinding('bmtwov') != null, true);
+
+let two = ubusView.call('bind_many', { bindings: [
+	// Accepted, and it vacates 19950 - which is the number `bmtwob` lost.
+	{ id: 'bmtwoc', ip: '10.9.1.252', wan: 'p003', lan: 'LAN_WIRED', pref: 19952 },
+	// Refused: `bmtwor` is earlier and holds 19960. Put back onto 19950, where
+	// it now reads for the first time and takes 10.9.1.253 off `bmtwov`.
+	{ id: 'bmtwob', ip: '10.9.1.253', wan: 'p004', lan: 'LAN_WIRED', pref: 19960 }
+] });
+
+check('the entry the reader refused is reported refused', two.results[1].ok, false);
+check('and the sibling whose write would have revived it is put back too',
+	two.results[0].ok, false);
+check('nothing is counted as written', two.written, 0);
+check('the file is back where it started', uci.get('bm_wanbind', 'bmtwoc', 'pref'), '19950');
+check('and the binding that was reading before the call still reads',
+	cfg.directBinding('bmtwov') != null, true);
+
+ubusView.call('unbind_many', { ids: [ 'bmtwor', 'bmtwoc', 'bmtwov' ] });
+uci.delete('bm_wanbind', 'bmtwob');
 
 // Over the limit is refused before anything is opened, rather than half done.
 uciLib.resetCounters();
@@ -602,7 +1074,7 @@ let toomany = [];
 for (let i = 0; i < 201; i++)
 	push(toomany, { id: sprintf('bmover_%03d', i), ip: sprintf('10.9.2.%d', 5 + i), wan: 'p005', lan: 'guest' });
 
-let over = service.bindMany({ bindings: toomany });
+let over = ubusView.call('bind_many', { bindings: toomany });
 
 check('a batch over the limit is refused', over.ok, false);
 says('and says how to send it', over.reason, /Send it in batches/);
@@ -613,14 +1085,14 @@ uciLib.resetCounters();
 
 let names = [];
 for (let i = 0; i < 200; i++)
-	push(names, sprintf('bmhand_%03d', i));
+	push(names, sprintf('bmhand%03d', i));
 
-let dropped = service.unbindMany({ ids: names });
+let dropped = ubusView.call('unbind_many', { ids: names });
 
 check('every one removed', dropped.removed, 200);
 check('in one commit', uciLib.commits('bm_wanbind'), 1);
 check('with a pass owed', dropped.pending, true);
-check('and the sections are gone', uci.get('bm_wanbind', 'bmhand_000'), null);
+check('and the sections are gone', uci.get('bm_wanbind', 'bmhand000'), null);
 
 // ===========================================================================
 // A bound address still reaches the network it is on.
@@ -631,13 +1103,13 @@ check('and the sections are gone', uci.get('bm_wanbind', 'bmhand_000'), null);
 // packet for the printer leaves by the WAN port addressed to a private network
 // that drops it.
 
-service.attach(scale.busFor(router, {}));
-service.pass();
+wansCtl.attach(scale.busFor(router, {}));
+passCtl.pass();
 
 function escapes() {
 	let out = [];
 
-	for (let one in netlink.destRules()) {
+	for (let one in apiRtnl.destRules()) {
 		if (one.pref >= 18000 && one.pref <= 18063)
 			push(out, one);
 	}
@@ -657,23 +1129,23 @@ check('below every binding', escaped[3].pref < 19000, true);
 // Written once. A pass that rewrote them every thirty seconds would be a window,
 // thirty times an hour, in which a bound address has no way back to its LAN.
 rtnl.resetRuleDumps();
-service.pass();
+passCtl.pass();
 check('a second pass writes nothing', length(escapes()), 4);
 check('and the rules are the same ones', escapes()[0].pref, 18000);
 
 // Removed by hand, put back by the next pass - the same contract every other
 // rule this daemon writes has.
-netlink.removeDest(18001, '10.9.1.0/24', 254);
+apiRtnl.removeDest(18001, '10.9.1.0/24', 254);
 check('one taken off by hand', length(escapes()), 3);
 
-service.pass();
+passCtl.pass();
 check('is put back', length(escapes()), 4);
 check('at the number it had', escapes()[1].pref, 18001);
 check('for the network it had', escapes()[1].dst, '10.9.1.0/24');
 
 // The monitor knows whose they are. Reported as a stranger's, four rules with
 // no source and a destination would read as somebody steering traffic by hand.
-let seen = service.rulesReport({ limit: 3000 });
+let seen = monitorCtl.rulesReport({ limit: 3000 });
 let localRows = 0;
 
 for (let row in seen.rules) {
@@ -689,25 +1161,25 @@ check('the monitor knows whose they are', localRows, 4);
 check('and does not report its own escapes as outranking it', seen.bands.outranking.count, 0);
 
 // Switched off is a state, not an absence: the band has to end up empty.
-let off = service.settingsSet({ lan_local: false });
+let off = ubusView.call('settings_set', { lan_local: false });
 check('the setting is accepted', off.ok, true);
 
-service.pass();
+passCtl.pass();
 check('and the rules come off', length(escapes()), 0);
 
-let on = service.settingsSet({ lan_local: true });
+let on = ubusView.call('settings_set', { lan_local: true });
 check('switched back on', on.ok, true);
 
-service.pass();
+passCtl.pass();
 check('they come back', length(escapes()), 4);
 
 // A base that reaches into the binding band is the same as having no escapes at
 // all, and silently, so it is refused rather than corrected.
-let bad = service.settingsSet({ local_pref_base: 19000 });
+let bad = ubusView.call('settings_set', { local_pref_base: 19000 });
 check('a base inside the binding band is refused', bad.ok, false);
 says('and says why', bad.reason, /not below direct_pref_base/);
 
-service.pass();
+passCtl.pass();
 check('so the rules are still where they were', length(escapes()), 4);
 
 // ===========================================================================
@@ -727,13 +1199,17 @@ for (let one in scale.kernelRules())
 for (let one in scale.netifdRules(router))
 	rtnl.request(rtnl.const.RTM_NEWRULE, rtnl.const.NLM_F_CREATE, one);
 
-service.pass();
+passCtl.pass();
 
-let seenAll = service.rulesReport({ limit: 3000 });
+let seenAll = monitorCtl.rulesReport({ limit: 3000 });
 
 check('every rule the kernel holds is counted', seenAll.raw > 1500, true);
 check('and the rows are fewer, because the plumbing is collapsed', seenAll.count < seenAll.raw, true);
-check('nothing was capped', seenAll.capped, false);
+// R14 caps every `rules` page at 500 from 3.0.0, so asking for three thousand
+// is asking for six pages. `raw` and `count` still describe the whole table -
+// they are counted before any window - which is why the two checks above read
+// the same numbers they always did.
+check('the page is capped, because 3000 is six of them', seenAll.capped, true);
 check('no row carries a sentence unless asked', exists(seenAll.rules[0], 'reason'), false);
 
 let collapsedRows = 0;
@@ -743,7 +1219,10 @@ for (let row in seenAll.rules) {
 		collapsedRows++;
 }
 
-check('one row per interface netifd routes', collapsedRows, 500);
+// Every row on the page that is netifd's stands for its three rules. The
+// count is the page's, not the router's: the page holds 500 rows and all but
+// one of them is a collapsed netifd trio.
+check('all but one row on the page is a collapsed netifd trio', collapsedRows, 499);
 says('and it says how many rules it stands for', seenAll.rules[3].selector ?? '', /3 rules for p/);
 
 // The whole reply, at the size that matters, has to fit in a ubus message.
@@ -761,8 +1240,8 @@ check('the reply fits inside the message limit', length(sprintf('%J', seenAll)) 
 
 // Paging. The rows are sorted and collapsed before anything is dropped, so a
 // page is a window on one table rather than a different table each time.
-let firstPage = service.rulesReport({ limit: 100, offset: 0 });
-let secondPage = service.rulesReport({ limit: 100, offset: 100 });
+let firstPage = monitorCtl.rulesReport({ limit: 100, offset: 0 });
+let secondPage = monitorCtl.rulesReport({ limit: 100, offset: 100 });
 
 check('a page is the size asked for', length(firstPage.rules), 100);
 check('the next one starts where it left off', secondPage.offset, 100);
@@ -771,25 +1250,29 @@ check('both agree how many rows there are', firstPage.count, secondPage.count);
 check('and say there are more', firstPage.capped, true);
 
 // Sentences are for the page being drawn, and only when asked for.
-let explained = service.rulesReport({ limit: 20, reasons: true, collapse: false });
+let explained = monitorCtl.rulesReport({ limit: 20, reasons: true, collapse: false });
 
 check('a small page with reasons has them', exists(explained.rules[0], 'reason'), true);
 check('and does not say they were left out', explained.reasonsOmitted, false);
 
-let toobig = service.rulesReport({ limit: 2000, reasons: true, collapse: false });
+// A page too big for its sentences is a page nobody can ask for from 3.0.0:
+// `REASONS_LIMIT` and `MAX_LIMIT` are the same 500 (R14), so `limit: 2000` is
+// clamped to 500 first and the sentences always fit. The guard is still in
+// `model/monitor_report.uc` and its own note says why it is kept.
+let toobig = monitorCtl.rulesReport({ limit: 2000, reasons: true, collapse: false });
 
-check('a page too big for them does not carry them', exists(toobig.rules[0], 'reason'), false);
-check('and says so rather than looking like there is nothing to say', toobig.reasonsOmitted, true);
+check('a page asked for past the cap still carries its sentences', exists(toobig.rules[0], 'reason'), true);
+check('and says nothing was left out, because nothing could be', toobig.reasonsOmitted, false);
 
 // One rule explained, which is what the page fetches for the row somebody
 // clicked on.
-let picked = service.ruleExplain({ pref: 19000, cidr: '10.9.0.10/32', table: 10001 });
+let picked = monitorCtl.ruleExplain({ pref: 19000, cidr: '10.9.0.10/32', table: 10001 });
 
 check('the rule is found', picked.found, true);
 check('and it is the one asked for', picked.rule.pref, 19000);
 says('with the sentence the list no longer carries', picked.rule.reason ?? '', /./);
 
-let missing = service.ruleExplain({ pref: 4242, cidr: '10.9.0.99/32', table: 99 });
+let missing = monitorCtl.ruleExplain({ pref: 4242, cidr: '10.9.0.99/32', table: 99 });
 check('a rule that is not there is said to be missing', missing.found, false);
 check('rather than being an error', missing.ok, true);
 
@@ -803,15 +1286,15 @@ check('rather than being an error', missing.ok, true);
 // thousand rows of devices that are not waiting for anything.
 
 seed('/tmp/dhcp.leases', scale.leases(500));
-service.pass();
+passCtl.pass();
 
-let queue = service.waiting('', {});
+let queue = seatsCtl.waiting('', {});
 
 check('the answer is about people who are waiting', queue.counts.reserved > 0, true);
 check('and does not list the ones who are not', length(queue.waiting), queue.counts.queued + queue.counts.held);
 check('the total is what it listed', queue.total, length(queue.waiting));
 
-let everyone = service.waiting('', { include_reserved: true, limit: 50 });
+let everyone = seatsCtl.waiting('', { include_reserved: true, limit: 50 });
 
 check('asked for, they are there', everyone.total > queue.total, true);
 check('a page is the size asked for', length(everyone.waiting), 50);
@@ -821,7 +1304,7 @@ check('the counts are of the whole answer, not the page', everyone.counts.reserv
 // Each instance holds only the devices on its own LAN, which is what keeps the
 // set bounded: five hundred bindings spread over four instances is a hundred
 // and twenty-five each, not five hundred each.
-let mine = service.waiting('bmi_lan', { include_reserved: true, limit: 2000 });
+let mine = seatsCtl.waiting('bmilan', { include_reserved: true, limit: 2000 });
 
 check('one instance answers about its own LAN only', mine.counts.reserved <= 130, true);
 check('rather than about every binding on the router', mine.counts.reserved > 0, true);
@@ -834,22 +1317,22 @@ check('rather than about every binding on the router', mine.counts.reserved > 0,
 // mean five hundred rules removed, a firewall reload, and five hundred written
 // again, for a configuration change that may have been one line.
 
-let beforeReload = service.info();
+let beforeReload = infoCtl.info();
 let keptState = beforeReload.instances[0].id;
 
 uloop.resetTimers();
-let reloaded = service.reloadConfig();
+let reloaded = reloadCtl.reloadConfig();
 
 check('every instance is still there', reloaded.instances, 4);
 check('and none was rebuilt, because none changed', reloaded.rebuilt, 0);
 check('all four kept what they had', reloaded.kept, 4);
 check('a pass is asked for rather than run', reloaded.pending, true);
-check('and the instance is the same one', service.info().instances[0].id, keptState);
+check('and the instance is the same one', infoCtl.info().instances[0].id, keptState);
 
 // One section edited, one instance rebuilt, the other three untouched.
-uci.set('bm_wanbind', 'bmi_guest', 'clients_per_wan', '3');
+uci.set('bm_wanbind', 'bmiguest', 'clients_per_wan', '3');
 
-let after = service.reloadConfig();
+let after = reloadCtl.reloadConfig();
 
 check('the edited instance is rebuilt', after.rebuilt, 1);
 check('and the other three are not', after.kept, 3);
@@ -857,24 +1340,84 @@ check('and the other three are not', after.kept, 3);
 // ===========================================================================
 // The escapes are verified like everything else this daemon writes.
 
-service.pass();
+passCtl.pass();
 
-let checked = service.verify({ instance: '' });
+let checked = verifyCtl.verify({ instance: '' });
 
 check('the check ran', checked.read, true);
 check('and found every rule it wanted', length(checked.missing), 0);
 
 // One taken off by hand is one missing, named by the network it was for.
-netlink.removeDest(18002, '10.9.2.0/24', 254);
+apiRtnl.removeDest(18002, '10.9.2.0/24', 254);
 
-let short = service.verify({ instance: '' });
+let short = verifyCtl.verify({ instance: '' });
 
 check('a missing escape is reported', length(short.missing), 1);
 check('as a rule with a destination and no source', short.missing[0].dst, '10.9.2.0/24');
 check('written by this daemon rather than by an instance', short.missing[0].source, 'local');
 check('and the check says so overall', short.ok, false);
 
-service.pass();
-check('the next pass puts it back', length(service.verify({ instance: '' }).missing), 0);
+passCtl.pass();
+check('the next pass puts it back', length(verifyCtl.verify({ instance: '' }).missing), 0);
+
+// =========================================================================
+// A cold start with more bindings than one pass may prepare.
+//
+// `prepareMany` stops at its budget and reports the rest as `deferred`, with an
+// EMPTY `failed` list - a deferral is not a refusal. `run()` arms its
+// five-minute retry throttle, and it used to stamp every binding it was about to
+// hand over rather than only the ones that came back failed, so every binding
+// past the sixty-fourth waited five minutes instead of thirty seconds. On a
+// router coming up with five hundred of them that is the difference between
+// settling in a handful of passes and settling in half an hour.
+//
+// The half of that fix inside `prepareMany` has teeth above. This is the other
+// half - the stamping loop in `run()` - which nothing reached, because reaching
+// it needs more bindings than the budget in one real pass.
+let owed = [];
+
+for (let i = 1; i <= 70; i++)
+	push(owed, scale.wanName(i));
+
+// netifd stops naming a table for them, and so does the file. That is what makes
+// a binding "needs a table" rather than already prepared.
+for (let one in router) {
+	for (let name in owed) {
+		if (one.interface == name)
+			delete one.ip4table;
+	}
+}
+
+for (let name in owed)
+	uci.delete('network', name, 'ip4table');
+
+let firstCold = direct.run({ bus: scale.busFor(router), now: 90000 });
+
+check('a cold pass over more bindings than the budget still works', firstCold.ok, true);
+
+let preparedFirst = 0;
+
+for (let name in owed) {
+	if (uci.get('network', name, 'ip4table') != null)
+		preparedFirst++;
+}
+
+check('it prepares as many as the budget allows', preparedFirst, 64);
+check('and leaves the rest for the next one', 70 - preparedFirst, 6);
+
+// Thirty seconds later, which is one ordinary tick and well inside the
+// five-minute retry. A binding the budget deferred must not be throttled: it was
+// never refused.
+direct.run({ bus: scale.busFor(router), now: 90030 });
+
+let preparedSecond = 0;
+
+for (let name in owed) {
+	if (uci.get('network', name, 'ip4table') != null)
+		preparedSecond++;
+}
+
+check('and the very next pass finishes them rather than waiting five minutes',
+	preparedSecond, 70);
 
 report();

@@ -1,0 +1,66 @@
+[
+	{
+		"label": "the snapshot the job armed never held - every write inside it asks the daemon to arm a second guard, the agent says one is already armed, and the daemon refuses the write - reds openwrt-guard-ids",
+		"file": "openwrt/main/agent/jobs.ts",
+		"find": "            held = typeof result.data?.snapshot === 'string' ? result.data.snapshot : ''",
+		"replace": "            held = ''",
+		"probe": "tests/unit/openwrt-guard-ids.test.ts",
+		"expect": "joins the snapshot the job armed"
+	},
+	{
+		"label": "the guard key sent whatever the package declares - ubus refuses the whole call for an undeclared argument, so a 2.5.0 router takes no writes at all from a job - reds openwrt-guard-ids",
+		"file": "openwrt/main/agent/client.ts",
+		"find": "  return entry.api(capability) >= entry.guardApi ? { guard: snapshot } : {}",
+		"replace": "  return { guard: snapshot }",
+		"probe": "tests/unit/openwrt-guard-ids.test.ts",
+		"expect": "sends nothing at all to a daemon that does not declare the key"
+	},
+	{
+		"label": "the arming list ignored - `guard` reaches a verb whose template has no such key, which is the same refusal by another road - reds openwrt-guard-ids",
+		"file": "openwrt/main/agent/client.ts",
+		"find": "  if (!entry || !entry.guardMethods.includes(method)) return {}",
+		"replace": "  if (!entry) return {}",
+		"probe": "tests/unit/openwrt-guard-ids.test.ts",
+		"expect": "sends no guard at all on a verb that does not take one"
+	},
+	{
+		"label": "the id left standing when a job aborts - the confirm item never runs on that road, so nothing else would ever clear it - reds openwrt-guard-ids",
+		"file": "openwrt/main/agent/jobs.ts",
+		"find": "        onFinished: async (finished) => {\n          held = ''\n          await spec.onFinished?.(finished)\n        }",
+		"replace": "        onFinished: async (finished) => {\n          await spec.onFinished?.(finished)\n        }",
+		"probe": "tests/unit/openwrt-guard-ids.test.ts",
+		"expect": "clears the id when a job aborts before its confirm"
+	},
+	{
+		"label": "a guard the daemon armed by itself left unconfirmed - the router puts back the configuration it had about two minutes after a change somebody watched succeed - reds openwrt-guard-ids",
+		"file": "openwrt/main/agent/client.ts",
+		"find": "  return guard.armed === true && guard.joined !== true",
+		"replace": "  return false",
+		"probe": "tests/unit/openwrt-guard-ids.test.ts",
+		"expect": "confirms the guard the daemon armed by itself"
+	},
+	{
+		"label": "a joined guard confirmed mid-job - the job's own confirm is what keeps the change, and confirming it from inside keeps work whose later items have not run - reds openwrt-guard-ids",
+		"file": "openwrt/main/agent/client.ts",
+		"find": "  return guard.armed === true && guard.joined !== true",
+		"replace": "  return guard.armed === true",
+		"probe": "tests/unit/openwrt-guard-ids.test.ts",
+		"expect": "joins the snapshot the job armed"
+	},
+	{
+		"label": "a failed confirm reported as a plain success - the change is on the router and about to be taken off it, and nothing on the page says so - reds openwrt-guard-ids",
+		"file": "openwrt/main/agent/client.ts",
+		"find": "    deps.ctx.log(`openwrt: ${warning}`)\n    return { ok: true, data, error: null, warning }",
+		"replace": "    deps.ctx.log(`openwrt: ${warning}`)\n    return { ok: true, data, error: null }",
+		"probe": "tests/unit/openwrt-guard-ids.test.ts",
+		"expect": "says so when the confirm does not land, and still reports the write"
+	},
+	{
+		"label": "the sentence about a change the router will undo kept out of the trail - it reaches data/app.log and no surface, so a setting that un-saves itself does so silently - reds openwrt-binding-settings",
+		"file": "openwrt/main/wanbind/settings.ts",
+		"find": "  if (result.warning) recordEvent(runtime, 'settings', result.warning)",
+		"replace": "  if (false) recordEvent(runtime, 'settings', String(result.warning))",
+		"probe": "tests/unit/openwrt-binding-settings.test.ts",
+		"expect": "says so in the trail, not only in this module own log"
+	}
+]

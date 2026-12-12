@@ -3,9 +3,10 @@ import type { ModuleExecResult } from '@shared/modules'
 import activate from '../../openwrt/main/index'
 import { DEFAULT_RULES } from '../../openwrt/main/config'
 import { HostStore } from '../../openwrt/main/store'
+import { fakeAgent } from '../helpers/agent'
 import { harnessOverHostData, hostDataDocument, type HostDataDocument } from '../helpers/host-data'
 import { sharedModuleConfig, type ModuleHarness } from '../helpers/module-harness'
-import { POOL_AGENT_INFO, routerProbeOutput } from '../helpers/router'
+import { isBootstrapCommand, POOL_AGENT_INFO, routerBootstrapOutput } from '../helpers/router'
 
 /**
  * Everything here is one question asked four times: was it written, or was it
@@ -50,9 +51,17 @@ function pppoeRouter(doc: HostDataDocument): ModuleHarness {
   const harness = harnessOverHostData('openwrt', () => ok(), doc, {
     config: sharedModuleConfig(null)
   })
+  // `poolCreateCheck`/`poolCreateApply` need a fully-ready router (PPPoE
+  // support, fw4 loaded) - facts the bootstrap alone cannot answer - so
+  // `bm.agent readiness` has to come back healthy rather than fall through to
+  // `bootstrapReadiness`'s "nothing known" defaults.
+  const agentDaemon = fakeAgent()
   harness.exec.mockImplementation(async (command) => {
-    if (command.includes("echo '===REL==='")) {
-      return ok(routerProbeOutput({ agent: POOL_AGENT_INFO }))
+    if (isBootstrapCommand(command)) {
+      return ok(routerBootstrapOutput({ agent: POOL_AGENT_INFO }))
+    }
+    if (command.trimStart().startsWith('ubus -S call bm.agent')) {
+      return agentDaemon.answer(command) ?? ok()
     }
     if (command.includes('mktemp /tmp/bm-pool.XXXXXX')) return ok('/tmp/bm-pool.doc001\n')
     if (command.includes("cat > '/tmp/bm-pool.")) return ok()

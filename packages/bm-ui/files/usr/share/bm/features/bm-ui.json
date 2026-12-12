@@ -1,0 +1,10 @@
+{
+	"name": "bm-ui",
+	"version": "3.0.0",
+	"ubus": "bm.status",
+	"apiVersion": 1,
+	"provides": [
+		"ui"
+	],
+	"description": "The Bored Manager pages, served by the router itself at /bm/"
+}

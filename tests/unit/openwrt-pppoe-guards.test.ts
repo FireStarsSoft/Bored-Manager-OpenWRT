@@ -29,6 +29,7 @@ const DAEMON: AgentCapability = {
   dataSchema: 2,
   provides: ['pppoe'],
   features: [{ name: 'bm-pppoe-pool', version: '2.0.0', apiVersion: 2, provides: ['pppoe'] }],
+  methods: [],
   guard: null,
   usable: true,
   problem: null,
@@ -56,6 +57,13 @@ const DAEMON_DIRECT: AgentCapability = {
   ...DAEMON,
   release: '2.2.0',
   features: [{ name: 'bm-pppoe-pool', version: '2.2.0', apiVersion: 3, provides: ['pppoe'] }]
+}
+
+/** The contract whose `pool_set` declares `force`. */
+const DAEMON_FORCE: AgentCapability = {
+  ...DAEMON,
+  release: '2.5.0',
+  features: [{ name: 'bm-pppoe-pool', version: '2.5.0', apiVersion: 5, provides: ['pppoe'] }]
 }
 
 function router(
@@ -202,11 +210,25 @@ describe('the create gate', () => {
       password: 'pw',
       keepalive: '5 1',
       // In list order; the daemon sorts and validates, one gate for every UI.
-      members: [{ vlan: 101 }, { vlan: 102 }, { vlan: 0 }],
-      table_base: 10_000
+      members: [{ vlan: 101 }, { vlan: 102 }, { vlan: 0 }]
     })
     // The daemon's standing note came through word for word.
     expect(report.findings.some((f) => f.label === 'Tagged and untagged')).toBe(true)
+  })
+
+  it('a pool created with a blank table base sends no table_base', async () => {
+    // MULTI_FORM never sets `table_base` - the create form left it blank -
+    // and the spec sent to the router must carry no key at all for it, not
+    // the module's own default: the daemon picks its own
+    // (`packages/bm-pppoe-pool/.../pppoe/config.uc:603`).
+    const run = router((method) =>
+      method === 'pool_check' ? checkReply(true) : { ok: true }
+    )
+
+    const report = await run.manager.createCheck(MULTI_FORM)
+
+    expect(report.ok).toBe(true)
+    expect(run.payloads[0]).not.toHaveProperty('table_base')
   })
 
   it('refuses locally on a list that does not parse, before any round trip', async () => {
@@ -417,6 +439,123 @@ describe('editing a pool', () => {
     expect(applied.ok).toBe(true)
     expect(applied.data).toContain('2 rewritten')
   })
+
+  it('edits the member list of a shared-account pool', async () => {
+    // The row's Members form sends `listText` for both pool kinds; the create
+    // form sends `vlans`. Reading only `vlans`, a multi pool's member edit was
+    // dropped before it became a spec - the check showed no finding, the apply
+    // answered "0 removed", and every VLAN went on dialling.
+    const run = router((method) => {
+      if (method === 'info') {
+        return {
+          name: 'bm-pppoe-pool',
+          release: '2.5.0',
+          apiVersion: 5,
+          settings: { enabled: true, counter_interval: 5, redial_after: 120, redial_batch: 20 },
+          started: 1,
+          uptime: 1,
+          pools: [POOL_TOLD],
+          legacy: []
+        }
+      }
+      if (method === 'sessions') return { sessions: [], limit: 500 }
+      if (method === 'pool_check') return checkReply(true)
+      return { ok: true }
+    }, { daemon: DAEMON_FORCE })
+    await run.manager.refresh()
+
+    const report = await run.manager.setCheck('fpt1', { listText: '101' })
+
+    expect(report.ok).toBe(true)
+    expect(run.payloads.at(-1)).toEqual({ members: [{ vlan: 101 }] })
+  })
+
+  it('refuses the force checkbox against a daemon whose pool_set has no such argument', async () => {
+    // ucode's `publish` refuses a named argument its template does not declare
+    // and answers INVALID_ARGUMENT, so this does not degrade to an unforced
+    // edit - it fails the call, with an error that reads as a router fault.
+    const run = router((method) => {
+      if (method === 'info') {
+        return {
+          name: 'bm-pppoe-pool',
+          release: '2.4.1',
+          apiVersion: 4,
+          settings: { enabled: true, counter_interval: 5, redial_after: 120, redial_batch: 20 },
+          started: 1,
+          uptime: 1,
+          pools: [POOL_TOLD],
+          legacy: []
+        }
+      }
+      if (method === 'sessions') return { sessions: [], limit: 500 }
+      if (method === 'pool_check') return checkReply(true)
+      return { ok: true }
+    })
+    await run.manager.refresh()
+
+    const report = await run.manager.setCheck('fpt1', { listText: '101', force: true })
+
+    expect(report.ok).toBe(false)
+    expect(report.findings?.[0]?.label).toContain('predates bm-pppoe-pool 2.5.0')
+    // And the remedy that works on THIS router, which the first wording left
+    // out: untick it. Told only to update, an operator concludes the edit is
+    // impossible - when on that router it is the gate that is missing, not the
+    // permission.
+    expect(report.findings?.[0]?.detail).toContain('Untick the box')
+    expect(run.methods).not.toContain('pool_check')
+  })
+
+  it('passes the force the check was shown, and nothing when it was not ticked', async () => {
+    // The daemon's refusal for an edit that drops a session a one-to-one binding
+    // leaves by is new in this release, and so is `force`. All three surfaces
+    // gain the control with it; a surface that did not would render a sentence
+    // naming a remedy it had no way to apply.
+    const seen: Array<unknown> = []
+    const run = router((method, args) => {
+      if (method === 'info') {
+        return {
+          name: 'bm-pppoe-pool',
+          release: '2.5.0',
+          // The contract whose `pool_set` declares `force`. Below it the module
+          // refuses the box rather than sending an argument the daemon's
+          // template would reject outright - the case below this one.
+          apiVersion: 5,
+          settings: { enabled: true, counter_interval: 5, redial_after: 120, redial_batch: 20 },
+          started: 1,
+          uptime: 1,
+          pools: [POOL_TOLD],
+          legacy: []
+        }
+      }
+      if (method === 'sessions') return { sessions: [], limit: 500 }
+      if (method === 'pool_check') return checkReply(true)
+      if (method === 'pool_set') {
+        seen.push(args.force)
+        return { ok: true, id: 'fpt1', changed: { added: [], removed: [], rewritten: 1 } }
+      }
+      return { ok: true }
+    }, { daemon: DAEMON_FORCE })
+    await run.manager.refresh()
+
+    const forced = await run.manager.setCheck('fpt1', { label: 'Renamed', force: true })
+    expect(forced.ok).toBe(true)
+    await run.manager.setApply('fpt1', {
+      token: forced.token,
+      values: { label: 'Renamed', force: true }
+    })
+
+    const plain = await run.manager.setCheck('fpt1', { label: 'Renamed again' })
+    await run.manager.setApply('fpt1', {
+      token: plain.token,
+      values: { label: 'Renamed again' }
+    })
+
+    // Read off the token rather than off the apply request: what is applied has
+    // to be what the findings described. The unforced call carries no `force`
+    // key at all - `specCall` sends it only when it is true, so an untouched
+    // form cannot walk past a refusal by accident.
+    expect(seen).toEqual([true, undefined])
+  })
 })
 
 describe('deleting a pool', () => {
@@ -449,6 +588,42 @@ describe('deleting a pool', () => {
     expect(refused.ok).toBe(false)
     expect(refused.error).toContain('Office')
     expect(refused.error).toContain('Stop it first')
+    expect(run.methods).not.toContain('pool_delete')
+  })
+
+  it('sees an instance on a macvlan slot of the pool carrier', async () => {
+    // The shape the carrier picker offered before this release, so a router
+    // upgraded from 2.4.x has instances carrying it. The daemon's own gate
+    // learned it this release and this one did not, so the module let the
+    // delete through and the operator got the daemon's more general refusal -
+    // or, with force, no refusal at all.
+    const run = router(
+      (method) => {
+        if (method === 'info') {
+          return {
+            name: 'bm-pppoe-pool',
+            release: '2.5.0',
+            apiVersion: 5,
+            settings: { enabled: true, counter_interval: 5, redial_after: 120, redial_batch: 20 },
+            started: 1,
+            uptime: 1,
+            pools: [POOL_TOLD],
+            legacy: []
+          }
+        }
+        if (method === 'sessions') return { sessions: [], limit: 500 }
+        return { ok: true }
+      },
+      {
+        bindingCarriers: [{ id: 'b2', name: 'Workshop', carrier: 'eth1m3', running: true }]
+      }
+    )
+    await run.manager.refresh()
+
+    const refused = await run.manager.delete('fpt1')
+
+    expect(refused.ok).toBe(false)
+    expect(refused.error).toContain('Workshop')
     expect(run.methods).not.toContain('pool_delete')
   })
 
@@ -494,6 +669,15 @@ describe('the member actions', () => {
     expect(outcome.ok).toBe(false)
     expect(outcome.error).toContain('up, down, redial, enable or disable')
     expect(run.methods).toEqual([])
+  })
+
+  it.each(['up', 'down', 'redial', 'enable', 'disable'])('preserves a partial %s refusal and does not record success or retry', async action => {
+    const reason = 'configuration was saved and a network reload was requested. the router did not acknowledge: fpt101 (down). Some requests may already have taken effect; refresh session status before retrying.'
+    const run = router(() => ({ ok: false, action, sections: ['fpt101'], skipped: [], reason }))
+    const outcome = await run.manager.connAction('fpt101', action)
+    expect(outcome).toEqual({ ok: false, error: reason })
+    expect(run.methods).toEqual(['action'])
+    expect(run.events).toEqual([])
   })
 
   it('sends rows and bulk selections through the same call', async () => {

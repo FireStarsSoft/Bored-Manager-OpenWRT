@@ -1,20 +1,42 @@
 import type { ModuleContext, ModulePoller } from '@shared/modules'
 import type { ConfigStore } from '../config'
-import type { FirewallZone } from '../parse'
 import type { HostStore } from '../store'
 import type { OpenWrtOverview, OpenWrtSeriesPoint, RouterModel } from '../types'
-import { forceDumpNextTick, sampleFast } from './fast'
+import { noteError, reportHealth } from './health'
+import { forceDumpNextTick } from './model'
+import { samplePoll, usePollRoad } from './poll'
+import { sampleSlow } from './reading'
 import {
   createSweepRuntime,
+  isCurrent,
   resetRuntime,
   type FastSweepHooks,
   type SweepRuntime
 } from './runtime'
-import { lanZone, sampleSlow } from './slow'
 
 /**
- * Fast model collector plus the slow self-heal probe. Every collector tick is
- * one bounded command; large tables remain in `latest` and are never streamed.
+ * The tick when this router has no road to take at all: no usable agent, or
+ * one too old to describe its own dashboard (`usePollRoad`). There is no
+ * second transport to fall back to any more - T83 removed the shell sweep -
+ * so nothing is sent, and the only thing this does is say so once per failure
+ * streak, the same rule `fastFailed` follows on the road that does answer.
+ */
+async function noRoad(runtime: SweepRuntime, generation: number): Promise<void> {
+  if (!isCurrent(runtime, generation)) return
+  if (!runtime.fastFailed) {
+    runtime.fastFailed = true
+    const message =
+      'dashboard readings are unavailable; reinstall or update the router packages in Module settings, then refresh readiness'
+    runtime.ctx.log(`openwrt: ${message}`)
+    noteError(runtime, message)
+    reportHealth(runtime)
+  }
+}
+
+/**
+ * The router's own sample plus the scale limits, over ubus. Every collector
+ * tick is one or two bounded ubus calls; large tables remain in `latest` and
+ * are never streamed.
  *
  * The object is a facade over one `SweepRuntime`: it owns the two pollers, it
  * refuses to start a tick while the previous one is still in flight, and it
@@ -53,24 +75,12 @@ export class FastSweep {
     return this.runtime.series
   }
 
-  get uciTables(): Record<string, number> {
-    return this.runtime.uciTables
-  }
-
-  get pppoeUsers(): Record<string, string> {
-    return this.runtime.pppoeUsers
-  }
-
-  get firewallZones(): FirewallZone[] {
-    return this.runtime.firewallZones
-  }
-
-  /** The scale limits as the last slow sweep read them; {} before the first. */
+  /** The scale limits as the last slow tick read them off `tune_get`. */
   get sysctl(): Readonly<Record<string, number>> {
     return this.runtime.sysctl
   }
 
-  /** fw4's flow_offloading flag; null until a slow sweep has answered. */
+  /** fw4's flow_offloading flag; null until a slow tick has answered. */
   get flowOffload(): boolean | null {
     return this.runtime.flowOffload
   }
@@ -79,27 +89,22 @@ export class FastSweep {
     forceDumpNextTick(this.runtime)
   }
 
-  pppoeErrorSnapshot(): Readonly<Record<string, string>> {
-    return this.runtime.pppoeErrors
-  }
-
-  pppoeUserSnapshot(): Readonly<Record<string, string>> {
-    return this.runtime.pppoeUsers
-  }
-
   /**
-   * The router's own LAN firewall zone, or `''` before the first slow sweep has
-   * read one. Callers fall back to `lan` themselves; this deliberately does not,
-   * so "not discovered yet" stays distinguishable from "discovered, called lan".
+   * One fast tick, on whichever road this router can take.
+   *
+   * The verdict is read here rather than latched at construction: the agent
+   * arrives, is updated or is removed between two readiness cycles, and the
+   * collector changing road on the next tick is the behaviour the rest of this
+   * module already has.
    */
-  lanZone(): string {
-    return lanZone(this.runtime)
-  }
-
   run(): Promise<void> {
     if (this.runtime.fastFlight) return this.runtime.fastFlight
     const generation = this.runtime.generation
-    const pending = sampleFast(this.runtime, generation).finally(() => {
+    const capability = this.runtime.hooks.agent?.() ?? null
+    const tick = usePollRoad(capability)
+      ? samplePoll(this.runtime, generation, capability as NonNullable<typeof capability>)
+      : noRoad(this.runtime, generation)
+    const pending = tick.finally(() => {
       if (this.runtime.fastFlight === pending) this.runtime.fastFlight = null
     })
     this.runtime.fastFlight = pending

@@ -1,0 +1,122 @@
+[
+	{
+		"label": "the features directory walked twice for one reply - two log lines per poll for one fault - reds agent/ctl_info",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "\t\tfeatures: unreadAsEmpty(installed),",
+		"replace": "\t\tfeatures: unreadAsEmpty(featureList()),",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "ONE bm.agent info READS EVERY FEATURE DESCRIPTOR ONCE - and the two keys therefore describe the same instant, where two walks could put a package installed between them in one list and not the other"
+	},
+	{
+		"label": "the schema stamp read through current() again - a record current() will not vouch for loses its firstSeen in silence - reds agent/ctl_features_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/meta.uc",
+		"find": "\tlet stored = read(NAME);\n\tlet meta = (type(stored) == 'object') ? stored : null;",
+		"replace": "\tlet meta = current();",
+		"probe": "packages/ci/probes/agent/ctl_features_meta.uc",
+		"expect": "a record whose SCHEMA is unreadable KEEPS its firstSeen - the date is read off the disk, not through current(), which will not vouch for that record"
+	},
+	{
+		"label": "the enabled flag defaulting to OFF - every router with no option reports the agent disabled - reds agent/ctl_info",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "\t\tenabled: flag(section.enabled, true),",
+		"replace": "\t\tenabled: flag(section.enabled, false),",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "A ROUTER WITH NO /etc/config/bm_agent AT ALL REPORTS THE AGENT ENABLED, because the shipped default is on and an absent conffile is not a router saying stop"
+	},
+	{
+		"label": "the capability fold sorting the array it was handed - a package's own provides reordered between two halves of one reply - reds agent/ctl_info",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/features.uc",
+		"find": "\t\tfor (let name in entry.provides) {",
+		"replace": "\t\tfor (let name in sort(entry.provides)) {",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "AND NO DESCRIPTORS OWN provides WAS SORTED ON THE WAY THROUGH - the fold sorts the array it built, never the one it was handed, so a package still says what it said"
+	},
+	{
+		"label": "rssKb answering 0 where nothing was asked - no memory used and nobody asked become one number - reds agent/ctl_info",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "\treturn (type(kb) == 'int') ? kb : -1;",
+		"replace": "\treturn (type(kb) == 'int') ? kb : 0;",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "a VmRSS line with no number in it is -1 rather than 0"
+	},
+	{
+		"label": "the once-per-process dedupe removed - the ERROR line for one stray descriptor comes back on every poll (O76) - reds agent/ctl_features_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/features.uc",
+		"find": "\t\tif (announced[name] !== true) {",
+		"replace": "\t\tif (true) {",
+		"probe": "packages/ci/probes/agent/ctl_features_meta.uc",
+		"expect": "three more reads add no further line for the same file - the poll that used to write one per call now writes none"
+	},
+	{
+		"label": "info reports the interface store as complete whatever it holds - a surface trusts a table the agent has read a tenth of [F16] - reds agent/ctl_info",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "\treturn { complete: held.complete, auditing: held.auditing };",
+		"replace": "\treturn { complete: true, auditing: held.auditing };",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "AND SAYS THE STORE IS NOT COMPLETE, because nothing has filled it here"
+	},
+	{
+		"label": "T42: the generated contract read on EVERY info(), not once per process - a router regenerating its contract mid-run would answer a different contractRev on every poll",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "\tif (!contractRead) {",
+		"replace": "\tif (true) {",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "AND NEITHER MOVES - the contract is read once per process, so a second file landing on disk changes nothing this process has already answered"
+	},
+	{
+		"label": "T42: contractRevOf's type check inverted - a well-formed contractRev is thrown away and a router with a real contract answers null instead",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "type(described.contractRev) == 'int')",
+		"replace": "type(described.contractRev) != 'int')",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "contractRev is the int this router's generated contract carries, read on the FIRST bm.agent info this process ever answered"
+	},
+	{
+		"label": "T42: methods stops sorting - a caller reads the contract's method names in whatever order the JSON file happened to list them in",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "\t\t? sort(keys(described.methods))",
+		"replace": "\t\t? keys(described.methods)",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "methods is that same contract's method names, sorted rather than however the file happened to order them"
+	},
+	{
+		"label": "T42: featuresRead hard-wired true - a router whose features directory will not open reports it read what else is installed anyway",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "\t\tfeaturesRead: type(installed) == 'array'",
+		"replace": "\t\tfeaturesRead: true",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "featuresRead is false here - the \"not read\" fact the array fold above hides from the wire"
+	},
+	{
+		"label": "T42: live()'s success test inverted - bmctl is told a running daemon's own answer is a failure, and prints service:stopped for a router that is up",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "\treturn (type(answer) == 'object' && answer.ok === true && type(answer.data) == 'object')",
+		"replace": "\treturn (type(answer) == 'object' && answer.ok !== true && type(answer.data) == 'object')",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "live(info) answers the running daemon's own object once one is published on the bus"
+	},
+	{
+		"label": "T42: limits.dumpMax hard-coded to the module default - a router whose bm_agent.main.dump_max is actually set answers a ceiling that is not the one netifd is using",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "\t\t\tdumpMax: netifdDumpMax(settings.dumpMax)",
+		"replace": "\t\t\tdumpMax: 1160",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "limits.dumpMax follows bm_agent.main.dump_max once a router has set one"
+	},
+	{
+		"label": "T42/O91: config()'s own dumpMax resolution never accepts the section's value - every router falls back to the module default and a set dump_max is silently ignored",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "\t\tdumpMax: (number(section.dump_max, 0) >= 1) ? number(section.dump_max, 0) : NETIFD_DUMP_MAX",
+		"replace": "\t\tdumpMax: NETIFD_DUMP_MAX",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "limits.dumpMax follows bm_agent.main.dump_max once a router has set one"
+	},
+	{
+		"label": "T42: archOf reads the wrong field off board.release() - a router that names its architecture in /etc/openwrt_release answers null for arch instead of what DISTRIB_ARCH says",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "\treturn (type(released) == 'object') ? released.arch : null;",
+		"replace": "\treturn (type(released) == 'object') ? released.version : null;",
+		"probe": "packages/ci/probes/agent/ctl_info.uc",
+		"expect": "and once /etc/openwrt_release names one, arch carries exactly what board.release() calls the field"
+	}
+]

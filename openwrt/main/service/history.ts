@@ -31,7 +31,7 @@ export function sampleHistory(runtime: SweepRuntime, at: number): boolean {
   if (runtime.historyAt !== 0 && at - runtime.historyAt < everyMs) return false
   runtime.historyModelAt = overview.t
   runtime.historyAt = at
-  runtime.ctx.addHistory({
+  const point = {
     t: at,
     wanUp: overview.counts.wanUp,
     wanErr: overview.counts.wanErr,
@@ -56,6 +56,7 @@ export function sampleHistory(runtime: SweepRuntime, at: number): boolean {
     // that ran out of memory next to the throughput that stopped.
     load1: overview.sys.load1,
     memPct: overview.sys.memPct
-  })
+  }
+  runtime.ctx.addHistory({ t: at, ...Object.fromEntries(Object.entries(point).filter(([, value]) => typeof value === 'number' && Number.isFinite(value))) })
   return true
 }

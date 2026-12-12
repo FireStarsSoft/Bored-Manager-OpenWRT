@@ -1,0 +1,34 @@
+[
+	{
+		"label": "pass() reads the ip rules a second time for no reason, so the row pinning two rule dumps at one instance and at eight both catches it - reds wanbind-scale-rows",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+		"find": "\tlet ruleSet = rtnl.rules4();",
+		"replace": "\tlet ruleSet = rtnl.rules4();\n\trtnl.rules4();",
+		"probe": "packages/ci/probes/wanbind/scale_rows.uc",
+		"expect": "one instance costs two rule dumps - the pass and the write read-back"
+	},
+	{
+		"label": "configured-size preflight bypassed at startup, so WAN binding sends an oversized dump before the answer-side guard can protect it - reds wanbind-scale-rows",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tif (type(configured) == 'array' && length(configured) > max)\n\t\treturn tooLarge('configured', length(configured), max);",
+		"replace": "\tif (false)\n\t\treturn tooLarge('configured', length(configured), max);",
+		"probe": "packages/ci/probes/wanbind/scale_rows.uc",
+		"expect": "N=2000: startup sends a dump only below the ceiling"
+	},
+	{
+		"label": "bindings() reads bm_wanbind a second time for one call, so a page's cost is no longer the one read it is pinned at whatever the offset - reds wanbind-scale-rows",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "export function bindings(id, source, opts) {\n\tlet snap = cfg.snapshot();\n\n\tlet live = {};",
+		"replace": "export function bindings(id, source, opts) {\n\tlet snap = cfg.snapshot();\n\n\tcfg.snapshot();\n\n\tlet live = {};",
+		"probe": "packages/ci/probes/wanbind/scale_rows.uc",
+		"expect": "N=500: a bindings page still reads bm_wanbind once"
+	},
+	{
+		"label": "the audit budget is inflated a thousandfold, so one tick sweeps a router that should take a hundred and the store reads complete long before the last name - reds wanbind-scale-rows",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "const AUDIT_BUDGET = 50;",
+		"replace": "const AUDIT_BUDGET = 50000;",
+		"probe": "packages/ci/probes/wanbind/scale_rows.uc",
+		"expect": "N=2000: the audit has not finished after a couple of ticks"
+	}
+]

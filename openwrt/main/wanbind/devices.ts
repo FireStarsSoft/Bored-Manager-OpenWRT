@@ -258,6 +258,15 @@ async function deviceActionNow(
   const done: Array<DeviceTarget & { action: DeviceAction }> = []
   /** Reassigned off a WAN and not seated again yet, which is a success. */
   let queued = 0
+  /**
+   * Clients a pin moved OFF a line to make room for the one that was asked for.
+   *
+   * The daemon has always evicted the newest holder when a pin needs a seat and
+   * names it in the reply, and nothing read it - so one press moved two clients
+   * and the person who pressed it was told about one. On a pool where every line
+   * is taken that is every press.
+   */
+  const evicted: string[] = []
 
   // Named, and with however many already went through. A selection that stopped
   // half way is a fact the user needs; reporting only the failure would have
@@ -287,6 +296,8 @@ async function deviceActionNow(
             ? await wanbindUnassign(deps, target.instanceId, target.mac)
             : await wanbindRelease(deps, target.instanceId, target.mac)
       if (!result.ok) return stopped(result.error)
+      const displaced = (result.data as { evicted?: unknown } | undefined)?.evicted
+      if (wanted === 'pin' && typeof displaced === 'string' && displaced) evicted.push(displaced)
     }
     done.push({ ...target, action: wanted })
   }
@@ -299,7 +310,17 @@ async function deviceActionNow(
   recordDone(runtime, done, wan)
 
   const noun = `${done.length} device${done.length === 1 ? '' : 's'}`
-  return { ok: true, data: queued ? `${noun}, ${queued} now waiting for a WAN` : noun }
+  const parts = [noun]
+  if (queued) parts.push(`${queued} now waiting for a WAN`)
+  // Said, because a pin that seats one client by moving another has affected two
+  // people and used to name one.
+  if (evicted.length)
+    parts.push(
+      evicted.length === 1
+        ? `${evicted[0]} moved off to make room`
+        : `${evicted.length} moved off to make room`
+    )
+  return { ok: true, data: parts.join(', ') }
 }
 
 /**

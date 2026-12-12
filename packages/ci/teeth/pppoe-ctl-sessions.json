@@ -1,0 +1,146 @@
+[
+	{
+		"label": "rows() paging every pool from its own row zero rather than from the window - the offset a caller sent is silently ignored and page two is page one again - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\t\tlet skip = (offset > start) ? (offset - start) : 0;",
+		"replace": "\t\tlet skip = 0;",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "the last six rows of a hundred-and-six-row answer are six rows"
+	},
+	{
+		"label": "rows() building every matching row and then windowing, the shape T46 built the index to replace - the reply is identical and row 4900 of five thousand costs five thousand row builds every five seconds - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\t\tfor (let row in windowOf(st, scope, skip, want - length(out), rates.devices, now))",
+		"replace": "\t\tfor (let row in windowOf(st, scope, 0, want, rates.devices, now))",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "AND COST SIX VISITS, NOT A HUNDRED AND SIX"
+	},
+	{
+		"label": "rows() counting a scope-s size by walking the member order instead of the status index - `total` says a hundred and six on a page of forty, and a reader pages for ever into rows that are not there - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\t\tlet have = model.matching(st, scope);",
+		"replace": "\t\tlet have = length(st.order);",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "scope \"up\": every row it says it has is a row it hands over"
+	},
+	{
+		"label": "rows() counting a pool into `total` only once the window has reached it - the first page of a two-pool router says it is the whole answer, and nothing pages past it - reds pool-scale",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\t\ttotal = total + have;\n\n\t\t// The walk continues even once the page is full: `total` is what tells\n\t\t// a reader there is more, and stopping here would answer a full page\n\t\t// and call it the whole router. This is a per-pool O(1) step.\n\t\tif (length(out) >= want)\n\t\t\tcontinue;",
+		"replace": "\t\tif (length(out) >= want)\n\t\t\tcontinue;\n\n\t\ttotal = total + have;",
+		"probe": "packages/ci/probes/pool-scale.uc",
+		"expect": "and says how many rows there are altogether"
+	},
+	{
+		"label": "rows() asking each pool for a whole page rather than for what is left of one - a window straddling two pools answers seven hundred and fifty rows where the cap is five hundred, and a ubus reply has one megabyte - reds pool-scale",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "want - length(out), rates.devices, now))",
+		"replace": "want, rates.devices, now))",
+		"probe": "packages/ci/probes/pool-scale.uc",
+		"expect": "a window that starts inside the first pool still stops at the cap"
+	},
+	{
+		"label": "truncated saying yes whenever any row was skipped rather than whether any is left - the last page of a router claims there is more and a reader loops - reds pool-scale",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\t\ttruncated: ((offset + length(out)) < total),",
+		"replace": "\t\ttruncated: (offset < total),",
+		"probe": "packages/ci/probes/pool-scale.uc",
+		"expect": "and that is all of them"
+	},
+	{
+		"label": "windowOf handing back the status-set walk unsorted - a filtered page arrives in the order sessions last changed state, so the row a reader is looking for moves every time it flaps (O99) - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\treturn sort(page, (a, b) => st.index[a.section] - st.index[b.section]);",
+		"replace": "\treturn page;",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "the page a caller reads IS in member order"
+	},
+	{
+		"label": "ROW_LIMIT written as its own number rather than the member ceiling - the two drift the day one of them moves, and a pool stops fitting in one reply without anything saying so - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "const ROW_LIMIT = ceilings.MEMBER_MAX;",
+		"replace": "const ROW_LIMIT = 50;",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "one call answers every row of both pools"
+	},
+	{
+		"label": "info() reading members:absent as members:false - every caller written before the key existed loses its member lists, which is what the key was added not to do - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\tlet withMembers = (members !== false);",
+		"replace": "\tlet withMembers = (members === true);",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "and an absent members argument means yes, as it did before the key existed"
+	},
+	{
+		"label": "info() dropping the member list when it was asked for and keeping it when it was not - eighty bytes a session is most of a ubus reply, so this is the twenty-pool router answering nothing at all - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\t\tif (!withMembers)\n\t\t\tdelete one.memberList;",
+		"replace": "\t\tif (withMembers)\n\t\t\tdelete one.memberList;",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "members:true carries the member list"
+	},
+	{
+		"label": "the sessions envelope swearing the reading is whole whatever the store says - a page draws four hundred rows as up while the audit has read a tenth of them, which is [F16] exactly - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\t\tread: read.read,\n\t\tcomplete: read.complete,\n\t\tauditing: read.auditing,\n\t\t...(length(read.reason) ? { reason: read.reason } : {})\n\t};",
+		"replace": "\t\tread: true,\n\t\tcomplete: true,\n\t\tauditing: null,\n\t\t...(length(read.reason) ? { reason: read.reason } : {})\n\t};",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "while every reply keeps saying it cannot vouch for them"
+	},
+	{
+		"label": "served() counting nothing - `stats.served` is flat at zero for the life of the process, and the one number that says whether anything is calling this daemon says no - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\tstate.served = state.served + 1;",
+		"replace": "\tstate.served = state.served;",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "the published table counts the calls it answered, itself included"
+	},
+	{
+		"label": "the published table counting each call twice - every reply says this daemon has answered twice what it has, which is the shape a leak is diagnosed from - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/ubus.uc",
+		"find": "\t\tserved();\n",
+		"replace": "\t\tserved();\n\t\tserved();\n",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "the published table counts the calls it answered, itself included"
+	},
+	{
+		"label": "reconcile answering ok without running a pass - the counters, the config re-read and the watchdog all skipped, and the reply says it happened - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "export function pass() {\n\tlive.pass();",
+		"replace": "export function pass() {\n\tlive.stats();",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "reconcile runs a pass now"
+	},
+	{
+		"label": "reload re-reading the records and never applying the settings - a daemon switched off in /etc/config/bm_pppoe keeps its loops running, and T51-s reload_service becomes a restart that was not needed - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\tlet main = live.applySettings();",
+		"replace": "\tlet main = live.settings();",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "and it stops watching - two minutes of clock and not one pass"
+	},
+	{
+		"label": "carriers answering an empty list where neither netifd nor sysfs would say - a page draws \"no carriers on this router\" for a router it simply could not read - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/carriers.uc",
+		"find": "\t\treturn { ok: false, reason: 'neither netifd nor ' + SYS_NET + ' would say what devices exist', carriers: [] };",
+		"replace": "\t\treturn { ok: true, carriers: [] };",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "with no netifd and no sysfs, carriers refuses rather than answering nothing"
+	},
+	{
+		"label": "carriers offering the macvlans this package built - a pool dialled over another pool-s device, and the name carries no dot so nothing else refuses it - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/carriers.uc",
+		"find": "\t\tif (exists(derived, name) || carrierRefusal(name))",
+		"replace": "\t\tif (carrierRefusal(name))",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "YET NEITHER MACVLAN IS OFFERED AS A CARRIER - nothing but `derived` refuses these"
+	},
+	{
+		"label": "carriers taking the bare carrier off the list along with its children - a direct pool-s carrier disappears from the form the moment one pool rides it - reds pppoe/ctl/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/carriers.uc",
+		"find": "\t\t\tif (child != one.carrier)\n\t\t\t\tderived[child] = true;",
+		"replace": "\t\t\tderived[child] = true;\n\t\t\tderived[one.carrier] = true;",
+		"probe": "packages/ci/probes/pppoe/ctl_sessions.uc",
+		"expect": "while the bare carrier underneath them stays offered, because another pool may use it"
+	}
+]

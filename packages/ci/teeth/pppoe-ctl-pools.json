@@ -1,0 +1,202 @@
+[
+	{
+		"label": "pool_check routed through the guard wrapper - it stops answering a VERDICT at all, because on the arm road `withGuardAsync` returns the bus call-s own answer and the reply goes to `done`: a surface asking whether a spec is valid gets `true` where a findings list belongs, and every validated form starts a 120 s countdown on the router besides - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "export function check(args) {\n\treturn checkOnly(args);",
+		"replace": "export function check(args) {\n\treturn withGuardAsync('arm', 'pool_check', () => checkOnly(args), null, (v) => v);",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "pool_check answers a verdict"
+	},
+	{
+		"label": "pool_add ignoring the caller-s guard argument - every create runs unguarded on a router whose policy is `auto`, so the commit-confirm net the surface says is there is not - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\treturn withGuardAsync(args.guard, 'pool_add', () => createPool(text(args.id), args), caller, done);",
+		"replace": "\treturn withGuardAsync('off', 'pool_add', () => createPool(text(args.id), args), caller, done);",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "guard:'arm' asks bm.agent to arm"
+	},
+	{
+		"label": "the guard snapshot named after the wrong verb - every pool write shares one snapshot id, so confirming a create confirms an edit nobody looked at - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "'pool_add', () => createPool(text(args.id), args), caller, done);",
+		"replace": "'pool_set', () => createPool(text(args.id), args), caller, done);",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "naming the verb as the reason"
+	},
+	{
+		"label": "the payload refusal handed back as the api-s slug - a dialog shows `payload-mode-too-open` where it used to show a sentence saying what to do about it - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\treason: exists(PAYLOAD_SAID, slug) ? PAYLOAD_SAID[slug] : ('the payload was refused: ' + slug)",
+		"replace": "\t\treason: slug",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "NEW: a payload anybody could already have read is refused"
+	},
+	{
+		"label": "deviceInfo preferring /sys over netifd - the carrier MAC and the up flag come from the kernel-s own view of a device netifd may have reconfigured, which is the disagreement the fallback exists to be second to - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tlet reply = netifdDevices(wanted);",
+		"replace": "\tlet reply = null;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "and its macaddr comes through as written"
+	},
+	{
+		"label": "deviceInfo answering an empty table instead of falling back - the validation gate reads \"this router has no devices at all\" and refuses every carrier, on a router where netifd is merely not answering - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tif (found || wanted != null)\n\t\t\treturn out;",
+		"replace": "\t\treturn out;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "NETIFD ANSWERING AN EMPTY TABLE IS NOT AN ANSWER - /sys answers instead"
+	},
+	{
+		"label": "carrierMacOf handing the MAC back in the case it was written in - `macFor` hashes the string, so an upper-case reading derives a different MAC for every member and every session in the field redials - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\treturn lc(info[name].macaddr);",
+		"replace": "\t\treturn info[name].macaddr;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "the carrier MAC is lowercased for the formula"
+	},
+	{
+		"label": "routerFacts reading the available memory as the total - the capacity gate compares a pool against a number a few hundred megabytes smaller than the router has and refuses pools that fit - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tmemTotalKb: (type(mem) == 'object') ? mem.totalKb : null,",
+		"replace": "\t\tmemTotalKb: (type(mem) == 'object') ? mem.availableKb : null,",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "the router facts carry what /proc said"
+	},
+	{
+		"label": "the zone shape written on every pass rather than on creation - a pool joining a zone somebody else made rewrites its input policy to REJECT, and whatever that zone was letting in stops - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tif (creating) {\n\t\tshape.input = 'REJECT';",
+		"replace": "\tif (true) {\n\t\tshape.input = 'REJECT';",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND THE OPERATOR'S `input ACCEPT` SURVIVES"
+	},
+	{
+		"label": "ensureZone used for a section whose name option differs - the zone LuCI wrote as `cfg0492bc` with `option name lan` gets a second zone called `lan` beside it, and fw4 builds both - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tif (section == name)\n\t\treturn ensureZone(name, shape);",
+		"replace": "\treturn ensureZone(name, shape);\n\tif (false)\n\t\treturn ensureZone(name, shape);",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND NO SECOND ZONE CALLED SHARED WAS WRITTEN - the section somebody else made is the one edited"
+	},
+	{
+		"label": "the device list rebuilt without recognising our own pattern - every reconcile appends `pppoe-<prefix>+` again, so a zone grows a duplicate entry per pass and the pool a pool_set moved away from keeps its old one for ever - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tif (entry == ('pppoe-' + one.prefix + '+'))\n\t\t\treturn true;",
+		"replace": "\t\tif (false)\n\t\t\treturn true;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "and matching every session by one device pattern"
+	},
+	{
+		"label": "the empty zone removed without asking whether a binder exists - the zone bm-wanbind-s WANs masquerade through goes when the last pool leaves it, and every bound client loses the internet - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tif (gates.binderPresent())\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND THE EMPTY ZONE STAYS, because the binder may be masquerading through it"
+	},
+	{
+		"label": "the LAN forwarding always named per zone - the `bmfwd` spelling the old module wrote is never reused, so a router it configured gets a second forwarding beside the first instead of being adopted - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tlet section = first ? 'bmfwd' : 'bmfwd_' + name;",
+		"replace": "\t\tlet section = 'bmfwd_' + name;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "THE LAN FORWARDING NAMES THE LAN ZONE BY ITS OWN NAME, not the stock one"
+	},
+	{
+		"label": "the LAN zone falling back to the stock name without asking - a router whose lan zone is called something else gets a forwarding whose src names a zone fw4 has never heard of, which fw4 silently drops: every session dials and not one packet crosses - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tlet found = (type(list) == 'array') ? lanZone(list) : null;",
+		"replace": "\tlet found = null;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "THE LAN FORWARDING NAMES THE LAN ZONE BY ITS OWN NAME, not the stock one"
+	},
+	{
+		"label": "a member-leaving taken down AFTER its section is gone - netifd will not tear down a session whose config has already been deleted out from under it, so the session stays up with no configuration behind it until a reboot - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tfor (let name in leaving)\n\t\tnetifdDown(name);\n\n\tlet written = network.reconcile(one, previous, carrierMacOf(one.carrier, null));",
+		"replace": "\tlet written = network.reconcile(one, previous, carrierMacOf(one.carrier, null));\n\n\tfor (let name in leaving)\n\t\tnetifdDown(name);",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND IT WAS TAKEN DOWN WHILE ITS CONFIG WAS STILL THERE"
+	},
+	{
+		"label": "the carrier gate applied to the VALUE rather than to the CHANGE - a pool a binder is using becomes uneditable for ever, which is exactly what this gate was narrowed away from once already - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tif (one.carrier != previous.carrier) {",
+		"replace": "\tif (length(one.carrier)) {",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "an edit that leaves the carrier alone is none of that gate-s business"
+	},
+	{
+		"label": "the reload queue reports pending work instead of whether this request queued a fresh generation, so a folded request incorrectly reports true - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/reload.uc",
+		"find": "\t\t\treturn fresh;",
+		"replace": "\t\t\treturn queued !== null;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "a second before loop dispatch is folded"
+	},
+	{
+		"label": "the firewall reload asking procd for the wrong service - `/etc/init.d/network reload` runs where fw4 was meant to be rebuilt, so a zone this daemon just wrote is in the config and not in the ruleset - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/reload.uc",
+		"find": "\t\tserviceAsync('firewall', 'reload', function(result) {",
+		"replace": "\t\tserviceAsync('network', 'reload', function(result) {",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "as an init script and not a ubus call"
+	},
+	{
+		"label": "the managed list built from the plan alone - an option a pool no longer has (a label that was cleared, a username after a switch to mode single) stays in the record for ever, and the next read hands it back as current - reds pppoe/ctl/records",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc",
+		"find": "\tfor (let key in (type(stored) == 'object' ? stored : {})) {",
+		"replace": "\tfor (let key in {}) {",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND CLEARED - the stale option is removed, not left behind"
+	},
+	{
+		"label": "the pool section deleted and re-created instead of diffed - every edit moves the section to the end of /etc/config/bm_pppoe, so the file churns on each write and anything reading it in order sees pools shuffle - reds pppoe/ctl/records",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc",
+		"find": "\tlet made = ensureSection(PACKAGE, name, plan.section.type);",
+		"replace": "\tlet wiper = openCursor();\n\n\tif (wiper !== null) {\n\t\twiper.delete(PACKAGE, name);\n\t\twiper.save(PACKAGE);\n\t}\n\n\tlet made = ensureSection(PACKAGE, name, plan.section.type);",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AN EDIT LEAVES THE POOL SECTION WHERE IT WAS"
+	},
+	{
+		"label": "every member section written on a cursor of its own - a pool of five hundred members becomes a thousand loads of a file with five hundred sections in it, inside one ubus call, and nothing about the result says a write got slower - reds pppoe/ctl/records",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc",
+		"find": "\t\tfor (let member in plan.members) {\n\t\t\tlet options = writable(member.options);",
+		"replace": "\t\tfor (let member in plan.members) {\n\t\t\tcur = openCursor();\n\t\t\tcur.load(PACKAGE);\n\n\t\t\tlet options = writable(member.options);",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "the record write cost does not grow with the member count"
+	},
+	{
+		"label": "a sequence-range record read as a pool of members - a pool from 1.x is listed beside the modern ones with no members at all, and every reconciler that walks them writes nothing for it while reporting success - reds pppoe/ctl/records",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc",
+		"find": "\t\tif (length(text(row.options.seq_from)))\n\t\t\tcontinue;",
+		"replace": "\t\tif (!length(text(row.options.seq_from)))\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "every pool is listed"
+	},
+	{
+		"label": "specRefusal answering null for every spec, so a pool_set the gate was always going to refuse arms a guard first - the O102 road, reopened for the four pool verbs - reds pppoe/ctl_pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\treturn verdict.ok\n\t\t\t? null\n\t\t\t: { reason: 'the spec did not pass validation', findings: verdict.findings };",
+		"replace": "\t\treturn null;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND NO guard_arm REACHED THE BUS, though the call asked for one (O102)"
+	},
+	{
+		"label": "deleteRefusalEarly answering null always, so pool_delete arms a guard for a pool that is not there - reds pppoe/ctl_pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tif (!one)\n\t\t\treturn { reason: 'no pool called ' + id };",
+		"replace": "\t\tif (!one)\n\t\t\treturn null;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "and a delete naming no pool armed nothing either"
+	},
+	{
+		"label": "the O102 pre-flight running where no guard would ever arm - `gate()` is not arithmetic, it dumps netifd, reads /sys, walks the whole of /etc/config/network and reads every pool record twice, so every ACCEPTED pool write does all of it one extra time on the `off` road, which is the shipped default on every router and the one verb §7 already counts as expensive at 5000 sessions - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t// Nothing to save where nothing would arm; see the section header. This is\n\t// the line that keeps the `off` road identical to what it ran before T52.\n\tif (!wouldArm(args.guard))\n\t\treturn null;\n\n\tlet id = text(args.id);",
+		"replace": "\tlet id = text(args.id);",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND THE ROUTER WAS READ TWICE, NOT THREE TIMES - the O102 pre-flight stands down where no guard would arm"
+	}
+]

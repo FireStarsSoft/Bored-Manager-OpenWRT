@@ -1,0 +1,17 @@
+{
+	"/etc/config/bm_agent": {
+		"source": "packages/bm-agent/files/etc/config/bm_agent",
+		"bytes": 1249,
+		"sha256": "f8a7ea852e036e420e3214bdaf22419be6f6f823485f0fde1417bd0c8c5ee5e2"
+	},
+	"/etc/config/bm_pppoe": {
+		"source": "packages/bm-pppoe-pool/files/etc/config/bm_pppoe",
+		"bytes": 3587,
+		"sha256": "99884829efe86ce5f13d60d01d2b3b06d49a138c2314e140409cbf789dc3b155"
+	},
+	"/etc/config/bm_wanbind": {
+		"source": "packages/bm-wanbind/files/etc/config/bm_wanbind",
+		"bytes": 15212,
+		"sha256": "093707b58019c4a1f3f9752ea630e1fd18f53c7a4f1f363df5d1dca2aca9be68"
+	}
+}

@@ -1,0 +1,817 @@
+{
+	"bm.agent": {
+		"capacity": {
+			"keys": [
+				"at",
+				"cachedAt",
+				"ceiling",
+				"constants",
+				"estimate",
+				"fresh",
+				"hardware",
+				"issues",
+				"load",
+				"needed",
+				"ok",
+				"reason",
+				"requirements",
+				"software",
+				"stability",
+				"stale",
+				"support",
+				"tiers"
+			],
+			"handTranscribed": [
+				"reason",
+				"stale"
+			],
+			"source": "the re-entrant branch, where a second report arrives while the first is still inside a nested loop waiting on a daemon - reachable only from a synchronous ubus call, never from one thread calling report() in order - agent/ctl/capacity.uc:753-761 (T43: this citation was into the retired flat bm/capacity.uc and had drifted past that file's own end even before it moved)"
+		},
+		"config_delete": {
+			"keys": [
+				"detail",
+				"id",
+				"ok",
+				"reason",
+				"why"
+			]
+		},
+		"config_diff": {
+			"keys": [
+				"at",
+				"changes",
+				"detail",
+				"id",
+				"ok",
+				"packages",
+				"reason",
+				"unread"
+			]
+		},
+		"config_export": {
+			"keys": [
+				"id",
+				"ok",
+				"reason",
+				"text"
+			]
+		},
+		"config_list": {
+			"keys": [
+				"snapshots"
+			]
+		},
+		"config_restore": {
+			"keys": [
+				"changes",
+				"detail",
+				"dryRun",
+				"guard",
+				"id",
+				"ok",
+				"packages",
+				"reason",
+				"reloaded",
+				"restored",
+				"unread"
+			],
+			"handTranscribed": [
+				"reloaded"
+			],
+			"source": "the real (non-dry-run) restore succeeding all the way through - agent/ctl/restore.uc:793-799 (T43: repointed off the retired flat bm/restore.uc, 58 lines today and never 280 of them)"
+		},
+		"config_show": {
+			"keys": [
+				"at",
+				"baseline",
+				"id",
+				"ok",
+				"packages",
+				"reason",
+				"release",
+				"schema"
+			]
+		},
+		"config_snapshot": {
+			"keys": [
+				"detail",
+				"id",
+				"ok",
+				"packages",
+				"reason"
+			],
+			"handTranscribed": [
+				"id",
+				"packages"
+			],
+			"source": "take() success - agent/ctl/snapshot.uc:622 (T43: repointed off the retired flat bm/snapshot.uc, 84 lines today and never 298 of them)"
+		},
+		"guard_arm": {
+			"keys": [
+				"deadline",
+				"ok",
+				"reason",
+				"snapshot",
+				"timeout"
+			],
+			"handTranscribed": [
+				"deadline",
+				"snapshot",
+				"timeout"
+			],
+			"source": "arm() success, which needs bm.snapshot.take() to succeed first - agent/ctl/guard.uc:305-311, :371 (T43: the old :243-245 citation was arm()'s timeout handling, not its success reply)"
+		},
+		"guard_cancel": {
+			"keys": [
+				"ok",
+				"reason",
+				"restored",
+				"slug",
+				"snapshot",
+				"why"
+			],
+			"handTranscribed": [
+				"restored",
+				"why"
+			],
+			"source": "cancel() actually restoring a snapshot that exists - agent/ctl/guard.uc:394-437, the shared finish() cancel() calls (T43: the old :351 citation was arm()'s own boundary check, not cancel()'s restore)"
+		},
+		"guard_confirm": {
+			"keys": [
+				"ok",
+				"reason",
+				"snapshot"
+			]
+		},
+		"guard_status": {
+			"keys": [
+				"armed",
+				"armedAt",
+				"deadline",
+				"reason",
+				"remaining",
+				"snapshot"
+			]
+		},
+		"info": {
+			"keys": [
+				"apiVersion",
+				"arch",
+				"backend",
+				"contractRev",
+				"dataSchema",
+				"enabled",
+				"features",
+				"featuresRead",
+				"guard",
+				"guardPolicy",
+				"interfaces",
+				"limits",
+				"methods",
+				"name",
+				"native",
+				"provides",
+				"release",
+				"schema",
+				"started",
+				"updateUrl",
+				"uptime"
+			]
+		},
+		"install_packages": {
+			"keys": [
+				"detail",
+				"dryRun",
+				"group",
+				"ok",
+				"packages",
+				"reason",
+				"updateOk"
+			]
+		},
+		"requirements": {
+			"keys": [
+				"asked",
+				"ok",
+				"rows"
+			]
+		},
+		"stats": {
+			"keys": [
+				"rssKb",
+				"served",
+				"uptime"
+			]
+		},
+		"tune_get": {
+			"keys": [
+				"file",
+				"ok",
+				"persisted",
+				"values"
+			]
+		},
+		"tune_set": {
+			"keys": [
+				"applied",
+				"file",
+				"flowOffload",
+				"ok",
+				"persisted",
+				"reason",
+				"reloaded"
+			]
+		},
+		"update_apply": {
+			"keys": [
+				"current",
+				"dryRun",
+				"from",
+				"guard",
+				"hint",
+				"latest",
+				"migrated",
+				"ok",
+				"packages",
+				"reason",
+				"running",
+				"to",
+				"verified"
+			],
+			"handTranscribed": [
+				"current",
+				"dryRun",
+				"from",
+				"guard",
+				"latest",
+				"migrated",
+				"packages",
+				"running",
+				"to",
+				"verified"
+			],
+			"source": "every branch past the first refusal needs check().ok, which needs the same real fetch and signature verify as update_check - agent/ctl/update.uc:1102 (entry), :1166 (the dry-run answer), :900-910 (the finished answer, off the continuation apply() and rollback() share)"
+		},
+		"update_check": {
+			"keys": [
+				"caBundle",
+				"comparable",
+				"configSchema",
+				"current",
+				"hint",
+				"key",
+				"latest",
+				"manifestPath",
+				"minAgentVersion",
+				"newer",
+				"notes",
+				"ok",
+				"packages",
+				"reason",
+				"url"
+			],
+			"handTranscribed": [
+				"caBundle",
+				"comparable",
+				"configSchema",
+				"key",
+				"latest",
+				"manifestPath",
+				"minAgentVersion",
+				"newer",
+				"notes",
+				"packages",
+				"url"
+			],
+			"source": "check() success, which needs a real fetch through the bare system() builtin and a real signature verify - agent/ctl/update.uc:704-720 (T43: repointed off the retired flat bm/update.uc, 51 lines today and never 261-283 of them)"
+		},
+		"update_rollback": {
+			"keys": [
+				"guard",
+				"migrated",
+				"ok",
+				"packages",
+				"reason"
+			],
+			"handTranscribed": [
+				"guard",
+				"migrated",
+				"packages"
+			],
+			"source": "a real `apk add` of a previous package set - agent/ctl/update.uc:1441 (entry), :900-910 (the finished answer, off the same shared continuation apply() uses)"
+		},
+		"update_status": {
+			"keys": [
+				"apkRunning",
+				"at",
+				"detail",
+				"direction",
+				"from",
+				"job",
+				"migrated",
+				"packages",
+				"reason",
+				"state",
+				"step",
+				"to"
+			],
+			"handTranscribed": [
+				"migrated"
+			],
+			"source": "the record a finished update writes, which needs the real `apk add` and the real `bmctl migrate` this probe never runs; with no record the method answers its own four-key default - agent/ctl/update.uc:765-773 for the raw status, agent/view/ubus.uc:157-168 for the placeholder the view substitutes over it (T43: repointed off bm/agent.uc, which never carried this logic post-T42)"
+		}
+	},
+	"bm.pppoe": {
+		"action": {
+			"keys": [
+				"action",
+				"ok",
+				"pool",
+				"reason",
+				"sections",
+				"skipped"
+			]
+		},
+		"carriers": {
+			"keys": [
+				"capped",
+				"carriers",
+				"filtered",
+				"limit",
+				"offset",
+				"ok",
+				"reason",
+				"sort",
+				"total",
+				"truncated"
+			]
+		},
+		"info": {
+			"keys": [
+				"apiVersion",
+				"auditing",
+				"blind",
+				"complete",
+				"legacy",
+				"name",
+				"pools",
+				"read",
+				"release",
+				"router",
+				"settings",
+				"started",
+				"uptime"
+			]
+		},
+		"pool_add": {
+			"keys": [
+				"created",
+				"findings",
+				"guard",
+				"id",
+				"ok",
+				"reason"
+			]
+		},
+		"pool_check": {
+			"keys": [
+				"findings",
+				"ok",
+				"reason",
+				"router"
+			]
+		},
+		"pool_create": {
+			"keys": [
+				"created",
+				"findings",
+				"guard",
+				"id",
+				"ok",
+				"reason"
+			]
+		},
+		"pool_delete": {
+			"keys": [
+				"guard",
+				"id",
+				"legacy",
+				"ok",
+				"reason",
+				"removed"
+			],
+			"handTranscribed": [
+				"legacy"
+			],
+			"source": "the v1 sequence-range pool shape this fixture never creates - service.uc:1148-1195"
+		},
+		"pool_set": {
+			"keys": [
+				"changed",
+				"findings",
+				"guard",
+				"id",
+				"ok",
+				"reason"
+			]
+		},
+		"reconcile": {
+			"keys": [
+				"ok",
+				"pools"
+			]
+		},
+		"sessions": {
+			"keys": [
+				"auditing",
+				"blind",
+				"capped",
+				"complete",
+				"filtered",
+				"limit",
+				"offset",
+				"read",
+				"sessions",
+				"sort",
+				"total",
+				"truncated"
+			]
+		},
+		"settings_get": {
+			"keys": [
+				"counter_interval",
+				"enabled",
+				"redial_after",
+				"redial_batch"
+			]
+		},
+		"settings_set": {
+			"keys": [
+				"guard",
+				"ok",
+				"reason",
+				"settings"
+			]
+		},
+		"stats": {
+			"keys": [
+				"eventsHandled",
+				"indexBuilds",
+				"indexSize",
+				"lastPassMs",
+				"live",
+				"pass",
+				"passTotals",
+				"queueDepth",
+				"redials",
+				"rssKb",
+				"served",
+				"sessions",
+				"ticks",
+				"uptime"
+			]
+		}
+	},
+	"bm.wanbind": {
+		"assignments": {
+			"keys": [
+				"assignments",
+				"capped",
+				"filteredCount",
+				"limit",
+				"offset",
+				"sort",
+				"total"
+			]
+		},
+		"bind": {
+			"keys": [
+				"binding",
+				"due",
+				"guard",
+				"ok",
+				"pending",
+				"reason"
+			]
+		},
+		"bind_check": {
+			"keys": [
+				"findings",
+				"ok"
+			]
+		},
+		"bind_many": {
+			"keys": [
+				"due",
+				"guard",
+				"ok",
+				"pending",
+				"reason",
+				"refused",
+				"results",
+				"written"
+			]
+		},
+		"bindings": {
+			"keys": [
+				"band",
+				"bindings",
+				"capped",
+				"counts",
+				"filtered",
+				"filteredCount",
+				"instances",
+				"limit",
+				"maintained",
+				"offset",
+				"sort",
+				"total"
+			]
+		},
+		"flush": {
+			"keys": [
+				"bindings",
+				"forwardings",
+				"ok",
+				"reason",
+				"removed"
+			]
+		},
+		"info": {
+			"keys": [
+				"apiVersion",
+				"auditing",
+				"bindingsMaintained",
+				"complete",
+				"configured",
+				"core",
+				"enabled",
+				"instances",
+				"interval",
+				"local",
+				"name",
+				"netifd",
+				"netlink",
+				"read",
+				"release",
+				"settings",
+				"started",
+				"supportAvailable",
+				"uptime"
+			]
+		},
+		"instance_check": {
+			"keys": [
+				"allocated",
+				"effective",
+				"findings",
+				"moves",
+				"ok",
+				"pool",
+				"reason",
+				"scope"
+			]
+		},
+		"instance_delete": {
+			"keys": [
+				"forwardings",
+				"guard",
+				"id",
+				"instance",
+				"ok",
+				"reason",
+				"removed"
+			],
+			"handTranscribed": [
+				"instance"
+			],
+			"source": "the one branch that swaps `id`/`forwardings` for the full configured-instance record, fired only when flushScope() itself refuses - service.uc:5936-5937"
+		},
+		"instance_set": {
+			"keys": [
+				"findings",
+				"flushed",
+				"guard",
+				"instance",
+				"ok",
+				"pass",
+				"prepared",
+				"read",
+				"reason",
+				"unverified",
+				"verified"
+			]
+		},
+		"layout": {
+			"keys": [
+				"auditing",
+				"capped",
+				"filteredCount",
+				"interfaces",
+				"limit",
+				"offset",
+				"ok",
+				"read",
+				"reason",
+				"sort",
+				"stated",
+				"total"
+			]
+		},
+		"lease": {
+			"keys": [
+				"action",
+				"handled",
+				"ok",
+				"reason"
+			]
+		},
+		"pin": {
+			"keys": [
+				"evicted",
+				"mac",
+				"ok",
+				"reason",
+				"wan"
+			]
+		},
+		"reassign": {
+			"keys": [
+				"from",
+				"mac",
+				"ok",
+				"reason",
+				"wan"
+			]
+		},
+		"reconcile": {
+			"keys": [
+				"core",
+				"due",
+				"folded",
+				"ok",
+				"passes",
+				"pending",
+				"reason"
+			]
+		},
+		"release": {
+			"keys": [
+				"mac",
+				"ok",
+				"queued",
+				"reason"
+			]
+		},
+		"reload": {
+			"keys": [
+				"due",
+				"instances",
+				"kept",
+				"ok",
+				"pending",
+				"rebuilt"
+			]
+		},
+		"rule_explain": {
+			"keys": [
+				"found",
+				"ok",
+				"read",
+				"rule"
+			]
+		},
+		"rules": {
+			"keys": [
+				"bands",
+				"capped",
+				"count",
+				"filteredCount",
+				"limit",
+				"main",
+				"occupancy",
+				"offset",
+				"ok",
+				"owners",
+				"raw",
+				"read",
+				"reasonsOmitted",
+				"rules",
+				"sort",
+				"tables"
+			]
+		},
+		"settings_get": {
+			"keys": [
+				"band",
+				"catch_all_pref_base",
+				"catch_all_table",
+				"direct_pref_base",
+				"enabled",
+				"interval",
+				"lan_local",
+				"local",
+				"local_pref_base",
+				"release_grace",
+				"rule_pref_base",
+				"wan_error_grace",
+				"wan_table_base",
+				"wan_warn_uptime"
+			]
+		},
+		"settings_set": {
+			"keys": [
+				"guard",
+				"ok",
+				"reason",
+				"settings"
+			]
+		},
+		"stats": {
+			"keys": [
+				"assigned",
+				"core",
+				"eventsHandled",
+				"lastPassMs",
+				"netifd",
+				"netlink",
+				"pass",
+				"passTotals",
+				"queueDepth",
+				"released",
+				"rssKb",
+				"served",
+				"ticks",
+				"timings",
+				"uptime"
+			]
+		},
+		"unassign": {
+			"keys": [
+				"mac",
+				"ok",
+				"reason"
+			]
+		},
+		"unbind": {
+			"keys": [
+				"guard",
+				"id",
+				"ok",
+				"reason",
+				"removed",
+				"swept"
+			]
+		},
+		"unbind_many": {
+			"keys": [
+				"due",
+				"guard",
+				"ok",
+				"pending",
+				"reason",
+				"removed",
+				"results"
+			]
+		},
+		"verify": {
+			"keys": [
+				"checked",
+				"extra",
+				"missing",
+				"ok",
+				"present",
+				"read",
+				"reason"
+			]
+		},
+		"waiting": {
+			"keys": [
+				"capped",
+				"counts",
+				"filteredCount",
+				"limit",
+				"offset",
+				"sort",
+				"total",
+				"waiting"
+			]
+		},
+		"wans": {
+			"keys": [
+				"auditing",
+				"capped",
+				"carriers",
+				"filteredCount",
+				"limit",
+				"offset",
+				"ok",
+				"read",
+				"reason",
+				"sort",
+				"total",
+				"wans"
+			]
+		}
+	}
+}

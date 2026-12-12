@@ -26,7 +26,18 @@ export async function applyPoolSet(
     return { ok: false, error: 'that token belongs to another form - check again' }
   }
 
-  const result = await poolSet(agentDeps(runtime), id, { ...taken.payload.spec })
+  // Frozen with the spec rather than read off this request. The daemon's refusal
+  // for an edit that drops a session a one-to-one binding names is new in this
+  // release, and so is `force`: all three surfaces gain the control here, and a
+  // surface that had not would render a sentence naming something it could not
+  // do. Taken from the token so that what is applied is what the findings
+  // described.
+  const result = await poolSet(
+    agentDeps(runtime),
+    id,
+    { ...taken.payload.spec },
+    taken.payload.force === true
+  )
   if (!result.ok) {
     return { ok: false, error: result.error ?? 'the router refused the change' }
   }

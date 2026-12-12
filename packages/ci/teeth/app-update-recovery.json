@@ -1,0 +1,26 @@
+[
+  {
+    "label": "ubus simplified output loses the timeout status",
+    "file": "openwrt/main/agent/client.ts",
+    "find": "exitCode: result.code",
+    "replace": "exitCode: undefined",
+    "probe": "tests/unit/openwrt-update-recovery.test.ts",
+    "expect": "follows a silent ubus timeout and confirms a fresh legacy rollback"
+  },
+  {
+    "label": "readiness blocks completion of an already started legacy rollback",
+    "file": "openwrt/main/agent/client.ts",
+    "find": "if (!capability.usable && !completingLegacyUpdate) {",
+    "replace": "if (!capability.usable) {",
+    "probe": "tests/unit/openwrt-update-recovery.test.ts",
+    "expect": "follows a silent ubus timeout and confirms a fresh legacy rollback"
+  },
+  {
+    "label": "read back never enables confirmation of the rollback guard",
+    "file": "openwrt/main/agent/update-door.ts",
+    "find": "agentDeps.completingUpdate = 'confirm'",
+    "replace": "agentDeps.completingUpdate = 'poll'",
+    "probe": "tests/unit/openwrt-update-recovery.test.ts",
+    "expect": "follows a silent ubus timeout and confirms a fresh legacy rollback"
+  }
+]

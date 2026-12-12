@@ -1,0 +1,210 @@
+[
+	{
+		"label": "the creating gate disabled - pool_create on a name this router already has overwrites the record of a pool that is dialling - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\telse if (creating && exists(taken, one.id))",
+		"replace": "\telse if (false && exists(taken, one.id))",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "a name this router already has is not"
+	},
+	{
+		"label": "the identical-prefix check disabled - two pools derive one set of interface names, and whichever reconciles second owns every section - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\t\tif (other.id != one.id && other.prefix == one.prefix) {",
+		"replace": "\t\tif (false && other.prefix == one.prefix) {",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "a shared prefix is refused"
+	},
+	{
+		"label": "the zone comparison inverted on the overlapping-prefix pair - two pools in ONE zone are refused outright, where the wildcards overlap harmlessly and 2.5.0 says so once as information - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\t\tif (text(one.zone) != text(overlap.zone)) {",
+		"replace": "\t\tif (true) {",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "inside one zone the wildcards overlap harmlessly"
+	},
+	{
+		"label": "the carrier-mode clause dropped from the cross-pool check - a direct pool and a vlan pool on one carrier are told they share a member number, which they cannot: one owns tagged devices and the other slots - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\t\tif (other.id == one.id || other.carrier != one.carrier || other.carrierMode != one.carrierMode)",
+		"replace": "\t\tif (other.id == one.id || other.carrier != one.carrier)",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "the same number in the other carrier mode is not a collision"
+	},
+	{
+		"label": "the duplicate-member check disabled - one VLAN listed twice is written twice, and the second section silently replaces the first - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\t\tif (exists(seen, key))\n\t\t\tadd(findings, 'error', (direct ? 'Slot ' : 'VLAN ') + key + ' is listed twice');",
+		"replace": "\t\tif (false)\n\t\t\tadd(findings, 'error', (direct ? 'Slot ' : 'VLAN ') + key + ' is listed twice');",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "a duplicate vlan is refused"
+	},
+	{
+		"label": "the per-member password check disabled - a single-mode pool is created with a member that has a username and no password, and that session never dials - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\t\t\tif (!length(member.password) || !safeValue(member.password)) {",
+		"replace": "\t\t\tif (false) {",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "single without a password is refused"
+	},
+	{
+		"label": "the owned-section set ignored - a pool_set on a pool that already owns its sections is refused as a squatter on itself, so the pool can never be edited again - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\t\t\tif (exists(sections, name) && !exists(owned, name)) {",
+		"replace": "\t\t\tif (exists(sections, name)) {",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "a section this pool already owns is not a squatter"
+	},
+	{
+		"label": "the flow-offload test widened from \"the router said no\" to \"the router did not say yes\" - a setting nobody could read refuses the pool outright - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\t\tif (router.flowOffload === false) {",
+		"replace": "\t\tif (router.flowOffload !== true) {",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "A SETTING NOBODY COULD READ DOES NOT REFUSE THE POOL"
+	},
+	{
+		"label": "the memory refusal quoting the warning threshold - the sentence tells an operator to plan with 300 KB a session while refusing at 150, so the number they are given is not the number they were refused by - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "router.memAvailableKb / 1024, MEMBER_KB_ERROR));",
+		"replace": "router.memAvailableKb / 1024, MEMBER_KB_WARN));",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "and the sentence names the per-session cost"
+	},
+	{
+		"label": "the prefix change softened to a warning - the prefix names every interface, so the edit is allowed and every section of the pool is orphaned under its old name - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\t\tadd(findings, 'error', 'The prefix of a pool cannot change',",
+		"replace": "\t\tadd(findings, 'warning', 'The prefix of a pool cannot change',",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "changing the prefix is not"
+	},
+	{
+		"label": "the live-session test replaced by \"every dropped member\" - a pool_set that removes members nothing has dialled warns that sessions are being taken down, and the warning stops meaning anything - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\t\t    exists(liveUp, sectionFor(previous.prefix, member.vlan)))",
+		"replace": "\t\t    true)",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "dropping members that are NOT up says nothing"
+	},
+	{
+		"label": "the moving test replaced by a constant - a pool whose window already met the binder band is refused every later edit, over a number nobody touched, for ever (`pppoe/config.uc:1214`) - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_tables.uc",
+		"find": "\tlet moving = !previous || one.tableBase != previous.tableBase;",
+		"replace": "\tlet moving = true;",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "an overlap already on disk does not refuse an unrelated edit"
+	},
+	{
+		"label": "the band interval opened at one end - a window starting on the band's last table reads as clear, and that one table is still two writers - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_tables.uc",
+		"find": "\tif (one.tableBase > band.to || (one.tableBase + POOL_TABLE_SPAN - 1) < band.from)",
+		"replace": "\tif (one.tableBase >= band.to || (one.tableBase + POOL_TABLE_SPAN - 1) <= band.from)",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "a window starting on the band's last table is refused"
+	},
+	{
+		"label": "the own-session skip dropped from the binding scan - a pool collides with a binding onto its OWN session, so binding one address to fpt101 makes the pool unrenamable, unre-zonable and ungrowable - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_tables.uc",
+		"find": "\t\tif (ourSection(text(row.wan)))\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "A POOL NEVER COLLIDES WITH A BINDING ONTO ITS OWN SESSION"
+	},
+	{
+		"label": "the claim dedup disabled - one table stamped in two files becomes two claims, one collision is reported twice, and the three-name budget fills with three names for one number - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_tables.uc",
+		"find": "\t\tif (exists(seen, key)) {",
+		"replace": "\t\tif (false) {",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "so one table is one finding"
+	},
+	{
+		"label": "the claim loop leaving early again - a harmless reserved number that arrives first hides every live collision behind it, which is the defect `pppoe/config.uc:1256-1262` records finding on a real router - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_tables.uc",
+		"find": "\t\t\tif (idle == null)\n\t\t\t\tidle = { table: claim.table, vlan: vlan, whose: claim.whose };\n\n\t\t\tcontinue;",
+		"replace": "\t\t\tif (idle == null)\n\t\t\t\tidle = { table: claim.table, vlan: vlan, whose: claim.whose };\n\n\t\t\tbreak;",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "a collision behind a harmless claim is still refused"
+	},
+	{
+		"label": "the three-then-a-count budget raised to six - a router where the whole window collides answers with a finding per table instead of three and a number - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_tables.uc",
+		"find": "\t\tif (collided > 3)\n\t\t\tcontinue;",
+		"replace": "\t\tif (collided > 6)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "six collisions name three"
+	},
+	{
+		"label": "the reserved-but-unused warning no longer held back by a real collision - a router with both says the same thing twice, once as the refusal and once as advice - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_tables.uc",
+		"find": "\tif (collided == 0 && idle != null) {",
+		"replace": "\tif (idle != null) {",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "so one table is one finding"
+	},
+	{
+		"label": "the pool-against-pool table check disabled - two pools write routes into one table and whichever writes second replaces the other's - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_tables.uc",
+		"find": "\t\t\tif (exists(theirs, table)) {",
+		"replace": "\t\t\tif (false) {",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "two pools on one routing table are refused"
+	},
+	{
+		"label": "the bridge refusal dropped - br-lan is accepted as an uplink, and the pool dials PPPoE into the LAN - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc",
+		"find": "\tif (substr(lower, 0, 3) == 'br-')",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "a bridge is not an uplink"
+	},
+	{
+		"label": "the missing-carrier refusal softened to a warning - a pool is created on a device this router does not have, nothing ever dials, and the report said so in the colour that means \"go ahead\". Planted as the LEVEL rather than as `if (false)`: deleting the branch leaves the `else if` under it reading `devices[carrier].up` off a null, so the probe dies before the assertion and a crash would have been mistaken for teeth - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc",
+		"find": "\t\t\tadd(findings, 'error', 'This router has no device called ' + one.carrier,",
+		"replace": "\t\t\tadd(findings, 'warning', 'This router has no device called ' + one.carrier,",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "a carrier this router does not have is refused"
+	},
+	{
+		"label": "the carrier up/down reading dropped - a pool created on a dead uplink says nothing about why no session comes up - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc",
+		"find": "\t\telse if (!devices[one.carrier].up) {",
+		"replace": "\t\telse if (false) {",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "and it says nothing will dial yet"
+	},
+	{
+		"label": "the macvlan fan-out ceiling disabled - a direct pool of five hundred slots puts five hundred macvlans on one carrier, and every arriving frame is matched against all of them - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc",
+		"find": "\tif (length(one.members) <= MACVLAN_FAN_OUT_MAX)\n\t\treturn;",
+		"replace": "\tif (true)\n\t\treturn;",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "one macvlan per slot does not scale past 64"
+	},
+	{
+		"label": "the macvlan module test widened from \"not loaded\" to \"not known to be loaded\" - a router nobody could ask is told to install a package it may already have - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc",
+		"find": "\t\tif (macvlanReady === false) {",
+		"replace": "\t\tif (macvlanReady !== true) {",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "A MODULE LIST NOBODY READ SAYS NOTHING AT ALL"
+	},
+	{
+		"label": "the three check modules composed in another order - the standing note every report carries stops being last, and a reader reaches the end of a findings list without being told what carrier mode the pool runs - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\tnetworkChecks.check(spec, previous, known, findings);\n\ttableChecks.check(spec, previous, known, findings);\n\tcarrierChecks.check(spec, previous, known, findings);",
+		"replace": "\tcarrierChecks.check(spec, previous, known, findings);\n\tnetworkChecks.check(spec, previous, known, findings);\n\ttableChecks.check(spec, previous, known, findings);",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "every report ends with the standing note"
+	},
+	{
+		"label": "ok hardcoded true - every refusal in the report is still worded and the write goes ahead anyway, which is the one failure mode a gate has - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\treturn { ok: !hasError(findings), findings: findings };",
+		"replace": "\treturn { ok: true, findings: findings };",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "ok is false when anything is an error"
+	}
+]

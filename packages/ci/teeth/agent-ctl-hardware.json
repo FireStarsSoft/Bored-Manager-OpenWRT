@@ -1,0 +1,50 @@
+[
+	{
+		"label": "the switch's thirty-two-port stop widened to forty - a switch with more ports than a page can show enumerates every one of them - reds agent/ctl_hardware",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc",
+		"find": "\t\tif (out.count >= 32)",
+		"replace": "\t\tif (out.count >= 40)",
+		"probe": "packages/ci/probes/agent/ctl_hardware.uc",
+		"expect": "a switch is not enumerated past its thirty-second port"
+	},
+	{
+		"label": "phys_switch_id tested by its value instead of its presence - a switch port the fixture did not choose that exact value for drops out of the port count - reds agent/ctl_hardware",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc",
+		"find": "\t\telse if (exists(base + '/phys_switch_id'))",
+		"replace": "\t\telse if (readText(base + '/phys_switch_id', null) == '0')",
+		"probe": "packages/ci/probes/agent/ctl_hardware.uc",
+		"expect": "a port behind a bus and a switch port are both ports"
+	},
+	{
+		"label": "the df free-space column shifted one field over - a wrapped BusyBox df line reads Used as Available - reds agent/ctl_hardware",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc",
+		"find": "\tout.freeKb = digits(fields[n - 3]);",
+		"replace": "\tout.freeKb = digits(fields[n - 2]);",
+		"probe": "packages/ci/probes/agent/ctl_hardware.uc",
+		"expect": "a wrapped df line is read from the end"
+	},
+	{
+		"label": "fw4Running reads the present sentinel instead of its own - a router with fw4 merely installed is reported as having its ruleset loaded too - reds agent/ctl_hardware",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc",
+		"find": "\t\tfw4Running: (index(body, 'fw4run') >= 0)",
+		"replace": "\t\tfw4Running: (index(body, 'fw4here') >= 0)",
+		"probe": "packages/ci/probes/agent/ctl_hardware.uc",
+		"expect": "and the ruleset sentinel is its own"
+	},
+	{
+		"label": "the pppoe- prefix misspelled - every dialled session goes uncounted - reds agent/ctl_hardware",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc",
+		"find": "\t\tif (substr(name, 0, 6) == 'pppoe-')",
+		"replace": "\t\tif (substr(name, 0, 6) == 'pppoe0')",
+		"probe": "packages/ci/probes/agent/ctl_hardware.uc",
+		"expect": "sessions are counted on their own"
+	},
+	{
+		"label": "the release null fold answering null instead of three empty strings - a router with neither release file crashes the capacity report on the first dot read off hardware.arch - reds agent/ctl_hardware",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc",
+		"find": "\t\treturn { version: '', arch: '', target: '' };",
+		"replace": "\t\treturn { version: null, arch: null, target: null };",
+		"probe": "packages/ci/probes/agent/ctl_hardware.uc",
+		"expect": "and the null fold, when neither file names a release"
+	}
+]

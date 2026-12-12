@@ -36,6 +36,28 @@ import type { ConfigStore } from './store'
  */
 export type RulesTopology = 'none' | 'present' | 'unknown'
 
+/**
+ * The five numbers that used to place a router's own records: the WAN
+ * routing-table base and the three priority bases, plus the unreachable
+ * catch-all table.
+ *
+ * They retire from this form with `handover*.ts` at the R17 store-schema bump
+ * (design §5.5) - the router stamps every section it creates with the band it
+ * was made under and reads that stamp back itself, so a value here has had
+ * nothing left to describe since 3.4.0 moved the fields that still do
+ * anything onto Connection, WAN Binding, Daemon settings. `check` and `apply`
+ * both refuse a payload naming one rather than silently accepting and
+ * ignoring it, because a value this form still shows a field for is one an
+ * old bookmark or a scripted payload can still try to save.
+ */
+export const NUMBERING_KEYS = [
+  'tableBase',
+  'rulePrefBase',
+  'directPrefBase',
+  'catchAllPrefBase',
+  'catchAllTable'
+] as const
+
 export class RulesEditor {
   private session = createCheckSession<Partial<OwrtRules>>()
 
@@ -66,6 +88,18 @@ export class RulesEditor {
    */
   check(raw: unknown): ModuleCheckReport {
     const values = isRecord(raw) ? raw : {}
+
+    // The five numbers `NUMBERING_KEYS` names have had nothing left to
+    // describe since 3.4.0 moved what still does anything onto Connection,
+    // WAN Binding, Daemon settings (see the constant's own comment). A
+    // payload naming one is refused outright, before it is merged and
+    // silently ignored - which is what happened here until this release, and
+    // read as the field having saved when it had done nothing at all.
+    const numbering = NUMBERING_KEYS.find((key) => key in values)
+    if (numbering) {
+      return { ok: false, findings: [{ level: 'error', label: `${numbering} is not editable` }] }
+    }
+
     const findings: ModuleCheckFinding[] = []
     const entered: Partial<OwrtRules> = {}
     const current = this.store.effectiveRules()
@@ -153,11 +187,24 @@ export class RulesEditor {
 
   apply(raw: unknown): OkResult {
     const payload = isRecord(raw) ? raw : {}
+
+    // The same refusal `check` opens with, repeated here rather than trusted
+    // from it, and ahead of even the token: a payload naming one of the five
+    // retired numbers is refused outright, whether or not it carries a token
+    // that could otherwise be spent, so a hand-built apply cannot reach the
+    // store by skipping the check that would have refused it too.
+    const values = isRecord(payload.values) ? payload.values : {}
+    const numbering = NUMBERING_KEYS.find((key) => key in values)
+    if (numbering) {
+      return { ok: false, error: `${numbering} is not editable` }
+    }
+
     const token = typeof payload.token === 'string' ? payload.token : ''
     const taken = this.session.take(token, payload.values)
     if (!taken) {
       return { ok: false, error: 'that check expired or the form changed - check again' }
     }
+
     // Re-derive against what is in force now rather than trusting the check.
     // Ten minutes can pass between the two, and in that time another group can
     // be saved, a batch can be created, or the connection can drop.

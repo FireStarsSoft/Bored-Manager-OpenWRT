@@ -1,0 +1,35 @@
+{
+  // The router UI, `packages/bm-ui/src` (design §6b): browser code and React
+  // JSX, typechecked apart from `tsconfig.json` because the two cannot share a
+  // `lib` - the module's main half is plain Node and must never see a DOM, and
+  // this half must never see `process`. Mirrors the desktop app's
+  // `tsconfig.web.json`, which is where these pages' components came from.
+  //
+  // `@contract/*` is the module's own generated contract types
+  // (`openwrt/main/agent/contract/*.gen.ts`): `src/api/client.gen.ts` imports
+  // them for their types only, so the pages and the module read one copy of
+  // every interface. `vite.ui.config.ts` and `vitest.ui.config.ts` resolve the
+  // same alias at build and test time.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "jsx": "react-jsx",
+    "types": ["vite/client"],
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "useDefineForClassFields": true,
+    "forceConsistentCasingInFileNames": true,
+    "paths": {
+      "@/*": ["./packages/bm-ui/src/*"],
+      "@contract/*": ["./openwrt/main/agent/contract/*"]
+    }
+  },
+  "include": ["packages/bm-ui/src/**/*.ts", "packages/bm-ui/src/**/*.tsx"]
+}

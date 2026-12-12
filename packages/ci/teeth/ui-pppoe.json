@@ -1,0 +1,182 @@
+[
+	{
+		"label": "Pools.tsx never cuts a page from the pools that arrive after it mounted - the list stays empty on a router with pools (T78)",
+		"file": "packages/bm-ui/src/pages/pppoe/Pools.tsx",
+		"find": "  useEffect(() => refresh(), [info, refresh])\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "lists the pools and never draws an account name the router sent"
+	},
+	{
+		"label": "usePagedSource.ts never writes the query back to the address - a reload or a pasted link loses the filter (O119, T78)",
+		"file": "packages/bm-ui/src/app/usePagedSource.ts",
+		"find": "    if (url) toAddress(query, defaults)\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps the filter, the page and the sort in the address, and reads them back (O119)"
+	},
+	{
+		"label": "FieldsFromArgs.tsx hands the trimmed lines back to the box - every typed newline and trailing space is undone (T76's defect, fixed at T78)",
+		"file": "packages/bm-ui/src/components/FieldsFromArgs.tsx",
+		"find": "        setText(event.target.value)\n",
+		"replace": "        setText(linesOf(event.target.value).join('\\n'))\n",
+		"probe": "packages/bm-ui/src/components/FieldsFromArgs.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps what is typed in a lines box - a new line, a trailing space - and hands back its lines, trimmed (T78)"
+	},
+	{
+		"label": "pools.ts keeps the shared account name in the record a page draws from (the contract's CREDENTIAL note, T78)",
+		"file": "packages/bm-ui/src/app/pools.ts",
+		"find": "    if (CREDENTIAL_KEYS.includes(key) || TALLY_KEYS.has(key)) continue\n",
+		"replace": "    if (TALLY_KEYS.has(key)) continue\n",
+		"probe": "packages/bm-ui/src/app/pools.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "hands a page no account name: a pool record carries neither username nor password (T78)"
+	},
+	{
+		"label": "pools.ts takes a VLAN twice from the members box - the router would be sent two members on one tag (T78)",
+		"file": "packages/bm-ui/src/app/pools.ts",
+		"find": "    else if (seen.has(vlan)) errors.push(t('%s: VLAN %d appears twice', where, vlan))\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/app/pools.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "reads the members box the way the retired page did: ranges, one member per line, comments, and the mistakes named"
+	},
+	{
+		"label": "ActionConfirm.tsx sends a session's own action as the whole pool's - Stop on one row stops every session in the pool (T78)",
+		"file": "packages/bm-ui/src/pages/pppoe/ActionConfirm.tsx",
+		"find": "pending.sections ? { action: pending.verb, sections: [...pending.sections] } : { action: pending.verb, id: pending.pool.id }",
+		"replace": "{ action: pending.verb, id: pending.pool.id }",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "sends each of the five actions as `action`, and the pool-wide ones by name"
+	},
+	{
+		"label": "DeletePool.tsx lets Delete through before the pool's name is typed - one press takes every session of a pool (T78)",
+		"file": "packages/bm-ui/src/pages/pppoe/DeletePool.tsx",
+		"find": "      verbDisabled={typed.trim() !== deleting.id}\n",
+		"replace": "      verbDisabled={false}\n",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps the three 2.5.0 controls, each on its own verb"
+	},
+	{
+		"label": "Pool.tsx pages a pool's sessions fifty at a time - a 500-member pool no longer fits one screen (T78's purpose)",
+		"file": "packages/bm-ui/src/pages/pppoe/Pool.tsx",
+		"find": "{ pageSize: 500, sort: 'vlan', url: true }",
+		"replace": "{ pageSize: 50, sort: 'vlan', url: true }",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "draws a pool of five hundred on one page (scenario 5000)"
+	},
+	{
+		"label": "DaemonSettings.tsx sends a number outside the daemon's bounds - the router is asked a question whose answer is already known (T78)",
+		"file": "packages/bm-ui/src/pages/pppoe/DaemonSettings.tsx",
+		"find": "      if (!Number.isInteger(value) || value < low || value > high) {\n",
+		"replace": "      if (!Number.isInteger(value)) {\n",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "applies the daemon settings through settings_set, and says a number out of bounds under the form"
+	},
+	{
+		"label": "Pools.tsx drops a refused Refresh from netifd on the floor - the page says nothing when the router refuses (T78)",
+		"file": "packages/bm-ui/src/pages/pppoe/Pools.tsx",
+		"find": "        } else onRefused(ran.status === 'refused' ? ran.refusal.sentence : ran.error)\n",
+		"replace": "        }\n",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says a refused refresh under the title, and keeps a refused offload in its dialog with the router’s sentence"
+	},
+	{
+		"label": "Pools.tsx closes the offload dialog on a refusal - the router's sentence vanishes with it (T78)",
+		"file": "packages/bm-ui/src/pages/pppoe/Pools.tsx",
+		"find": "        setError(ran.status === 'refused' ? ran.refusal.sentence : ran.error)\n        return false\n",
+		"replace": "        setError(ran.status === 'refused' ? ran.refusal.sentence : ran.error)\n        return true\n",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says a refused refresh under the title, and keeps a refused offload in its dialog with the router’s sentence"
+	},
+	{
+		"label": "PagedTable.tsx hands a row action no control to return to - focus drops on the page body when its dialog closes (T78)",
+		"file": "packages/bm-ui/src/components/PagedTable.tsx",
+		"find": "onSelect={() => action.onSelect(row, menus.current.get(rowKey(row)) ?? null)}",
+		"replace": "onSelect={() => action.onSelect(row, null)}",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "hands a row action the menu button it was chosen from, so a dialog it opens can give focus back to it (T78)"
+	},
+	{
+		"label": "PoolEditor.tsx says a members mistake nowhere near the box - no field is marked and the focus stays on the button (T78)",
+		"file": "packages/bm-ui/src/pages/pppoe/PoolEditor.tsx",
+		"find": "            findings={fieldErrors}\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says a mistake in the members box under the box, moves the focus there, and asks the router nothing"
+	},
+	{
+		"label": "useUnsavedGuard.ts never asks the browser to warn - a reload throws away an edit nobody wrote (T78)",
+		"file": "packages/bm-ui/src/app/useUnsavedGuard.ts",
+		"find": "    if (!dirty) return\n",
+		"replace": "    return\n",
+		"probe": "packages/bm-ui/src/app/useUnsavedGuard.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "asks the browser to warn before the page is unloaded while a form holds edits, and not once they are written (T78)"
+	},
+	{
+		"label": "refreshPppoe asks a pool daemon the agent says is not installed - the PPPoE page polls bm.pppoe every five seconds on a router without it (T81)",
+		"file": "packages/bm-ui/src/app/pppoe.ts",
+		"find": "    if (!(await worthAsking('pppoe'))) return\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says so on the PPPoE page, and asks the pool daemon nothing"
+	},
+	{
+		"label": "Pool.tsx draws a pool's page on a router without bm-pppoe-pool - nothing says the package is missing (T81)",
+		"file": "packages/bm-ui/src/pages/pppoe/Pool.tsx",
+		"find": "  if (agentInfo && !provides(agentInfo, 'pppoe')) return <PppoeMissing />\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says so on a pool page, and asks the pool daemon nothing"
+	},
+	{
+		"label": "worthAsking answers before the agent has - a pool page reloaded on a router without bm-pppoe-pool asks bm.pppoe while it cannot know (T81)",
+		"file": "packages/bm-ui/src/app/agent.ts",
+		"find": "  if (!info && error === null) {\n",
+		"replace": "  if (false) {\n",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "asks it nothing from a pool page opened before the agent has answered"
+	},
+	{
+		"label": "a pool page's sessions are asked for before the agent has answered - one call to a daemon that may not be there (T81)",
+		"file": "packages/bm-ui/src/pages/pppoe/Pool.tsx",
+		"find": "    if (!(await worthAsking('pppoe'))) return { ok: false, error: t('bm-pppoe-pool is not installed'), cause: null }\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "asks it nothing from a pool page opened before the agent has answered"
+	},
+	{
+		"label": "PoolEditor creates a pool through pool_set - the router answers that it has no pool by that name, and nothing is created (T81)",
+		"file": "packages/bm-ui/src/pages/pppoe/PoolEditor.tsx",
+		"find": ": pppoe.poolAdd(args as unknown as PoolAddArgs)),",
+		"replace": ": pppoe.poolSet(args as unknown as PoolSetArgs)),",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "creates a pool of five hundred through pool_check, then pool_add, and opens its page"
+	},
+	{
+		"label": "PoolEditor closes without giving the focus back - Escape leaves a keyboard user on the page itself, not on Create a pool (T82)",
+		"file": "packages/bm-ui/src/pages/pppoe/PoolEditor.tsx",
+		"find": "<SheetContent side=\"right\" onCloseAutoFocus={returnFocus} className=",
+		"replace": "<SheetContent side=\"right\" className=",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "gives the focus back to Create a pool when its editor is closed"
+	}
+]

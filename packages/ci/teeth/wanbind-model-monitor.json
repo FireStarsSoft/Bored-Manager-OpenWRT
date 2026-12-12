@@ -1,0 +1,474 @@
+[
+	{
+		"label": "netifd read as writing the NETWORK its address is in - the first attempt at this fix, which the fixture written from the same guess agreed with - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (!parts || parts[1] != iface.address)",
+		"replace": "\tif (!parts || parts[1] != network(iface.address, int(parts[2])))",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a wired uplink's destination rule carries the interface mask"
+	},
+	{
+		"label": "the mask waved through, so a hand-written rule on an interface address is called the router routing itself - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\treturn (int(parts[2]) == iface.mask);",
+		"replace": "\treturn true;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and so is the right address under the wrong mask"
+	},
+	{
+		"label": "the third of netifd's three refused because the dump carries no `iif` - `ip rule show` prints `iif lo` and netlink answers with nothing - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (bare)\n\t\treturn true;",
+		"replace": "\tif (bare && length(one.iif))\n\t\treturn true;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and the rule with no readable selector at all is netifd's too"
+	},
+	{
+		"label": "an interface with no address claiming every destination rule over its table - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (!length(iface.address))\n\t\treturn false;",
+		"replace": "\tif (!length(iface.address))\n\t\treturn true;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "an interface with no address of its own claims no destination rule"
+	},
+	{
+		"label": "the kernel's three matched on the table instead of the whole triple, so a LAN-local escape to main is reported as the kernel's own rule - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (bare && intOr(BASELINE[key(one.table)], -1) == one.pref) {",
+		"replace": "\tif (bare && intOr(BASELINE[key(one.table)], -1) >= 0) {",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "the LAN-local escape is this daemon's own"
+	},
+	{
+		"label": "the kernel's own branch skipped, so an instance numbered onto 32767 takes the credit for the kernel's default-table rule - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (bare && intOr(BASELINE[key(one.table)], -1) == one.pref) {\n\t\tout.owner = 'kernel';",
+		"replace": "\tif (false) {\n\t\tout.owner = 'kernel';",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "an instance numbered onto the kernel's own rule does not take it"
+	},
+	{
+		"label": "the stamped section forgotten, so a binding rule is hand-placed and anonymous - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\t\tout.id = (named != null) ? text(named.id) : '';",
+		"replace": "\t\tout.id = '';",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a stamped priority names its section"
+	},
+	{
+		"label": "the one-to-one band dropped, so a rule nothing claims falls through to whoever owns its table and no pass ever takes it off - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (stamped != null || (ctx.band.base >= 1 && one.pref >= ctx.band.base && one.pref <= ctx.band.top)) {",
+		"replace": "\tif (stamped != null) {",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and a rule in the band with no section is still hand-placed"
+	},
+	{
+		"label": "the assignment asked after the scope, so a seated client is reported as an address the instance merely counts as its own - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tlet seated = (host != null) ? ctx.seatedByKey[sprintf('%d|%s', one.pref, host)] : null;",
+		"replace": "\tlet seated = null;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a seated client carries its MAC"
+	},
+	{
+		"label": "the LAN-local escape identified by its band alone, so netifd's own rule at a priority inside that band is reported as this daemon's - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (!length(one.cidr) && length(one.dst) && one.table == MAIN_TABLE &&",
+		"replace": "\tif (!length(one.cidr) && length(one.dst) && one.table > 0 &&",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "netifd's shape inside the LAN-local band is still netifd's"
+	},
+	{
+		"label": "the parked-table clue thrown away, so a stranger's rule over a hold table is reported as a stranger with nothing known about it - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tlet parked = ctx.parked[key(one.table)];\n\n\tif (parked != null) {",
+		"replace": "\tlet parked = null;\n\n\tif (parked != null) {",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a rule over a parked table is a stranger with a clue"
+	},
+	{
+		"label": "netifd credited by table ownership alone, without the shape - every rule anybody writes over a routed interface's table becomes the router routing itself - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (owned != null && netifdShape(one, owned)) {",
+		"replace": "\tif (owned != null) {",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "the network address is read as foreign"
+	},
+	{
+		"label": "the instance range ignored, so an address the operator put outside it is printed under that instance's name - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (view.ranged && !inRange(view.one.rangeFrom, view.one.rangeTo, host))",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "an address outside the instance range is not its client"
+	},
+	{
+		"label": "an instance with no catch-all installed yet attributed nothing, so every client rule the daemon has just written reads as somebody else's on the first pass after a restart - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (!length(view.cidrs))\n\t\treturn true;",
+		"replace": "\tif (!length(view.cidrs))\n\t\treturn false;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "an instance whose catch-all is not installed yet still owns its clients"
+	},
+	{
+		"label": "refused instances asked before usable ones, so a section the configuration turned away takes the credit for rules the live instance is maintaining - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\t\tpush((one.usable === false) ? refused : usable, view);",
+		"replace": "\t\tpush(usable, view);",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a usable instance is asked before a refused one"
+	},
+	{
+		"label": "an unreachable default counted as a default as well, so a parked address is reported as one with a way out - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\t\t\tfacts.unreachable = true;\n\t\t\tcontinue;",
+		"replace": "\t\t\tfacts.unreachable = true;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "which is not the same as having a default"
+	},
+	{
+		"label": "every route read as the default route, so a table holding one /8 is reported as a way out - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\treturn !length(dst) || dst == 'default' || dst == '0.0.0.0' || dst == '0.0.0.0/0';",
+		"replace": "\treturn true;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a table with a route and no default has neither"
+	},
+	{
+		"label": "the main-table rule found by source alone, so the first LAN-local escape is taken for it and every binding above is told it is consulted after main - the exact inversion - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\t\tif (one.table != MAIN_TABLE || length(one.cidr) || length(one.dst) ||",
+		"replace": "\t\tif (one.table != MAIN_TABLE || length(one.cidr) ||",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and that it is decided before the main table"
+	},
+	{
+		"label": "the band test answering false always, so a stranger inside this daemon's own numbers is counted as nothing - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\treturn (base >= 1 && pref >= base && pref <= top);",
+		"replace": "\treturn false;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a stranger inside one of this daemon's bands is counted"
+	},
+	{
+		"label": "a rule that answers the packet itself read as a table lookup - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\treturn (one.action == TO_TABLE || one.action == 0) && one.table > 0;",
+		"replace": "\treturn true;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a rule that looks up nothing stops the traffic"
+	},
+	{
+		"label": "the destination dropped from the selector, so a rule that selects one address is described as selecting everything - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (length(one.dst))\n\t\tpush(parts, 'to ' + one.dst);",
+		"replace": "\tif (false)\n\t\tpush(parts, 'to ' + one.dst);",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a rule with a selector and no source is described by it"
+	},
+	{
+		"label": "a rule with no selector printed as \"everything lookup 900\", which is not a line anybody types - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (head == 'everything')\n\t\thead = 'from all';",
+		"replace": "\tif (false)\n\t\thead = 'from all';",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and a rule with no selector at all reads from all"
+	},
+	{
+		"label": "the indexed selector never matches, so a rule that reaches a placed address is no longer counted as outranking it - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\t\treturn low < length(addresses) && addresses[low] < end;",
+		"replace": "\t\treturn false;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "the rules that could take a placed address are counted"
+	},
+	{
+		"label": "the parked kinds lost, so the catch-all table and the hold table are reported as tables this daemon knows nothing about - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tlet parked = ctx.parked[key(table)];\n\n\tif (parked != null)",
+		"replace": "\tlet parked = null;\n\n\tif (parked != null)",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "the instance catch-all table says so"
+	},
+	{
+		"label": "the order clause inverted, so a rule read before the main table is said to be read after it - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\tif (pref < mainPref)",
+		"replace": "\tif (pref > mainPref)",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a rule read before the main table says so"
+	},
+	{
+		"label": "an unrecognised action described as a table lookup, so a rule this monitor cannot read is reported as one it can - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\tif (!classifier.looksUp(one))\n\t\treturn sprintf('%s is matched by a rule at priority %d whose action %d this monitor does not recognise",
+		"replace": "\tif (classifier.looksUp(one))\n\t\treturn sprintf('%s is matched by a rule at priority %d whose action %d this monitor does not recognise",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a lookup rule opens by naming its table"
+	},
+	{
+		"label": "an unreachable table described as one with no default, so a deliberate dead end reads as a table nobody ever filled in - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\tif (held != null && held.unreachable)\n\t\treturn sprintf('Table %d answers every lookup with unreachable",
+		"replace": "\tif (false)\n\t\treturn sprintf('Table %d answers every lookup with unreachable",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "an unreachable table is a dead end rather than a way out"
+	},
+	{
+		"label": "the main device named even when the dump gave none, so the sentence ends \"leaves through .\" - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\tif (length(mainDevice)) {",
+		"replace": "\tif (true) {",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and with no main device known, it stops at the honest half"
+	},
+	{
+		"label": "a table that cannot answer reported as taking the traffic elsewhere - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\tif (held != null && held.hasDefault)\n\t\treturn 'elsewhere';\n\n\treturn 'through';",
+		"replace": "\tif (held != null && held.hasDefault)\n\t\treturn 'elsewhere';\n\n\treturn 'elsewhere';",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and a rule to a table that cannot answer lets it through"
+	},
+	{
+		"label": "the router's own main table treated as somewhere else, so a rule that changes nothing is reported as moving the address - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\tif (one.table == MAIN_TABLE)\n\t\treturn 'main';",
+		"replace": "\tif (false)\n\t\treturn 'main';",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a rule to the main table is the main table"
+	},
+	{
+		"label": "the claim this monitor must never make: a rule naming a table that cannot answer said to take the address off the default connection - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\tif (went == 'elsewhere')\n\t\treturn sprintf(' So %s is not on the router",
+		"replace": "\tif (went == 'elsewhere' || went == 'through')\n\t\treturn sprintf(' So %s is not on the router",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and a table that cannot answer takes nothing off anything"
+	},
+	{
+		"label": "a whole subnet spoken of as \"this address\", which is the small wrongness that makes a person stop believing the rest of the page - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\t\treturn { subject: 'Everything from ' + one.cidr, thing: 'anything in ' + one.cidr };",
+		"replace": "\t\treturn { subject: 'Everything from ' + one.cidr, thing: 'this address' };",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a whole subnet is not"
+	},
+	{
+		"label": "a held binding described as bound, which is the one sentence a held binding exists to deny - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\t\tif (row.state == 'held') {",
+		"replace": "\t\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a held binding is parked rather than bound"
+	},
+	{
+		"label": "the interface dropped from netifd's sentence, so ninety-six rules on a router say \"an interface\" and name none - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\t\t\tlength(verdict.wan) ? verdict.wan : 'an interface');",
+		"replace": "\t\t\t'an interface');",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and named for the interface being routed"
+	},
+	{
+		"label": "a rule no section claims described as a section's work, so nothing tells the reader the next pass removes it - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\t\tlet row = length(verdict.id) ? ctx.bindingById[verdict.id] : null;",
+		"replace": "\t\tlet row = ctx.bindingById['desk'];",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a binding nothing claims says the next pass removes it"
+	},
+	{
+		"label": "a catch-all that dead-ends described as the failure it was installed to prevent - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\t\tif (went == 'parked')\n\t\t\treturn head + where + tail",
+		"replace": "\t\tif (false)\n\t\t\treturn head + where + tail",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and a catch-all that dead-ends is doing its job"
+	},
+	{
+		"label": "the kernel's own rule described without naming the table `ip rule` prints - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\t\t\ttext(classifier.TABLE_NAMES[key(one.table)]), one.table, one.pref);",
+		"replace": "\t\t\t'', one.table, one.pref);",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and name the table the way ip rule does"
+	},
+	{
+		"label": "precedence read as effect, so a rule that outranks every binding while naming a table that cannot answer is reported as the one moving the traffic - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "\tif (one.pref < ctx.low && went == 'through')",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "one over a table that cannot answer does not claim to win"
+	},
+	{
+		"label": "the hold sentence reversed, so an address parked in a dead-end table is reported as routed - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_reasons.uc",
+		"find": "so whatever wrote it has parked %s rather than routed it.',",
+		"replace": "so whatever wrote it has routed %s rather than parked it.',",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and that the table it names parks rather than routes"
+	},
+	{
+		"label": "a handle that is not an array read as an empty router, which is the single most misleading thing this monitor could say - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tif (type(all) != 'array' || type(routes) != 'array') {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a rule dump that did not answer is not a router with no rules"
+	},
+	{
+		"label": "the route dump allowed to fail silently, so a page describes every table as having no default route - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tif (type(all) != 'array' || type(routes) != 'array') {",
+		"replace": "\tif (type(all) != 'array') {",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a route dump that did not answer is the same answer"
+	},
+	{
+		"label": "the source selector unpadded in the sort key, so `|` sorts a rule with no source AFTER every rule that has one - the exact inversion of the comparison this replaced - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\treturn sprintf('%010d|%-18s|%010d|%010d', intOr(one.pref, 0), text(one.cidr),",
+		"replace": "\treturn sprintf('%010d|%s|%010d|%010d', intOr(one.pref, 0), text(one.cidr),",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a rule with no source comes before one with a source"
+	},
+	{
+		"label": "the table and the index swapped in the key, so two rules that differ only in their table come out in dump order instead of table order - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\t\tintOr(one.table, 0), at);",
+		"replace": "\t\tat, intOr(one.table, 0));",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and the table breaks the tie between two of those"
+	},
+	{
+		"label": "the index written `%d`, so the eleventh of eleven rules the key cannot tell apart comes out between the first and the second - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\treturn sprintf('%010d|%-18s|%010d|%010d', intOr(one.pref, 0), text(one.cidr),",
+		"replace": "\treturn sprintf('%010d|%-18s|%010d|%d', intOr(one.pref, 0), text(one.cidr),",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "the eleventh among them is still the eleventh"
+	},
+	{
+		"label": "the sorted order written back over the caller's array, which is what `sort()` did here before and is not something a pure function may do to an argument - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tfor (let mark in keyed)\n\t\tpush(out, byKey[mark]);\n\n\treturn out;\n}\n\n/**\n * The table numbers",
+		"replace": "\tfor (let mark in keyed)\n\t\tpush(out, byKey[mark]);\n\n\tfor (let at = 0; at < length(out); at++)\n\t\tall[at] = out[at];\n\n\treturn out;\n}\n\n/**\n * The table numbers",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "the array the caller handed over is still in the caller's order"
+	},
+	{
+		"label": "the table list left in the order the rules named them, so a page lists 255 before 250 - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tsort(keyed);\n\n\tlet out = [];\n\n\tfor (let mark in keyed)\n\t\tpush(out, byKey[mark]);\n\n\treturn out;\n}\n\n// -------------------------------------------------------------------------\n// WHO WROTE HOW MUCH",
+		"replace": "\tlet out = [];\n\n\tfor (let mark in keyed)\n\t\tpush(out, byKey[mark]);\n\n\treturn out;\n}\n\n// -------------------------------------------------------------------------\n// WHO WROTE HOW MUCH",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "the table list is in number order"
+	},
+	{
+		"label": "the offset ignored, so every page a caller asks for is the first one - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tlet from = (offset < filteredLen) ? offset : filteredLen;",
+		"replace": "\tlet from = 0;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "an offset page starts where it was asked to"
+	},
+	{
+		"label": "the collapsed row counting one whatever it stands for, so a router carrying ninety-six netifd rules reports thirty-two - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\t\t\tgrouped[at].count = grouped[at].count + 1;",
+		"replace": "\t\t\tgrouped[at].count = 1;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "the collapsed row counts what it stands for"
+	},
+	{
+		"label": "bands_only still sending one table entry per routed interface, which is the part that grows with the router and the whole reason the flag exists - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tfor (let table in (bandsOnly ? [] : (wantTables ? numbers : [ MAIN_TABLE ]))) {",
+		"replace": "\tfor (let table in numbers) {",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "nor one table entry per routed interface"
+	},
+	{
+		"label": "a non-object in the rule array reached into rather than dropped - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\t\tif (type(one) != 'object')\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a non-object in the rule array is dropped rather than reached into"
+	},
+	{
+		"label": "T64's narrowing skipped whether or not a filter or a sort was asked for, so `bmwan rules --filter manual` still lists every rule on the router - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tif (length(filterText) || length(sortField)) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a filter narrows the rows to the ones that match"
+	},
+	{
+		"label": "filteredCount and sort added whether or not the caller asked to page, so a legacy `rules` reply grows two keys nobody sending none of the four paging keys ever asked for - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tif (asked.paged === true) {",
+		"replace": "\tif (true) {",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "filteredCount is not on an unpaged reply, filtered or not"
+	},
+	{
+		"label": "descending dropped on the way into the narrowing window, so `sort:'-pref'` orders exactly like `sort:'pref'` - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\t\t\tdescending: descending,",
+		"replace": "\t\t\tdescending: false,",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "sort -pref reverses the order"
+	},
+	{
+		"label": "capped measured against the row total instead of the narrowed list, so a filtered page showing every match it has still claims there is more - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\t\tcapped: (to < filteredLen),",
+		"replace": "\t\tcapped: (to < count),",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and is not capped once the whole narrowed list fits"
+	},
+	{
+		"label": "owners counted over the collapsed rows, so netifd's three rules per interface count once and the rules-by-owner chart shows the router's own at a third of what the kernel holds (T80) - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\t\treply.owners = ownerCounts(placed);\n",
+		"replace": "\t\treply.owners = ownerCounts(grouped);\n",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "collapsing netifd's rules into rows does not change what is counted"
+	},
+	{
+		"label": "owners answered to every caller, so `bmwan rules` and the readiness probe's bands_only reply change shape under callers that never asked to page (T80) - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tif (asked.paged === true) {\n\t\treply.filteredCount = filteredLen;\n",
+		"replace": "\treply.owners = ownerCounts(placed);\n\n\tif (asked.paged === true) {\n\t\treply.filteredCount = filteredLen;\n",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "owners is not on an unpaged reply"
+	},
+	{
+		"label": "a shared priority decided by whichever rule sorts first, so a client's priority netifd also writes at is counted as somebody else's and the band looks fuller of strangers than it is (T80) - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\t\t\tif (mine || marks[i][at] == null)\n",
+		"replace": "\t\t\tif (marks[i][at] == null)\n",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a priority one of ours shares with somebody else's is ours"
+	},
+	{
+		"label": "a band one priority narrower than it is, so a full band reads as having room for one more client (T80) - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "(one.top - one.base + 1) : 0,",
+		"replace": "(one.top - one.base) : 0,",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "the hand-placed band is as wide as it was configured"
+	},
+	{
+		"label": "netifd's rules counted as this package's when a band is measured, so a router routing itself reads as a band filling up (T80) - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "const OURS = { 'manual': true, 'client': true, 'catch-all': true, 'local': true };",
+		"replace": "const OURS = { 'manual': true, 'client': true, 'catch-all': true, 'local': true, 'netifd': true };",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "and holds its one escape"
+	}
+]

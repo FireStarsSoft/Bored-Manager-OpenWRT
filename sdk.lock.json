@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repo": "FireStarsSoft/Bored-Manager",
-  "ref": "v0.7.0",
+  "ref": "v0.8.0",
   "files": [
     {
       "from": "shared/app-settings.ts",
@@ -21,7 +21,7 @@
     {
       "from": "shared/module-ui.ts",
       "to": "shared/module-ui.ts",
-      "sha256": "2fe626ab72bab4fcd536a5c1db9d5396d32f6f79b3efaeb6589b8fba844e2429"
+      "sha256": "9627c6111c194706d512e5a5492d1f267395a156e55bcd6cf69344cd5a5176f3"
     },
     {
       "from": "shared/modules.ts",

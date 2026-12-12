@@ -1,0 +1,42 @@
+[
+	{
+		"label": "check-size's 600-line ceiling, proven through the frozen layer-gate suite",
+		"file": "scripts/check-size.mjs",
+		"find": "const FAIL_LINES = 600",
+		"replace": "const FAIL_LINES = 60000",
+		"probe": "tests/unit/openwrt-layer-gate.test.ts",
+		"expect": "a file over the line limit fails"
+	},
+	{
+		"label": "check-size rule 3a - one domains/ folder may not import another",
+		"file": "scripts/check-size.mjs",
+		"find": "siblingsIsolated: true",
+		"replace": "siblingsIsolated: false",
+		"probe": "tests/unit/openwrt-layer-gate.test.ts",
+		"expect": "one domain may not import another"
+	},
+	{
+		"label": "gen-contract emits Record<string, never> for an empty args template",
+		"file": "scripts/gen-contract.mjs",
+		"find": "Record<string, never>",
+		"replace": "Record<string, unknown>",
+		"probe": "tests/unit/openwrt-contract-gen.test.ts",
+		"expect": "interfaces the non-empty templates and Record<string, never> for the empty one"
+	},
+	{
+		"label": "the paging gate T50 added: a controller's sortKeys drifting from the contract's - the drift `paging.normalize` answers by sorting nothing and echoing sort:'' back, in silence",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\tsortKeys: [ 'section', 'pool', 'vlan', 'status', 'uptime', 'ip' ]",
+		"replace": "\tsortKeys: [ 'section', 'pool', 'vlan', 'status', 'uptime' ]",
+		"probe": "tests/unit/openwrt-paging-contract.test.ts",
+		"expect": "every paged controller reads the same two lists off the controller as the contract declares"
+	},
+	{
+		"label": "the same gate from the other side: a filterFields naming a key no session row carries, which filters every row away and answers an empty page",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc",
+		"find": "\tfilterFields: [ 'section', 'pool', 'device', 'status', 'ip', 'errorCode' ],",
+		"replace": "\tfilterFields: [ 'section', 'pool', 'device', 'status', 'ip', 'hostname' ],",
+		"probe": "tests/unit/openwrt-paging-contract.test.ts",
+		"expect": "every paged controller reads the same two lists off the controller as the contract declares"
+	}
+]

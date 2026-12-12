@@ -1,0 +1,50 @@
+[
+	{
+		"label": "a guarded decoder dropping the guard key - a caller sending guard:'off' through bind ends up asking bm.agent anyway, because the decoder never carried the key to the controller - reds view/wanbind_ubus",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/ubus_write.uc",
+		"find": "bind: { decode: (a) => [ a ], format: receipt },",
+		"replace": "bind: { decode: (a) => [ (function(x) { delete x.guard; return x; })(a) ], format: receipt },",
+		"probe": "packages/ci/probes/view/wanbind_ubus.uc",
+		"expect": "and asked bm.agent nothing"
+	},
+	{
+		"label": "pagingArgs invents limit=1 when omitted, cutting the events default window below 50",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/ubus_read.uc",
+		"find": "\tfor (let key in [ 'offset', 'limit', 'filter', 'sort' ]) {\n\t\tif (exists(a, key) && a[key] != null)\n\t\t\tout[key] = a[key];\n\t}\n\n\treturn out;\n};",
+		"replace": "\tfor (let key in [ 'offset', 'limit', 'filter', 'sort' ]) {\n\t\tif (exists(a, key) && a[key] != null)\n\t\t\tout[key] = a[key];\n\t}\n\n\tif (!exists(out, 'limit'))\n\t\tout.limit = 1;\n\n\treturn out;\n};",
+		"probe": "packages/ci/probes/view/wanbind_ubus.uc",
+		"expect": "events over the bus default to a page of 50"
+	},
+	{
+		"label": "served() not bumped on a real bus call - a call that arrived over ubus stops being counted, so stats().served stalls while LuCI, the app and bmwan all keep calling - reds view/wanbind_ubus",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/ubus.uc",
+		"find": "\t\tserved();\n\n\t\tlet raw = (type(req) == 'object' || type(req) == 'resource') ? req.args : null;",
+		"replace": "\t\tlet raw = (type(req) == 'object' || type(req) == 'resource') ? req.args : null;",
+		"probe": "packages/ci/probes/view/wanbind_ubus.uc",
+		"expect": "one more call over the bus is one more served"
+	},
+	{
+		"label": "a decoder-less method answering null instead of a loud internal:true - a contract regenerated ahead of this file catching up would fail silently on the wire instead of loudly - reds view/wanbind_ubus",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/ubus.uc",
+		"find": "function noDecoder(name) {\n\treturn { ok: false, internal: true, reason: 'bm.wanbind ' + name + ' has no decoder in this build' };\n}",
+		"replace": "function noDecoder(name) {\n\treturn null;\n}",
+		"probe": "packages/ci/probes/view/wanbind_ubus.uc",
+		"expect": "call() answers loudly for a name with no decoder"
+	},
+	{
+		"label": "bind's format left as identity instead of the receipt - every surface that draws a binding after a save gets binding:null and reads it as a write that did nothing - reds view/wanbind_ubus",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/ubus_write.uc",
+		"find": "bind: { decode: (a) => [ a ], format: receipt },",
+		"replace": "bind: { decode: (a) => [ a ], format: identity },",
+		"probe": "packages/ci/probes/view/wanbind_ubus.uc",
+		"expect": "and the receipt carries a binding row over the bus too"
+	},
+	{
+		"label": "a name dropped from READS - verbs() stops carrying every method the generated contract does, the one thing a key-counting gate over methods_gen.uc alone cannot see - reds view/wanbind_ubus",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/ubus_read.uc",
+		"find": "\tinfo: { decode: (a) => [ { support: a.support === true } ], format: identity },\n\tstats: { decode: (a) => [], format: identity },",
+		"replace": "\tinfo: { decode: (a) => [ { support: a.support === true } ], format: identity },",
+		"probe": "packages/ci/probes/view/wanbind_ubus.uc",
+		"expect": "verbs() carries every method the generated contract does, and no more"
+	}
+]

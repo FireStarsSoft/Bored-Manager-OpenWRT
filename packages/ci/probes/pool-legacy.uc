@@ -9,9 +9,59 @@
 
 import { cursor } from 'uci';
 
-import * as pppoe from 'bm.pppoe.service';
 
 import { check, report, says } from 'probe';
+import * as live from 'bm.pppoe.ctl.live';
+import * as pools from 'bm.pppoe.ctl.pools';
+import * as reads from 'bm.pppoe.ctl.sessions';
+
+// ------------------------------------------------- driving the arming verbs
+//
+// `pool_create`, `pool_add`, `pool_set`, `pool_delete` and `settings_set`
+// answer through a `done` callback rather than by returning, because
+// `bm.ctl.guarded.withGuardAsync` replies from inside `bm.agent`'s own reply
+// callback on the arm and join roads. On the `off` road - every call this
+// probe makes - `fn` runs and `done` is called before the wrapper returns, so
+// reading what the call returns is exact. `pppoe/service.uc` wrapped this in
+// `forwarded()` until T51 deleted the file; `probes/pppoe/ctl_pools.uc` has
+// always driven the same verbs this way directly.
+
+function poolAdd(args) {
+	let answer = null;
+
+	pools.add(args, (reply) => {
+		answer = reply;
+
+		return reply;
+	});
+
+	return answer;
+};
+
+function poolDelete(args) {
+	let answer = null;
+
+	pools.remove(args, (reply) => {
+		answer = reply;
+
+		return reply;
+	});
+
+	return answer;
+};
+
+function poolSet(args) {
+	let answer = null;
+
+	pools.set(args, (reply) => {
+		answer = reply;
+
+		return reply;
+	});
+
+	return answer;
+};
+
 
 let uci = cursor();
 
@@ -55,30 +105,51 @@ uci.commit('bm_pppoe');
 uci.commit('network');
 uci.commit('firewall');
 
-pppoe.load();
+live.load();
 
 // ---------------------------------------------------------------- listing
-let told = pppoe.info();
+let told = reads.info();
 check('a legacy pool is not a pool', length(told.pools), 0);
 check('it is listed as legacy', length(told.legacy), 1);
 check('with its range', told.legacy[0].count, 3);
 
 // ----------------------------------------------------------------- refusals
-let edited = pppoe.poolSet({ id: 'old1', label: 'nope' });
+let edited = poolSet({ id: 'old1', label: 'nope' });
 check('editing a legacy pool is refused', edited.ok, false);
 says('and says the way forward', edited.reason, /delete it and create it again/);
 
-let checked = pppoe.poolCheck({ id: 'old1' });
+let checked = pools.check({ id: 'old1' });
 check('checking one is refused the same way', checked.ok, false);
 
-let squatted = pppoe.poolAdd({
+let squatted = poolAdd({
 	id: 'old1', mode: 'multi', prefix: 'ppq', carrier: 'eth1',
 	username: 'x@isp', password: 'x', members: [ { vlan: 9 } ]
 });
 check('its id cannot be reused while it exists', squatted.ok, false);
 
 // ------------------------------------------------------------------ delete
-let gone = pppoe.poolDelete({ id: 'old1' });
+
+// A one-to-one binding on one of its numbered sessions. The gate for this was
+// written on the modern branch only, and this is the branch that deletes the
+// pools it exists for - so a router upgraded from 1.x could have a pool taken
+// out from under a binding with no refusal at all, which both the changelog and
+// the README described as impossible.
+uci.set('bm_wanbind', 'desk', 'direct');
+uci.set('bm_wanbind', 'desk', 'ip', '10.0.0.5');
+uci.set('bm_wanbind', 'desk', 'wan', 'ppp00002');
+
+let held = poolDelete({ id: 'old1' });
+
+check('a legacy pool is not deleted under a one-to-one binding', held.ok, false);
+says('and the refusal names the binding', held.reason, /desk/);
+check('and nothing was removed', uci.get('network', 'ppp00001', 'proto'), 'pppoe');
+
+// The forced path is the same three lines as the modern branch's, which
+// `pool-lifecycle.uc` covers; forcing here would delete the pool the rest of
+// this file is written against.
+uci.delete('bm_wanbind', 'desk');
+
+let gone = poolDelete({ id: 'old1' });
 check('delete ok', gone.ok, true);
 check('delete says it was legacy', gone.legacy, true);
 check('delete removed the whole range', gone.removed, 3);

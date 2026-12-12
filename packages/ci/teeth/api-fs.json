@@ -1,0 +1,322 @@
+[
+	{
+		"label": "exists() reading access()'s null as \"there\" - the false that never fires - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs.uc",
+		"find": "\treturn (os.access(path) === true);",
+		"replace": "\treturn (os.access(path) !== false);",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "exists() is FALSE, not null, for one that is not"
+	},
+	{
+		"label": "mkstemp put back on the api surface - the handle with no path - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs.uc",
+		"find": "export function mkdtemp(prefix) {",
+		"replace": "export function mkstemp(template) {\n\treturn null;\n};\n\nexport function mkdtemp(prefix) {",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "mkstemp is not on the api surface"
+	},
+	{
+		"label": "writeAtomic chmoding the target instead of the temporary - the mode set after the rename - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tif (os.chmod(temp, want) !== true) {",
+		"replace": "\tif (os.chmod(path, want) !== true) {",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "and the mode it asked for, read back off the disk"
+	},
+	{
+		"label": "rmdirTree's fence widened from /tmp/bm-* to all of /tmp - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "const REMOVABLE = /^([/]etc[/]bm([/]|$)|[/]tmp[/]bm-)/;",
+		"replace": "const REMOVABLE = /^([/]etc[/]bm([/]|$)|[/]tmp[/])/;",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a temp path outside /tmp/bm-* is refused"
+	},
+	{
+		"label": "rmdirTree taking a path with .. in it - the id straight off a bus call - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": " || index(path, '..') >= 0)",
+		"replace": ")",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "and so is a path that walks out of /etc/bm with .."
+	},
+	{
+		"label": "mkdtemp's prefix check widened past lower-case letters - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "const PREFIX = /^[a-z]+$/;",
+		"replace": "const PREFIX = /^[A-Za-z0-9-]+$/;",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "and says what a prefix is"
+	},
+	{
+		"label": "takePayload asking stat instead of lstat - the symlink to /etc/shadow - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "\tlet info = os.lstat(path);",
+		"replace": "\tlet info = os.stat(path);",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a SYMLINK is refused"
+	},
+	{
+		"label": "takePayload losing its mode check - a credential file anybody could read - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "\tif ((info.mode & 0o777) != SECRET_MODE)\n\t\treturn refuse('takePayload', 'payload-mode-too-open', path + ' is mode ' +\n\t\t\tsprintf('%o', info.mode & 0o777) + ', not 600 - anybody could have read it already',\n\t\t\t{ path: path, mode: sprintf('%o', info.mode & 0o777) });\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a mode other than 0600 is refused"
+	},
+	{
+		"label": "takePayload losing its owner check - another user's file read as root - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "\tif (info.uid !== 0)\n\t\treturn refuse('takePayload', 'payload-not-root-owned', path + ' is owned by uid ' +\n\t\t\tinfo.uid + ', not by root', { path: path, uid: info.uid });\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "an owner other than root is refused"
+	},
+	{
+		"label": "takePayload reading the credential file and leaving it in /tmp - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "\tos.unlink(path);\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "AND THE FILE IS GONE"
+	},
+	{
+		"label": "rmdirTree walking past maxDepth - a symlinked loop as a recursion - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "\t\t\tif (depth < 1)\n\t\t\t\treturn false;",
+		"replace": "\t\t\tif (depth < -100)\n\t\t\t\treturn false;",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "rmdirTree stops at maxDepth rather than recursing"
+	},
+	{
+		"label": "writeJson defaulting to 0644 instead of 0600 - agent state world-readable - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\treturn writeAtomic(path, sprintf('%J\\n', value), (type(mode) == 'int') ? mode : SECRET_MODE);",
+		"replace": "\treturn writeAtomic(path, sprintf('%J\\n', value), (type(mode) == 'int') ? mode : FILE_MODE);",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "at 0600"
+	},
+	{
+		"label": "rmdirTree walking THROUGH a symlinked child - stat follows, lstat does not - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "\t\tlet info = os.lstat(child);",
+		"replace": "\t\tlet info = os.stat(child);",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a tree holding a symlink is removed"
+	},
+	{
+		"label": "rmdirTree following a symlinked ROOT somebody planted in world-writable /tmp - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "\tlet root = os.lstat(path);",
+		"replace": "\tlet root = os.stat(path);",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a root that is a symlink is refused"
+	},
+	{
+		"label": "REMOVABLE losing its anchor - /root/etc/bm removed as though it were ours - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "const REMOVABLE = /^([/]etc[/]bm([/]|$)|[/]tmp[/]bm-)/;",
+		"replace": "const REMOVABLE = /([/]etc[/]bm([/]|$)|[/]tmp[/]bm-)/;",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a path that only CONTAINS /etc/bm is refused, not one that starts with it"
+	},
+	{
+		"label": "mkdtemp believing the name it was handed - the CWE-377 guard dropped - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "\tif (!match(made, TEMP))\n\t\treturn refuse('mkdtemp', 'temp-path-not-ours', 'mkdtemp answered ' + sprintf('%J', made) +\n\t\t\t', which is not a path this may use', { made: sprintf('%J', made) });\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a mkdtemp that answered a path outside /tmp/bm-* is refused"
+	},
+	{
+		"label": "writeAtomic discarding chmod's answer - a 0600 secret landing at the umask default - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tif (os.chmod(temp, want) !== true) {\n\t\tos.unlink(temp);\n\n\t\treturn refusal('chmod-failed', { path: path, mode: sprintf('%o', want) });\n\t}",
+		"replace": "\tos.chmod(temp, want);",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a chmod that did not take refuses BEFORE the rename"
+	},
+	{
+		"label": "writeAtomic reading back the size and never the mode - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tif ((back.mode & 0o777) != (want & 0o777))",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a mode that read back other than the one asked for refuses"
+	},
+	{
+		"label": "writeAtomic answering ok for a rename that never happened - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tif (os.rename(temp, path) !== true) {",
+		"replace": "\tif (os.rename(temp, path) === 'never') {",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a rename that would not happen refuses"
+	},
+	{
+		"label": "writeAtomic trusting writefile's own count instead of a fresh stat - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tif (type(back) != 'object' || back.size != length(text))",
+		"replace": "\tif (type(back) != 'object')",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a read-back that disagrees about the size refuses"
+	},
+	{
+		"label": "writeAtomic believing a short write - a full filesystem reported as ok - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tif (type(wrote) != 'int' || wrote != length(text)) {",
+		"replace": "\tif (type(wrote) != 'int' && wrote != length(text)) {",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a write that took fewer bytes than it was given refuses"
+	},
+	{
+		"label": "copy dropping the one byte past COPY_MAX that catches a truncated read - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tlet text = os.readfile(src, COPY_MAX + 1);",
+		"replace": "\tlet text = os.readfile(src, COPY_MAX);",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "one byte more is refused rather than truncated"
+	},
+	{
+		"label": "a refused fs.attach putting the caller back on the real filesystem - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs.uc",
+		"find": "\t\terr('fs.attach refused: an fs is an object with a readfile(path, limit) function');\n\n\t\treturn false;",
+		"replace": "\t\terr('fs.attach refused: an fs is an object with a readfile(path, limit) function');\n\t\tos = { readfile: function(where, limit) { return null; } };\n\n\t\treturn false;",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "AND A REFUSED ATTACH CHANGED NOTHING - the reads still reach the fake"
+	},
+	{
+		"label": "listDir reading an empty directory as one that would not open - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs.uc",
+		"find": "\treturn (type(names) == 'array') ? names : null;",
+		"replace": "\treturn (type(names) == 'array' && length(names) > 0) ? names : null;",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "listDir is [] for a directory that is there and holds nothing"
+	},
+	{
+		"label": "rmdirTree logging an err line for a tree that was simply not there - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+		"find": "\tif (type(root) != 'object')\n\t\treturn false;\n",
+		"replace": "\tif (type(root) != 'object') {\n\t\trefuse('rmdirTree', 'not-a-directory', sprintf('%J', path) + ' is a null, not a directory');\n\n\t\treturn false;\n\t}\n",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "and says nothing about it"
+	},
+	{
+		"label": "rename dropping the same-path refusal - a move onto itself read back as a source that survived - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tif (from == to) {\n\t\treturn refuse('rename', 'same-path',",
+		"replace": "\tif (false) {\n\t\treturn refuse('rename', 'same-path',",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a path onto ITSELF is refused rather than read back"
+	},
+	{
+		"label": "rename not checking that the DESTINATION is absolute - a relative target reaching the disk - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\t    type(to) != 'string' || !match(to, ABSOLUTE)) {",
+		"replace": "\t    false) {",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "and so is a destination that is not"
+	},
+	{
+		"label": "rename not checking that the SOURCE is absolute - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tif (type(from) != 'string' || !match(from, ABSOLUTE) ||",
+		"replace": "\tif (false ||",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a path that is not absolute is refused"
+	},
+	{
+		"label": "rename believing a disk that would not move it - the failure reported as a read-back disagreement instead - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tif (os.rename(from, to) !== true) {",
+		"replace": "\tif (os.rename(from, to) === 'never') {",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a disk that will not move it answers rename-failed"
+	},
+	{
+		"label": "rename reading BOTH ends of its read-back at the destination - a copy that left the source behind would pass - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tlet left = os.lstat(from);",
+		"replace": "\tlet left = os.lstat(to);",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a directory moves"
+	},
+	{
+		"label": "rename read-back following the symlink instead of asking about the entry - a dangling link reported as a disagreement - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tlet landed = os.lstat(to);",
+		"replace": "\tlet landed = os.stat(to);",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a DANGLING symlink moves and is not called a disagreement"
+	},
+	{
+		"label": "rename dropping the type off its answer - the caller cannot tell a moved file from a moved directory - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\treturn ok({ from: from, to: to, type: landed.type });",
+		"replace": "\treturn ok({ from: from, to: to });",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "and says what it moved"
+	},
+	{
+		"label": "the fake moving a directory node and leaving its children at the old path - a shape no filesystem can produce - reds api-fs",
+		"file": "packages/ci/fakes/fs.uc",
+		"find": "\tfor (let store in [ files, dirs, links ]) {\n\t\tfor (let name in store) {\n\t\t\tif (substr(name, 0, length(prefix)) == prefix)\n\t\t\t\tpush(moving, name);\n\t\t}\n\t}",
+		"replace": "\tlet unused = prefix;",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "AND THE FILE UNDER IT CAME ALONG"
+	},
+	{
+		"label": "the fake testing the move prefix without its slash - a sibling whose name merely begins with the moved one dragged along - reds api-fs",
+		"file": "packages/ci/fakes/fs.uc",
+		"find": "\tlet prefix = from + '/';",
+		"replace": "\tlet prefix = from;",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a sibling whose name merely BEGINS with the moved one stays put"
+	},
+	{
+		"label": "listDirRead stops comparing the errno and calls every failed listing missing - a directory root cannot read comes back as a FACT that there is nothing in it, which is the whole of O58 put back - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs.uc",
+		"find": "\treturn { entries: null, why: (said == NOT_THERE) ? 'missing' : 'unreadable' };",
+		"replace": "\treturn { entries: null, why: 'missing' };",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a directory the kernel refused is unreadable, on the same path that listed a moment ago"
+	},
+	{
+		"label": "the ENOENT string is wrong, so the one absence this door can name reads as a failure instead - every caller loses the fact it was given the door for - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs.uc",
+		"find": "const NOT_THERE = 'No such file or directory';",
+		"replace": "const NOT_THERE = 'ENOENT';",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a directory that is not there is missing"
+	},
+	{
+		"label": "an fs shape with no error channel is GUESSED at instead of admitted - a door that cannot say which happened claims the directory is not there - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs.uc",
+		"find": "\tlet said = (type(os.error) == 'function') ? os.error() : null;",
+		"replace": "\tlet said = (type(os.error) == 'function') ? os.error() : NOT_THERE;",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "and a listing it will not make is unreadable, never missing"
+	},
+	{
+		"label": "listDir starts eating the errno the second door reads - the channel clears on read (fs.c:136-146), so whoever reads next gets nothing, and a function whose whole claim is that O58 did not move it has moved - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs.uc",
+		"find": "\tlet names = (pattern === null) ? os.lsdir(path) : os.lsdir(path, pattern);\n\n\treturn (type(names) == 'array') ? names : null;",
+		"replace": "\tlet names = (pattern === null) ? os.lsdir(path) : os.lsdir(path, pattern);\n\n\tif (type(names) != 'array')\n\t\tos.error();\n\n\treturn (type(names) == 'array') ? names : null;",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "and it left the errno where it was, untouched"
+	},
+	{
+		"label": "chmod resting on the syscall's own true instead of reading the bits back - a filesystem that accepts the call and ignores it then reports the mode as set, which is the one thing `true` may not mean here (O59) - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\tlet back = os.stat(path);\n\n\tif (type(back) != 'object')\n\t\treturn false;\n\n\treturn ((back.mode & 0o777) == (mode & 0o777));",
+		"replace": "\treturn true;",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a chmod the store accepted and did not apply is FALSE, not true"
+	},
+	{
+		"label": "the chmod read-back comparing the whole mode word instead of the permission nine - the file type and the setuid/setgid/sticky bits then decide a permission question, so an ordinary 0400 on a plain file reads as a chmod that did not take (O59) - reds api-fs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+		"find": "\treturn ((back.mode & 0o777) == (mode & 0o777));",
+		"replace": "\treturn (back.mode == mode);",
+		"probe": "packages/ci/probes/api-fs.uc",
+		"expect": "a setuid bit the filesystem carries is not a permission disagreement"
+	}
+]

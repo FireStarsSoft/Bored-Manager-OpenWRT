@@ -1,0 +1,170 @@
+[
+	{
+		"label": "state losing its name check - read('../../etc/passwd') builds a path again - reds api-state",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/state.uc",
+		"find": "\tif (type(name) != 'string' || !match(name, NAME)) {",
+		"replace": "\tif (type(name) != 'string') {",
+		"probe": "packages/ci/probes/api-state.uc",
+		"expect": "a name that walks out of the directory is refused"
+	},
+	{
+		"label": "state files written 0644 - the agent's own state world-readable - reds api-state",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/state.uc",
+		"find": "const FILE_MODE = 0o600;",
+		"replace": "const FILE_MODE = 0o644;",
+		"probe": "packages/ci/probes/api-state.uc",
+		"expect": "AT 0600, not the 0644 writefile would have left"
+	},
+	{
+		"label": "/etc/bm created 0755 - snapshots of a whole network readable by anyone - reds api-state",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/state.uc",
+		"find": "const MODE = 0o700;",
+		"replace": "const MODE = 0o755;",
+		"probe": "packages/ci/probes/api-state.uc",
+		"expect": "/etc/bm is 0700"
+	},
+	{
+		"label": "state.list() answering file names instead of state names - reds api-state",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/state.uc",
+		"find": "\t\tif (found)\n\t\t\tpush(out, found[1]);",
+		"replace": "\t\tif (found)\n\t\t\tpush(out, name);",
+		"probe": "packages/ci/probes/api-state.uc",
+		"expect": "list names them sorted, without the .json"
+	},
+	{
+		"label": "state.DIR moved off /etc/bm/state - reds api-state",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/state.uc",
+		"find": "export const DIR = ROOT + '/state';",
+		"replace": "export const DIR = ROOT + '/states';",
+		"probe": "packages/ci/probes/api-state.uc",
+		"expect": "DIR is /etc/bm/state"
+	},
+	{
+		"label": "bm_tree.contract taking an object name with a path in it - reds api-bm-tree",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc",
+		"find": "const OBJECT = /^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*){1,3}$/;",
+		"replace": "const OBJECT = /^[A-Za-z0-9._\\/-]+$/;",
+		"probe": "packages/ci/probes/api-bm-tree.uc",
+		"expect": "an object name with a slash is refused"
+	},
+	{
+		"label": "the migration name pattern losing its three-digit prefix - reds api-bm-tree",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc",
+		"find": "const MIGRATION = /^[0-9]{3}-[a-z0-9-]+\\.uc$/;",
+		"replace": "const MIGRATION = /-[a-z0-9-]+\\.uc$/;",
+		"probe": "packages/ci/probes/api-bm-tree.uc",
+		"expect": "a two-digit prefix was never attempted"
+	},
+	{
+		"label": "features() keeping a descriptor that does not name itself - reds api-bm-tree",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc",
+		"find": "\t\tif (type(entry) != 'object' || type(entry.name) != 'string') {",
+		"replace": "\t\tif (type(entry) != 'object') {",
+		"probe": "packages/ci/probes/api-bm-tree.uc",
+		"expect": "features() reads every descriptor that names itself"
+	},
+	{
+		"label": "keys() taking every file in the key directory, not only .pub - reds api-bm-tree",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc",
+		"find": "\t\tif (match(name, /\\.pub$/))",
+		"replace": "\t\tif (match(name, /\\./))",
+		"probe": "packages/ci/probes/api-bm-tree.uc",
+		"expect": "keys() answers full paths, sorted, .pub only"
+	},
+	{
+		"label": "stashDirs naming a staged directory nothing else writes - reds api-bm-tree",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc",
+		"find": "\t\tstaged: PACKAGES_DIR + '/staged'",
+		"replace": "\t\tstaged: PACKAGES_DIR + '/pending'",
+		"probe": "packages/ci/probes/api-bm-tree.uc",
+		"expect": "and staged - the set update_apply has verified but not read back"
+	},
+	{
+		"label": "state.remove building a path out of a name it never checked - reds api-state",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/state.uc",
+		"find": "\tlet path = pathOf('remove', name);\n\n\treturn isRefusal(path) ? path : unlink(path);",
+		"replace": "\treturn unlink(DIR + '/' + name + '.json');",
+		"probe": "packages/ci/probes/api-state.uc",
+		"expect": "AND THE FILE IT WOULD HAVE UNLINKED IS STILL THERE"
+	},
+	{
+		"label": "state.write not making /etc/bm/state - every write on a fresh install ENOENT - reds api-state",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/state.uc",
+		"find": "\tif (ensure() !== true) {\n\t\terr('state.write: ' + DIR + ' is not there and could not be made; nothing was written');\n\n\t\treturn false;\n\t}\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-state.uc",
+		"expect": "AND MADE /etc/bm/state ITSELF, at 0700"
+	},
+	{
+		"label": "state.write answering true for a write that did not land - reds api-state",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/state.uc",
+		"find": "\tif (!isOk(answer)) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/api-state.uc",
+		"expect": "a write whose rename will not happen answers FALSE, not true"
+	},
+	{
+		"label": "state.list handing back whatever order lsdir was in - reds api-state",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/state.uc",
+		"find": "\treturn sort(out);",
+		"replace": "\treturn out;",
+		"probe": "packages/ci/probes/api-state.uc",
+		"expect": "list sorts what lsdir handed it, whatever order that was in"
+	},
+	{
+		"label": "bm_tree.keys handing back whatever order lsdir was in - reds api-bm-tree",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc",
+		"find": "\t\tif (match(name, /\\.pub$/))\n\t\t\tpush(out, KEYS_DIR + '/' + name);\n\t}\n\n\treturn sort(out);",
+		"replace": "\t\tif (match(name, /\\.pub$/))\n\t\t\tpush(out, KEYS_DIR + '/' + name);\n\t}\n\n\treturn out;",
+		"probe": "packages/ci/probes/api-bm-tree.uc",
+		"expect": "keys() sorts what lsdir handed it, whatever order that was in"
+	},
+	{
+		"label": "bm_tree.features ordering by file name rather than by the name a descriptor gives itself - reds api-bm-tree",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc",
+		"find": "\t\tentries: sort(out, (a, b) => (a.name < b.name) ? -1 : ((a.name > b.name) ? 1 : 0)),",
+		"replace": "\t\tentries: out,",
+		"probe": "packages/ci/probes/api-bm-tree.uc",
+		"expect": "features() orders by the name a descriptor gives itself, not by its file name"
+	},
+	{
+		"label": "bm_tree.contract taking an object name with .. in it - reds api-bm-tree",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc",
+		"find": "const OBJECT = /^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*){1,3}$/;",
+		"replace": "const OBJECT = /^[a-z][a-z0-9.]*$/;",
+		"probe": "packages/ci/probes/api-bm-tree.uc",
+		"expect": "AND THE FILE THAT NAME REACHES WAS NEVER READ"
+	},
+	{
+		"label": "bm_tree.features dropping the description again - the key nothing branches on and a person reads - reds api-bm-tree",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc",
+		"find": "\t\t\tdescription: entry.description,",
+		"replace": "\t\t\tdescriptionn: entry.description,",
+		"probe": "packages/ci/probes/api-bm-tree.uc",
+		"expect": "and the description a person reads"
+	},
+	{
+		"label": "the api layer logging a skipped descriptor again - an ERROR line per poll for one stray file, for ever (O76) - reds api-bm-tree",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc",
+		"find": "\t\t\tpush(skipped, name);",
+		"replace": "\t\t\terr('bm_tree.features: ignoring ' + name + ' - no name');",
+		"probe": "packages/ci/probes/api-bm-tree.uc",
+		"expect": "and names both files it skipped, sorted"
+	},
+	{
+		"label": "features() folding an unreadable directory to [] - a router with three packages reports none - reds api-bm-tree",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc",
+		"find": "\treturn (read === null) ? null : read.entries;",
+		"replace": "\treturn (read === null) ? [] : read.entries;",
+		"probe": "packages/ci/probes/api-bm-tree.uc",
+		"expect": "features() is null when the directory will not list, never the [] that reads as \"no features\""
+	},
+	{
+		"label": "state names narrowed back to no underscore - the `wanbind-bmi_...` file of every instance the app named is refused, read and write alike (O110) - reds api-state",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/state.uc",
+		"find": "const NAME = /^[A-Za-z0-9_-]{1,48}$/;",
+		"replace": "const NAME = /^[A-Za-z0-9-]{1,48}$/;",
+		"probe": "packages/ci/probes/api-state.uc",
+		"expect": "an instance the app named bmi_... has a state file"
+	}
+]

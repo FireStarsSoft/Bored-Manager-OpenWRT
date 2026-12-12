@@ -1,0 +1,82 @@
+[
+	{
+		"label": "ui:check refuses an external URL in a built asset (T75: a router LAN may have no route out)",
+		"file": "packages/bm-ui/files/www/bm/index.html",
+		"find": "<title>Bored Manager</title>\n",
+		"replace": "<title>Bored Manager</title>\n    <link rel=\"preconnect\" href=\"https://fonts.example.net\">\n",
+		"probe": "scripts/check-ui.mjs",
+		"expect": "packages/bm-ui/files/www/bm/index.html: carries https://fonts.example.net - a router's LAN may have no route out, so nothing in the bundle may point outside it (design §6b); bundle the resource or drop it"
+	},
+	{
+		"label": "ui:check refuses a one-byte change to the committed bundle (T75: files/www/bm/ is the build, byte for byte)",
+		"file": "packages/bm-ui/files/www/bm/index.html",
+		"find": "<title>Bored Manager</title>",
+		"replace": "<title>Bored Managers</title>",
+		"probe": "scripts/check-ui.mjs",
+		"expect": "packages/bm-ui/files/www/bm/index.html: differs from what the sources build to - run npm run ui:build; a hand edit here is lost at the next build"
+	},
+	{
+		"label": "ui:check refuses a policy that lets inline scripts run (T75: uhttpd sends none, the page carries its own)",
+		"file": "packages/bm-ui/files/www/bm/index.html",
+		"find": "script-src &#39;self&#39;;",
+		"replace": "script-src &#39;self&#39; &#39;unsafe-inline&#39;;",
+		"probe": "scripts/check-ui.mjs",
+		"expect": "packages/bm-ui/files/www/bm/index.html: its policy lets scripts come from 'self' 'unsafe-inline' - 'self' alone, no 'unsafe-inline', no 'unsafe-eval'"
+	},
+	{
+		"label": "ui:check refuses a sentence the catalogue has no key for (T75: t() literals = vi.json keys; re-aimed at T77, which retired Home.tsx; T82 dropped the file and line from the expect, which moved when the dialog grew)",
+		"file": "packages/bm-ui/src/pages/SignInDialog.tsx",
+		"find": "{t('Sign out instead')}",
+		"replace": "{t('Sign out instead now')}",
+		"probe": "scripts/check-ui.mjs",
+		"expect": "marks \"Sign out instead now\", which packages/bm-ui/src/i18n/vi.json has no key for - run npm run ui:i18n"
+	},
+	{
+		"label": "ui:check refuses a catalogue key no source marks any more (T75: the tie holds both ways)",
+		"file": "packages/bm-ui/src/i18n/vi.json",
+		"find": "\t\"Asking the router…\": \"Đang hỏi router…\",\n",
+		"replace": "\t\"Asking the router…\": \"Đang hỏi router…\",\n\t\"Asking the router, again…\": \"\",\n",
+		"probe": "scripts/check-ui.mjs",
+		"expect": "packages/bm-ui/src/i18n/vi.json: has \"Asking the router, again…\", which no source marks any more - run npm run ui:i18n to drop it"
+	},
+	{
+		"label": "ui:check holds the entry chunk to its budget (T75: uhttpd serves no gzip, so the budget is the bytes sent)",
+		"file": "scripts/check-ui.mjs",
+		"find": "export const ENTRY_BUDGET = 600 * 1024",
+		"replace": "export const ENTRY_BUDGET = 100 * 1024",
+		"probe": "scripts/check-ui.mjs",
+		"expect": "budget - load pages and Recharts lazily (design §6b)"
+	},
+	{
+		"label": "ui:check refuses a tokens.css colour that drifted from design-tokens.json (T76: check 6, the design system is the gate)",
+		"file": "packages/bm-ui/src/styles/tokens.css",
+		"find": "  --overlay: #0d1520;\n",
+		"replace": "  --overlay: #0d1521;\n",
+		"probe": "scripts/check-ui.mjs",
+		"expect": "packages/bm-ui/src/styles/tokens.css: :root --overlay is #0d1521, design-tokens.json says #0d1520"
+	},
+	{
+		"label": "ui:check refuses a colour in tokens.css that design-tokens.json does not name (T76: a new token is written in design-tokens.json first)",
+		"file": "packages/bm-ui/src/styles/tokens.css",
+		"find": "  --overlay: #000000;\n",
+		"replace": "  --overlay: #000000;\n  --glow: #ff00ff;\n",
+		"probe": "scripts/check-ui.mjs",
+		"expect": "packages/bm-ui/src/styles/tokens.css: .dark --glow is a colour design-tokens.json does not name - add it to design-tokens.json first"
+	},
+	{
+		"label": "ui:check refuses a URL out of the router in a built chunk once no harmless prefix covers it - Redux's minified error inside Recharts (T77)",
+		"file": "scripts/check-ui.mjs",
+		"find": "  { prefix: 'https://redux.js.org/Errors?code=', why: \"Redux's minified error message (inside Recharts) names the page that explains it; the text is shown, nothing is loaded\" },\n",
+		"replace": "",
+		"probe": "scripts/check-ui.mjs",
+		"expect": "a router's LAN may have no route out, so nothing in the bundle may point outside it (design §6b); bundle the resource or drop it"
+	},
+	{
+		"label": "ui:check lets a sentence with no Vietnamese ship - it shows in English on a Vietnamese page (T81: the warning became a failure)",
+		"file": "packages/bm-ui/src/i18n/vi.json",
+		"find": "\t\"Ask again\": \"Hỏi lại\",\n",
+		"replace": "\t\"Ask again\": \"\",\n",
+		"probe": "scripts/check-ui.mjs",
+		"expect": "packages/bm-ui/src/i18n/vi.json: 1 sentence(s) have no Vietnamese yet and show in English: \"Ask again\""
+	}
+]

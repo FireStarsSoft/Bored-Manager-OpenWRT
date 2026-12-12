@@ -1,0 +1,202 @@
+[
+	{
+		"label": "gen.json.retired names a method the contract still carries - a verb could be declared retired while it is still published, and the 2.5.0 anchor checks would wave it through (T84)",
+		"file": "packages/contract/gen.json",
+		"find": "\"install_packages\",",
+		"replace": "\"install_packages\",\n\t\t\t\"info\",",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "retired names bm.agent info, but packages/contract/bm.agent.json still carries it"
+	},
+	{
+		"label": "check-contract refuses a 2.5.0 reply key rename in the re-recordable anchor",
+		"file": "packages/contract/baseline/2.5.0-replies.json",
+		"find": "\t\t\t\t\"bindingsMaintained\",",
+		"replace": "\t\t\t\t\"bindingsKept\",",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "no longer records reply key \"bindingsMaintained\", which baseline/2.5.0-replies.frozen.json freezes for 2.5.0"
+	},
+	{
+		"label": "check-contract refuses a duplicate key paying for a deletion in the anchor's count",
+		"file": "packages/contract/baseline/2.5.0-replies.json",
+		"find": "\t\t\t\t\"ceiling\",\n\t\t\t\t\"constants\",",
+		"replace": "\t\t\t\t\"constants\",\n\t\t\t\t\"constants\",",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "lists \"constants\" more than once in \"keys\" - a recorded reply is a set of names"
+	},
+	{
+		"label": "check-contract reads bm.wanbind's generated method table whatever whitespace indents an entry (T64: bm.wanbind is methods-enabled, so its own table is methods_gen.uc, not service.uc's literal export const methods = { } any more)",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/methods_gen.uc",
+		"find": "export const methods = {",
+		"replace": "export const methods = {\n  secret_drain: { args: {}, access: 'none', controller: 'x', guard: 'never' },",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "publishes bm.wanbind secret_drain, which packages/contract/bm.wanbind.json does not carry"
+	},
+	{
+		"label": "a contract that lies about an argument's type is still refused once no object is left on the LEGACY road - planted into bm.wanbind, whose method( templates were the last ones check 2 read until T64 turned gen.json.methods on for it; from then on the type lives only in the generated view/methods_gen.uc, and check 1's regeneration diff is the guard D174 names for it",
+		"file": "packages/contract/bm.wanbind.json",
+		"find": "\t\t\t\t\"limit\": \"int\",\n\t\t\t\t\"offset\": \"int\",\n\t\t\t\t\"include_reserved\": \"bool\"",
+		"replace": "\t\t\t\t\"limit\": \"string\",\n\t\t\t\t\"offset\": \"int\",\n\t\t\t\t\"include_reserved\": \"bool\"",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/methods_gen.uc: does not match what scripts/gen-contract.mjs emits from packages/contract/"
+	},
+	{
+		"label": "check-contract refuses an exec grant added to the shipped rpcd ACL",
+		"file": "packages/bm-ui/files/usr/share/rpcd/acl.d/bm-ui.json",
+		"find": "\t\t\"read\": {\n\t\t\t\"ubus\": {",
+		"replace": "\t\t\"read\": {\n\t\t\t\"file\": { \"/bin/sh\": [ \"exec\" ] },\n\t\t\t\"ubus\": {",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "grants \"file\", which is not \"ubus\" or \"uci\" - an exec/file/network grant here is a door this contract never describes"
+	},
+	{
+		"label": "check-contract refuses a second top-level ACL group beside bm-ui",
+		"file": "packages/bm-ui/files/usr/share/rpcd/acl.d/bm-ui.json",
+		"find": "{\n\t\"bm-ui\": {",
+		"replace": "{\n\t\"bm-ui-extra\": { \"description\": \"anything\", \"write\": { \"uci\": [ \"*\" ] } },\n\t\"bm-ui\": {",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "has a top-level ACL group \"bm-ui-extra\""
+	},
+	{
+		"label": "check-contract refuses a contract method the daemon does not publish",
+		"file": "packages/contract/bm.wanbind.json",
+		"find": "\t\t\"lease\": {",
+		"replace": "\t\t\"ghost_method\": {\n\t\t\t\"access\": \"none\",\n\t\t\t\"since\": 1,\n\t\t\t\"ui\": false,\n\t\t\t\"app\": false,\n\t\t\t\"guard\": \"never\",\n\t\t\t\"args\": {},\n\t\t\t\"required\": [],\n\t\t\t\"requiredOneOf\": [],\n\t\t\t\"reply\": { \"ok\": \"bool\" },\n\t\t\t\"controller\": \"pending:bm.wanbind.ctl.ghost\"\n\t\t},\n\t\t\"lease\": {",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "carries bm.wanbind ghost_method, which packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/methods_gen.uc does not publish"
+	},
+	{
+		"label": "check-contract refuses a hand-edited generated file (the drift diff)",
+		"file": "openwrt/main/agent/contract/bm-wanbind.replies.gen.ts",
+		"find": "/** `bm.wanbind info` reply - union of every branch's keys; every key optional because the contract does not record which branch contributes which (README.md \"reply\"). */",
+		"replace": "/** hand-edited, which is the whole point of the drift diff */",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "openwrt/main/agent/contract/bm-wanbind.replies.gen.ts"
+	},
+	{
+		"label": "check-contract refuses a pending: controller reintroduced into a methods-enabled object (D174)",
+		"file": "packages/contract/bm.agent.json",
+		"find": "\t\t\t\"controller\": \"bm.agent.ctl.info.info\",",
+		"replace": "\t\t\t\"controller\": \"pending:bm.agent.ctl.info.info\",",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "method info controller is still \"pending:bm.agent.ctl.info.info\" - gen.json.methods enables bm.agent, so a placeholder can no longer stand in for it"
+	},
+	{
+		"label": "check-contract refuses a methods-enabled object's controller export gone missing (D174)",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc",
+		"find": "export function info() {",
+		"replace": "export function infoRenamed() {",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "method info controller \"bm.agent.ctl.info.info\" - packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc does not export info"
+	},
+	{
+		"label": "gen.json.retired names something that is not a contract object - a typo in the object name would silently retire nothing and the anchor checks would fail for every method of the object that was meant (T84)",
+		"file": "packages/contract/gen.json",
+		"find": "\"bm.agent\": [\n\t\t\t\"install_packages\"",
+		"replace": "\"bm.nope\": [\n\t\t\t\"install_packages\"",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "retired names \"bm.nope\", which is not one of the contract objects"
+	},
+	{
+		"label": "gen-contract refuses a `when` condition naming zero or two kinds at once (O06)",
+		"file": "packages/contract/bm.agent.json",
+		"find": "\t\t\t\t\"guard\": \"string\"\n\t\t\t},\n\t\t\t\"required\": [],\n\t\t\t\"requiredOneOf\": [],",
+		"replace": "\t\t\t\t\"guard\": \"string\"\n\t\t\t},\n\t\t\t\"required\": [],\n\t\t\t\"requiredOneOf\": [],\n\t\t\t\"when\": {\n\t\t\t\t\"conntrack_max\": { \"requiredIf\": { \"arg\": \"flow_offload\", \"equals\": true }, \"excludes\": [\"gc_thresh1\"] }\n\t\t\t},",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "method tune_set when.conntrack_max names 2 condition kind(s) (requiredIf, excludes) - exactly one of requiredIf or excludes is required"
+	},
+	{
+		"label": "gen-contract refuses a `when` requiredIf.router outside the closed list (O06)",
+		"file": "packages/contract/bm.agent.json",
+		"find": "\t\t\t\t\"guard\": \"string\"\n\t\t\t},\n\t\t\t\"required\": [],\n\t\t\t\"requiredOneOf\": [],",
+		"replace": "\t\t\t\t\"guard\": \"string\"\n\t\t\t},\n\t\t\t\"required\": [],\n\t\t\t\"requiredOneOf\": [],\n\t\t\t\"when\": {\n\t\t\t\t\"conntrack_max\": { \"requiredIf\": { \"router\": \"bogus_fact\" } }\n\t\t\t},",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "when.conntrack_max.requiredIf.router is \"bogus_fact\", not one of the closed list (instances>1)"
+	},
+	{
+		"label": "gen-contract refuses a `when` key naming an arg that is not in that method's args (O06)",
+		"file": "packages/contract/bm.agent.json",
+		"find": "\t\t\t\t\"guard\": \"string\"\n\t\t\t},\n\t\t\t\"required\": [],\n\t\t\t\"requiredOneOf\": [],",
+		"replace": "\t\t\t\t\"guard\": \"string\"\n\t\t\t},\n\t\t\t\"required\": [],\n\t\t\t\"requiredOneOf\": [],\n\t\t\t\"when\": {\n\t\t\t\t\"nonexistent_arg\": { \"excludes\": [\"gc_thresh1\"] }\n\t\t\t},",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "method tune_set when names \"nonexistent_arg\", which is not one of its args"
+	},
+	{
+		"label": "check-contract's methods-emitter orphan rule is file-scoped, not directory-scoped (D174 follow-up)",
+		"file": "packages/contract/gen.json",
+		"find": "\"methods\": [\n\t\t\"bm.agent\",\n\t\t\"bm.pppoe\",\n\t\t\"bm.wanbind\"\n\t],",
+		"replace": "\"methods\": [\n\t\t\"bm.pppoe\",\n\t\t\"bm.wanbind\"\n\t],",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/methods_gen.uc: sits where scripts/gen-contract.mjs would write bm.agent's methods table, but packages/contract/gen.json does not enable the methods emitter for bm.agent"
+	},
+	{
+		"label": "check-contract refuses a contract that has fallen behind a recorded bm.agent reply key (O85, check 4c)",
+		"file": "packages/contract/bm.agent.json",
+		"find": "\t\t\t\t\"reason\": \"string\",\n\t\t\t\t\"slug\": \"string\"",
+		"replace": "\t\t\t\t\"reason\": \"string\"",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "bm.agent guard_cancel answered \"slug\" (O85's reply-recording fixture), which packages/contract/bm.agent.json does not list in its reply map for that method"
+	},
+	{
+		"label": "check-contract refuses a `when` recording that names a condition deleted from the contract (O06, check 9)",
+		"file": "packages/contract/bm.wanbind.json",
+		"find": "\t\t\t\"when\": {\n\t\t\t\t\"ip\": {\n\t\t\t\t\t\"excludes\": [\n\t\t\t\t\t\t\"mac\"\n\t\t\t\t\t]\n\t\t\t\t}\n\t\t\t},\n",
+		"replace": "",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "packages/ci/fixtures/contract-when.json: records \"bm.wanbind bind ip\", which names no \"when\" entry in any contract"
+	},
+	{
+		"label": "check-contract refuses a bm.pppoe windowed reply key the contract stops declaring - the paging road had no reply-key record of any kind until T52, so dropping \"filtered\" passed every gate (O104)",
+		"file": "packages/contract/bm.pppoe.json",
+		"find": "\t\t\t\t\"filtered\": \"int\",\n\t\t\t\t\"sort\": \"string\",\n\t\t\t\t\"capped\": \"bool\",",
+		"replace": "\t\t\t\t\"sort\": \"string\",\n\t\t\t\t\"capped\": \"bool\",",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "bm.pppoe sessions answered \"filtered\" (O104's reply-recording fixture)"
+	},
+	{
+		"label": "check 8 refuses a ui:true grant no router UI source references (T75, the ACL <-> usage tie, read statically; re-aimed at T77, whose Overview reads bm.agent stats for real)",
+		"file": "packages/contract/bm.agent.json",
+		"find": "\"config_show\": {\n\t\t\t\"access\": \"read\",\n\t\t\t\"since\": 3,\n\t\t\t\"ui\": false,",
+		"replace": "\"config_show\": {\n\t\t\t\"access\": \"read\",\n\t\t\t\"since\": 3,\n\t\t\t\"ui\": true,",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "bm.agent config_show is ui:true, so the generated ACL grants it, but no router UI source references its client function - set ui:false, or add the page that calls it"
+	},
+	{
+		"label": "check 8 refuses a reference the generated ACL does not cover (T75; re-aimed at T77, which retired Home.tsx) - app/agent.ts names agent.configShow, which the contract keeps ui:false",
+		"file": "packages/bm-ui/src/app/agent.ts",
+		"find": "export function refreshAgent(): Promise<void> {\n",
+		"replace": "export function refreshAgent(): Promise<void> {\n  void agent.configShow\n",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "references bm.agent config_show (agent.configShow), but packages/contract/bm.agent.json says ui:false - the generated ACL does not grant it, so rpcd refuses the call (-32002); set ui:true and regenerate"
+	},
+	{
+		"label": "check 2b's ui-gated rule refuses a hand-added grant for a ui:false method once gen.json.acl is on",
+		"file": "packages/bm-ui/files/usr/share/rpcd/acl.d/bm-ui.json",
+		"find": "\"bm.agent\": [\n\t\t\t\t\t\"info\",\n",
+		"replace": "\"bm.agent\": [\n\t\t\t\t\t\"info\",\n\t\t\t\t\t\"config_show\",\n",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "grants bm.agent config_show in its \"read\" bucket, but packages/contract/bm.agent.json says ui:false - gen.json.acl generates the ACL from ui:true methods only, so this grant should not exist"
+	},
+	{
+		"label": "check 2's rpcd-script road (T74) reads bm.status's real method names off bm_status.uc's own return object, not a daemon table",
+		"file": "packages/bm-ui/files/usr/share/rpcd/ucode/bm_status.uc",
+		"find": "\t\tinfo: { call: () => info() },",
+		"replace": "\t\tinfos: { call: () => info() },",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "publishes bm.status infos, which packages/contract/bm.status.json does not carry"
+	},
+	{
+		"label": "check 5 refuses a named 2.5.0 control that is ui:true while NOT_DRAWN_YET still lists it (T75: the list only shrinks; re-aimed at T77, whose Scaling section drew tune_get for real, at T78, whose pools page drew bm.pppoe reconcile, and at T80, whose monitor drew the last three - a stale row planted back into the empty list)",
+		"file": "scripts/check-contract.mjs",
+		"find": "const NOT_DRAWN_YET = new Map([])\n",
+		"replace": "const NOT_DRAWN_YET = new Map([\n  ['bm.wanbind reconcile', 'T80']\n])\n",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "says ui:true - its page draws it now, so delete the row"
+	},
+	{
+		"label": "check 7 refuses an enum label the router UI catalogue has no key for (T75: vi.json replaced bm.pot/bm.po)",
+		"file": "packages/bm-ui/src/i18n/vi.json",
+		"find": "\t\"Start all\": \"Chạy tất cả\",\n",
+		"replace": "",
+		"probe": "scripts/check-contract.mjs",
+		"expect": "has no key \"Start all\" - packages/contract/enums.json poolAction.up's label, which vocab.gen.ts marks for the catalogue; run npm run ui:i18n to add it"
+	}
+]

@@ -1,0 +1,31 @@
+{
+	"bmctl info --json": [
+		"apiVersion",
+		"arch",
+		"backend",
+		"contractRev",
+		"dataSchema",
+		"enabled",
+		"features",
+		"featuresRead",
+		"guard",
+		"guardPolicy",
+		"interfaces",
+		"lastUpdate",
+		"limits",
+		"methods",
+		"name",
+		"native",
+		"provides",
+		"release",
+		"schema",
+		"service",
+		"started",
+		"updateUrl",
+		"uptime"
+	],
+	"bmctl version --json": [
+		"apiVersion",
+		"release"
+	]
+}

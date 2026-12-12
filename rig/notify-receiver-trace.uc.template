@@ -1,0 +1,212 @@
+// TEMPORARY DIAGNOSTIC VARIANT ONLY; no RPC, policy clocks or business catches.
+import * as fs from 'fs';
+import * as loop from 'uloop';
+const PINS = { base: '@BASE_SHA@', variant: '@VARIANT_SHA@', template: '@TEMPLATE_SHA@' };
+const RECEIVER_ROOT = @RECEIVER_ROOT@;
+const LIMITS = { records: 8192, bytes: 8388608, recordBytes: 65536, seconds: 10 };
+let writer = null, attempted = false, timer = null;
+
+function mono(one) { return type(one) == 'array' && length(one) == 2 &&
+ type(one[0]) == 'int' && one[0] >= 0 && type(one[1]) == 'int' && one[1] >= 0 && one[1] < 1000000000; }
+function elapsed(a, b) { return (a[0]-b[0])*1000000000+a[1]-b[1]; }
+function bounded(value) {
+ let nodes=0, bytes=0;
+ function walk(v, depth) {
+  if (++nodes > 4096 || depth > 8 || bytes > LIMITS.recordBytes) return false;
+  if (type(v) == 'string') bytes += 2+length(v)*6;
+  else if (type(v) in [ 'array', 'object' ]) {
+   bytes+=2; for (let k, one in v) {
+    bytes++; if (type(v)=='object') { if (!walk(k,depth+1)) return false; bytes++; }
+    if (!walk(one,depth+1)) return false;
+   }
+  } else if (v===null || type(v) in [ 'int', 'bool' ]) bytes+=64;
+  else if (type(v)=='double' && v==v && v-v==0) bytes+=64;
+  else return false;
+  return bytes<=LIMITS.recordBytes;
+ }
+ return walk(value,0);
+}
+
+// Pure production sink; tests inject only I/O and run the exact generated hooks.
+export function make(io, given) {
+ let limits={...LIMITS};
+ for (let k in (given || {})) {
+  if (!(k in limits) || type(given[k])!='int' || given[k]<1 || given[k]>limits[k]) die('receiver limits');
+  limits[k]=given[k];
+ }
+ let stack=[], occurrence=0, call=0, last=null;
+ let meta={schema:1,diagnostic:true,acceptance:false,runId:io.runId,pins:PINS,generation:io.generation,
+  clock:'CLOCK_MONOTONIC',limits:limits,state:'prepared',complete:false,beganMono:null,endedMono:null,
+  attempted:0,stored:0,bytes:0,errors:[],outstanding:0};
+ function publish() { if (io.status(meta)!==true) die('receiver status write'); }
+ function failure(reason) {
+  meta.complete=false; meta.state='capture-error'; meta.outstanding=length(stack);
+  if (length(meta.errors)<8) push(meta.errors,substr(''+reason,0,256));
+  try { io.close(); } catch (e) {}
+  try { publish(); } catch (e) {}
+ }
+ function now() {
+  let n=io.clock(); if (!mono(n) || (last && elapsed(n,last)<0)) die('receiver monotonic clock');
+  last=n; return n;
+ }
+ function write(row) {
+  if (!bounded(row)) die('receiver record structure cap');
+  let line=sprintf('%J\n',row);
+  if (length(line)>limits.recordBytes || meta.bytes+length(line)>limits.bytes) die('receiver bytes cap');
+  if (io.write(line)!==true) die('receiver record write'); meta.bytes+=length(line);
+ }
+ function arm() {
+  if (meta.state!='prepared') return false;
+  try {
+   if (io.guard()!==true) die('receiver identity/source/control drift');
+   meta.beganMono=now(); meta.state='active';
+   write({kind:'header',schema:1,runId:io.runId,pins:PINS,generation:io.generation,
+    clock:meta.clock,limits:limits,mono:meta.beganMono,scope:'all actual callbacks; callback-to-fold only'});
+   publish(); return true;
+  } catch(e) { failure(e); return false; }
+ }
+ function seal(n) {
+  meta.endedMono=n; meta.outstanding=length(stack);
+  if (meta.outstanding || elapsed(n,meta.beganMono)>15000000000) die('receiver outstanding/late window');
+  write({kind:'footer',schema:1,runId:io.runId,pins:PINS,generation:io.generation,mono:n,
+   attempted:meta.attempted,stored:meta.stored,complete:true,outstanding:0,errors:[]});
+  if (io.close()!==true) die('receiver close'); meta.state='window-end'; meta.complete=true; publish();
+ }
+ function poll() {
+  try {
+   if (meta.state=='prepared') { if (io.armed()===true) arm(); return; }
+   if (meta.state!='active') return;
+   if (io.guard()!==true) die('receiver identity/source/control drift');
+   let n=now(); if (elapsed(n,meta.beganMono)>=limits.seconds*1000000000) seal(n);
+  } catch(e) { failure(e); }
+ }
+ function emit(stage,phase,ticket,payload) {
+  if (io.guard()!==true) die('receiver identity/source/control drift');
+  let n=now(); if (elapsed(n,meta.beganMono)>=limits.seconds*1000000000) die('receiver stage beyond window');
+  meta.attempted++; if (meta.attempted>limits.records-2) die('receiver record count cap');
+  write({kind:'stage',sequence:meta.attempted,mono:n,stage:stage,phase:phase,
+   token:ticket.token,call:ticket.call,parent:ticket.parent,payload:payload});
+  meta.stored++; meta.outstanding=length(stack); publish();
+ }
+ function enter(stage,payload) {
+  try {
+   poll(); if (meta.state!='active') return null;
+   if (stage=='callback') {
+    if (length(stack)) die('receiver prior business exception/outstanding callback');
+    occurrence++;
+    if (type(payload) in ['object','resource']) payload={type:payload.type,data:payload.data,info:payload.info};
+    else payload={invalidType:type(payload)};
+   } else if (!length(stack)) return null; // dump/audit folds are not callbacks.
+   if (length(stack)>=16) die('receiver stack cap');
+   let ticket={token:occurrence,call:++call,stage:stage,parent:length(stack)?stack[length(stack)-1].call:null};
+   push(stack,ticket); emit(stage,'enter',ticket,payload); return ticket;
+  } catch(e) { failure(e); return null; }
+ }
+ function leave(ticket,value) {
+  try {
+   if (ticket && meta.state=='active') {
+    if (!length(stack) || stack[length(stack)-1]!==ticket) die('receiver stack mismatch');
+    emit(ticket.stage,'exit',ticket,{value:value}); pop(stack); meta.outstanding=length(stack); publish();
+   }
+  } catch(e) { failure(e); }
+  return value; // business result was evaluated exactly once BEFORE this call.
+ }
+ function note(ticket,kind,payload) {
+  try { if (ticket && meta.state=='active') emit(ticket.stage,kind,ticket,payload); }
+  catch(e) { failure(e); }
+ }
+ try { publish(); } catch(e) { failure(e); }
+ return {arm:arm,poll:poll,enter:enter,leave:leave,note:note,status:()=>({...meta}),fail:failure};
+};
+
+// Called only by the explicitly generated three-receiver variant.
+export function validateAllArm(roles) {
+ if (type(roles)!='object' || length(keys(roles))!=3) die('receiver exact three roles');
+ let pids={};
+ for (let name in ['agent','pppoe','wanbind']) {
+  let one=roles[name];
+  if (type(one)!='object' || length(keys(one))!=2 || type(one.pid)!='int' || one.pid<1 ||
+   type(one.startTicks)!='string' || !match(one.startTicks,/^[0-9]+$/) || pids[''+one.pid]) die('receiver three generations');
+  pids[''+one.pid]=true;
+ }
+ return true;
+};
+
+function identity(path,kind,mode,old) {
+ let s=fs.lstat(path);
+ if (!s || s.type!=kind || s.uid!=0 || s.mode!=mode || (kind=='file' && s.nlink!=1)) return null;
+ if (old && (s.inode!=old.inode || sprintf('%J',s.dev)!=sprintf('%J',old.dev))) return null;
+ return s;
+}
+export function openOwned() {
+ let root=RECEIVER_ROOT===null ? getenv('BM_NOTIFY_RECEIVER_ROOT') : RECEIVER_ROOT;
+ if (!root) return null; // default product has no environment/diagnostic helper.
+ if (!match(root,/^\/tmp\/bm-rig-transition-[0-9]+\/notify-receiver$/)) die('receiver root');
+ let tmp=fs.lstat('/tmp');
+ let parent=substr(root,0,length(root)-length('/notify-receiver'));
+ if (!tmp || tmp.type!='directory' || tmp.uid!=0 || !identity(parent,'directory',0o700,null)) die('receiver parent ownership');
+ let dir=identity(root,'directory',0o700,null), control=root+'/control.json';
+ let ctrl=identity(control,'file',0o600,null), raw=fs.readfile(control,16385);
+ if (!dir || !ctrl || !raw || length(raw)>16384) die('receiver control ownership/size');
+ let c=json(raw), boot=trim(fs.readfile('/proc/sys/kernel/random/boot_id',64)||'');
+ let proc=fs.readfile('/proc/self/stat',8192)||'', cut=rindex(proc,') ');
+ let pid=int(split(proc,' ')[0]), fields=cut>=0?split(substr(proc,cut+2),' '):[], start=fields[19];
+ let argv=split(fs.readfile('/proc/self/cmdline',512)||'','\x00'), role=null;
+ for (let name,daemon in {pppoe:'pppoed.uc',wanbind:'wanbindd.uc'})
+  if (sprintf('%J',argv)==sprintf('%J',['/usr/bin/ucode','-R','-S','/usr/share/bm/'+daemon,''])) role=name;
+ if (!role || trim(fs.readfile('/proc/sys/kernel/hostname',128)||'')!='bm-scale-s500' ||
+  !match(fs.readfile('/proc/self/status',8192)||'',/\nUid:\s+0\s+0\s+0\s+0\n/) ||
+  !match(boot,/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/) ||
+  pid<1 || !match(start||'',/^[0-9]+$/) || !match(c.runId||'',/^[0-9a-f]{32}$/) ||
+  c.schema!==1 || c.bootId!=boot || c.baseSha256!=PINS.base || c.variantSha256!=PINS.variant || c.templateSha256!=PINS.template)
+  die('receiver root/boot/PID/source/run identity');
+ let stem=root+'/'+role+'-'+pid+'-'+start, data=stem+'.jsonl', status=stem+'.status.json';
+ if (fs.lstat(data) || fs.lstat(status)) die('receiver generation collision');
+ let fd=fs.open(data,'wx',0o600), file=identity(data,'file',0o600,null), statusPin=null, armPin=null, armRaw=null;
+ if (!fd || !file) die('receiver sink open');
+ let generation={bootId:boot,pid:pid,startTicks:start,role:role,argv:argv};
+ function guard() {
+  return identity(root,'directory',0o700,dir) && identity(control,'file',0o600,ctrl) && fs.readfile(control,16385)==raw &&
+   identity(data,'file',0o600,file) && trim(fs.readfile('/proc/sys/kernel/random/boot_id',64)||'')==boot &&
+   (!armPin || (identity(root+'/arm.json','file',0o600,armPin) && fs.readfile(root+'/arm.json',16385)==armRaw)) ? true:false;
+ }
+ return {runId:c.runId,generation:generation,clock:()=>clock(true),guard:guard,
+  armed:function() {
+   let path=root+'/arm.json'; if (!fs.lstat(path)) return false;
+   armPin=identity(path,'file',0o600,null); armRaw=fs.readfile(path,16385);
+   if (!armPin || !armRaw || length(armRaw)>16384) die('receiver arm ownership/size');
+   let arm=json(armRaw), who=arm.roles?.[role];
+   if (arm.schema!==1 || arm.runId!=c.runId || arm.bootId!=boot || arm.variantSha256!=PINS.variant ||
+    arm.seconds!==10 || who?.pid!==pid || who?.startTicks!==start) die('receiver arm generation');
+   return true;
+  },
+  write:line=>guard() && fd.write(line)==length(line) && fd.flush()===true,
+  close:()=>fd.close()===true,
+  status:function(meta) {
+   if (!guard() || (statusPin && !identity(status,'file',0o600,statusPin))) return false;
+   let tmp=stem+'.status.tmp', line=sprintf('%J\n',meta);
+   if (length(line)>16384 || fs.lstat(tmp)) return false;
+   let out=fs.open(tmp,'wx',0o600); if (!out) return false;
+   let ok=out.write(line)==length(line) && out.flush()===true, closed=out.close();
+   if (!ok || closed!==true || !identity(tmp,'file',0o600,null) || !fs.rename(tmp,status)) return false;
+   statusPin=identity(status,'file',0o600,null); return statusPin!==null;
+  }};
+};
+
+export function prepare() {
+ if (attempted) return;
+ attempted=true;
+ try {
+  let io=openOwned(); if (!io) return;
+  writer=make(io);
+  timer=loop.timer(100,function() {
+   writer.poll();
+   if (writer.status().state in ['prepared','active'] && timer.set(100)!==true) writer.fail('receiver timer rearm');
+  });
+  if (!timer) writer.fail('receiver timer open');
+ } catch(e) { try { if (writer) writer.fail(e); warn('receiver capture initialization failed\n'); } catch(ignored) {} }
+};
+export function useProbe(io,limits) { attempted=true; writer=make(io,limits); return writer; };
+export function enter(stage,payload) { try { prepare(); return writer?writer.enter(stage,payload):null; } catch(e) { return null; } };
+export function leave(ticket,value) { try { if (writer) writer.leave(ticket,value); } catch(e) {} return value; };
+export function note(ticket,kind,payload) { try { if (writer) writer.note(ticket,kind,payload); } catch(e) {} };

@@ -22,7 +22,11 @@
 import type { ValueBadge } from '@shared/module-ui'
 import type { AgentCapability } from '../probe'
 import { agentAtLeast, CAPACITY_AGENT_RELEASE, type RawCapacity, type RawCapacityFinding } from '../agent'
+import type { AgentRecords } from '../agent/contract'
 import { BADGE, badge } from '../badges'
+import { fixArgs, isFixKind } from './fix-args'
+import { supportView } from './support'
+import { nativeView } from './native'
 import type {
   CapacityFinding,
   CapacityFixKind,
@@ -54,21 +58,7 @@ const FIELDS = {
   issues: 'issues'
 } as const
 
-const FIX_KINDS: ReadonlySet<string> = new Set<CapacityFixKind>([
-  'tune_set',
-  'wanbind_reconcile',
-  'wanbind_settings_set',
-  'wanbind_instance_set',
-  'pool_reconcile'
-])
 
-/** `bm.tune`'s own bounds, mirrored so a bad figure is refused before it travels. */
-const TUNE_BOUNDS: Readonly<Record<string, { min: number; max: number }>> = {
-  conntrack_max: { min: 16_384, max: 4_194_304 },
-  gc_thresh1: { min: 128, max: 1_048_576 },
-  gc_thresh2: { min: 128, max: 1_048_576 },
-  gc_thresh3: { min: 128, max: 1_048_576 }
-}
 
 const STABILITY_LABEL: Readonly<Record<StabilityLevel, string>> = {
   unknown: 'not enough is known',
@@ -96,8 +86,9 @@ function bytes(kb: unknown): number | null {
   return value === null ? null : value * 1024
 }
 
-function decimal(value: unknown): number {
-  return typeof value === 'number' && Number.isFinite(value) ? value : 0
+/** `figure` without the truncation, for the load average. */
+function decimal(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null
 }
 
 /** `true`/`false`/`null` as three words, because the third is a real answer. */
@@ -131,59 +122,6 @@ function stabilityOf(value: unknown): StabilityLevel {
   return 'unknown'
 }
 
-/**
- * Whether a fix's arguments are ones its kind is allowed to carry.
- *
- * The allowlist is per kind rather than per key, because the kinds are not
- * interchangeable: `wanbind_settings_set` may carry exactly one setting and
- * `wanbind_instance_set` may carry exactly one instance's raise. A reply that
- * asked for `enabled: false` under a settings fix would be asking this module
- * to switch the daemon off through a button labelled "fix".
- */
-function fixArgs(
-  kind: CapacityFixKind,
-  args: Record<string, unknown>,
-  instances: ReadonlySet<string>
-): Record<string, string | number | boolean> | null {
-  if (kind === 'wanbind_reconcile' || kind === 'pool_reconcile') return {}
-
-  if (kind === 'wanbind_settings_set') {
-    if (args.lan_local !== true) return null
-    if (Object.keys(args).length !== 1) return null
-    return { lan_local: true }
-  }
-
-  if (kind === 'wanbind_instance_set') {
-    const id = text(args.id)
-    if (!id || args.raise_dhcp_limits !== true) return null
-    if (Object.keys(args).length !== 2) return null
-    // Named in this same report, or it is an instance this module cannot see -
-    // and a button that writes to one it cannot see is a button nobody can
-    // check before pressing.
-    if (!instances.has(id)) return null
-    return { id, raise_dhcp_limits: true }
-  }
-
-  const out: Record<string, string | number | boolean> = {}
-
-  for (const [key, value] of Object.entries(args)) {
-    if (key === 'flow_offload') {
-      if (value !== true) return null
-      out.flow_offload = true
-      continue
-    }
-
-    const bounds = TUNE_BOUNDS[key]
-    if (!bounds) return null
-
-    const number = figure(value)
-    if (number === null || number < bounds.min || number > bounds.max) return null
-    out[key] = number
-  }
-
-  return Object.keys(out).length > 0 ? out : null
-}
-
 function findingRows(
   raw: RawCapacityFinding[] | undefined,
   fixable: ReadonlySet<string>
@@ -211,6 +149,7 @@ function findingRows(
 }
 
 /** Nothing has been asked yet, which is not the same as a router that cannot answer. */
+
 export function emptyCapacitySnapshot(): CapacitySnapshot {
   return {
     state: 'unknown',
@@ -219,6 +158,8 @@ export function emptyCapacitySnapshot(): CapacitySnapshot {
     estimate: true,
     reason: '',
     agentRelease: '',
+    support: supportView(),
+    native: nativeView(),
     summary: {
       stability: '',
       reason: '',
@@ -241,9 +182,9 @@ export function emptyCapacitySnapshot(): CapacitySnapshot {
       flashTotal: null,
       flashFree: null,
       nicCount: null,
-      load1: 0,
-      load5: 0,
-      load15: 0
+      load1: null,
+      load5: null,
+      load15: null
     },
     software: {
       release: '',
@@ -267,9 +208,9 @@ export function emptyCapacitySnapshot(): CapacitySnapshot {
       instances: 0,
       pools: 0,
       clients: 0,
-      sessionsUp: 0,
-      bound: 0,
-      leases: 0,
+      sessionsUp: null,
+      bound: null,
+      leases: null,
       wanbind: '',
       pppoe: ''
     },
@@ -378,13 +319,13 @@ export function normalizeCapacity(
   capability: AgentCapability
 ): CapacitySnapshot {
   const out = emptyCapacitySnapshot()
-  const hardware = raw.hardware ?? {}
-  const software = raw.software ?? {}
-  const load = raw.load ?? {}
-  const configured = load.configured ?? {}
-  const live = load.live ?? {}
-  const needed = raw.needed ?? {}
-  const ceiling = raw[FIELDS.ceiling] ?? {}
+  const hardware: Partial<AgentRecords.CapacityHardware> = raw.hardware ?? {}
+  const software: Partial<AgentRecords.CapacitySoftware> = raw.software ?? {}
+  const load: Partial<AgentRecords.CapacityLoad> = raw.load ?? {}
+  const configured: Partial<AgentRecords.CapacityConfigured> = load.configured ?? {}
+  const live: Partial<AgentRecords.CapacityLive> = load.live ?? {}
+  const needed: Partial<AgentRecords.CapacityNeeded> = raw.needed ?? {}
+  const ceiling: Partial<AgentRecords.CapacityCeiling> = raw[FIELDS.ceiling] ?? {}
   const stability = stabilityOf(raw[FIELDS.stability]?.level)
 
   // Every instance this report names, which is the set a fix may address.
@@ -425,7 +366,7 @@ export function normalizeCapacity(
     load15: decimal(hardware.load15)
   }
 
-  const packages = software.packages ?? {}
+  const packages: Partial<AgentRecords.CapacityPackages> = software.packages ?? {}
   const conntrackMax = figure(software.conntrackMax)
   const conntrackCount = figure(software.conntrackCount)
 
@@ -447,15 +388,17 @@ export function normalizeCapacity(
     leaseMax: figure(software.leaseMax)
   }
 
+  out.support = supportView(raw.support)
+  out.native = nativeView(software.native)
   out.load = {
     sessions: count(configured.members),
     bindings: count(configured.bindings),
     instances: count(configured.instances),
     pools: (configured.pools ?? []).length,
     clients: count(load.clients),
-    sessionsUp: count(live.sessionsUp),
-    bound: count(live.bound),
-    leases: count(live.leases),
+    sessionsUp: figure(live.sessionsUp),
+    bound: figure(live.bound),
+    leases: figure(live.leases),
     wanbind: load.answered?.wanbind ? 'answering' : 'not answering',
     pppoe: load.answered?.pppoe ? 'answering' : 'not answering'
   }
@@ -475,7 +418,7 @@ export function normalizeCapacity(
   const ceilingSessions = figure(ceiling.sessions)
   const ceilingBindings = figure(ceiling.bindings)
   const limitedBy = text(ceiling.limitedBy?.sessions)
-  const basis = ceiling.basis ?? {}
+  const basis: Partial<AgentRecords.CapacityBasis> = ceiling.basis ?? {}
 
   out.ceiling = {
     sessions: ceilingSessions,
@@ -490,7 +433,7 @@ export function normalizeCapacity(
         : 'Working numbers: no rig has measured this hardware yet, so treat the ceilings as a rough guide.'
   }
 
-  const tiers = raw[FIELDS.tiers] ?? {}
+  const tiers: Partial<AgentRecords.CapacityTiers> = raw[FIELDS.tiers] ?? {}
 
   out.tier = {
     current: text(tiers.sessions?.current),
@@ -556,9 +499,9 @@ function fixRows(raw: RawCapacity, instances: ReadonlySet<string>): CapacityFixR
     const kind = text(one.fix?.kind)
 
     if (!key || !kind || seen.has(key)) continue
-    if (!FIX_KINDS.has(kind)) continue
+    if (!isFixKind(kind)) continue
 
-    const args = fixArgs(kind as CapacityFixKind, one.fix?.args ?? {}, instances)
+    const args = fixArgs(kind, one.fix?.args ?? {}, instances)
     if (args === null) continue
 
     seen.add(key)

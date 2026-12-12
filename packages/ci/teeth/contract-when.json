@@ -1,0 +1,58 @@
+[
+	{
+		"label": "an empty `instance` no longer means ambiguous when the router has two - pin seats a bare mac on whichever instance state.order lists first instead of asking which one was meant - reds contract/when (pin)",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc",
+		"find": "\t\treturn (length(state.order) == 1) ? state.instances[state.order[0]] : null;",
+		"replace": "\t\treturn (length(state.order) >= 0) ? state.instances[state.order[0]] : null;",
+		"probe": "packages/ci/probes/contract/when.uc",
+		"expect": "pin names which instance is ambiguous, not a downstream refusal"
+	},
+	{
+		"label": "the same instanceFor ambiguity check, caught from reassign's call site - a client is moved on the wrong instance's say-so instead of the caller being told to name one - reds contract/when (reassign)",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc",
+		"find": "\t\treturn (length(state.order) == 1) ? state.instances[state.order[0]] : null;",
+		"replace": "\t\treturn (length(state.order) >= 0) ? state.instances[state.order[0]] : null;",
+		"probe": "packages/ci/probes/contract/when.uc",
+		"expect": "reassign names which instance is ambiguous, not a downstream refusal"
+	},
+	{
+		"label": "the same instanceFor ambiguity check, caught from unassign - unassign never checks device membership, so an unnamed instance now holds a client out of whichever pool state.order lists first with no refusal at all - reds contract/when (unassign)",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc",
+		"find": "\t\treturn (length(state.order) == 1) ? state.instances[state.order[0]] : null;",
+		"replace": "\t\treturn (length(state.order) >= 0) ? state.instances[state.order[0]] : null;",
+		"probe": "packages/ci/probes/contract/when.uc",
+		"expect": "unassign with two instances on the router and none named is refused"
+	},
+	{
+		"label": "the same instanceFor ambiguity check, caught from release - a hold is lifted on the wrong instance's client table instead of the caller being told to name one - reds contract/when (release)",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc",
+		"find": "\t\treturn (length(state.order) == 1) ? state.instances[state.order[0]] : null;",
+		"replace": "\t\treturn (length(state.order) >= 0) ? state.instances[state.order[0]] : null;",
+		"probe": "packages/ci/probes/contract/when.uc",
+		"expect": "release names which instance is ambiguous, not a downstream refusal"
+	},
+	{
+		"label": "mode multi's pool-level gate stops asking for a username - the ok:false check alone cannot prove this rule went red, because sections.uc:245-254's OWN pre-write gate refuses the same record anyway (safeValue('') is false - safeValue refuses anything under 1 byte, control characters or not - at sections.uc:249-253, 'has a username or password with a control character in it'), so only the finding-text assertion is specific to mode multi's own rule ; T45 repointed this from `pppoe/config.uc` to the model that now words it - reds contract/when (pppoe pool_add username)",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\t\tif (!length(one.username) || !safeValue(one.username))\n\t\t\tadd(findings, 'error', 'Mode multi needs the shared account username');",
+		"replace": "\t\tif (false)\n\t\t\tadd(findings, 'error', 'Mode multi needs the shared account username');",
+		"probe": "packages/ci/probes/contract/when.uc",
+		"expect": "pool_add with no username names the credentials gate, not something else"
+	},
+	{
+		"label": "mode multi's pool-level gate stops asking for a password - same shape as the username case: sections.uc:245-254's pre-write safeValue('') gate still refuses the record for what reads as a control-character check, so the ok:false check alone does not isolate this rule and only the finding-text assertion does ; T45 repointed this from `pppoe/config.uc` to the model that now words it - reds contract/when (pppoe pool_add password)",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\t\tif (!length(one.password) || !safeValue(one.password))\n\t\t\tadd(findings, 'error', 'Mode multi needs the shared account password');",
+		"replace": "\t\tif (false)\n\t\t\tadd(findings, 'error', 'Mode multi needs the shared account password');",
+		"probe": "packages/ci/probes/contract/when.uc",
+		"expect": "pool_add with no password names the credentials gate, not something else"
+	},
+	{
+		"label": "bind's ip/mac exclusivity is gone - a binding can be written following both an address and a device at once, and whichever one a later lease moves is the one the rule silently stops matching - reds contract/when (bind ip)",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (length(ip) && length(mac)) {\n\t\tpush(out, finding('error', 'target', 'send ip or mac, not both: a binding follows one thing, an address or a device wherever its lease puts it'));\n\t}",
+		"replace": "\tif (false) {\n\t\tpush(out, finding('error', 'target', 'send ip or mac, not both: a binding follows one thing, an address or a device wherever its lease puts it'));\n\t}",
+		"probe": "packages/ci/probes/contract/when.uc",
+		"expect": "bind names the exclusivity between ip and mac, not a downstream refusal"
+	}
+]

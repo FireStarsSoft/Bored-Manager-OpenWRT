@@ -1,0 +1,50 @@
+[
+	{
+		"label": "TAKEN dropping client rules from a full flush - reds wanbind-flush-doors",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc",
+		"find": "const TAKEN = { client: true, local: true, hold: true, manual: true };",
+		"replace": "const TAKEN = { local: true, hold: true, manual: true };",
+		"probe": "packages/ci/probes/wanbind/flush_doors.uc",
+		"expect": "door 1 takes home's client rule off"
+	},
+	{
+		"label": "the fences left for last never taken at all - the offline door leaves the stranded instance's LAN fenced into an unreachable table after the uninstall - reds wanbind-flush-doors",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc",
+		"find": "\tfor (let row in fences) {\n\t\tif (dropRule(row))\n\t\t\tremoved++;\n\t}",
+		"replace": "\tfor (let row in []) {\n\t\tif (dropRule(row))\n\t\t\tremoved++;\n\t}",
+		"probe": "packages/ci/probes/wanbind/flush_doors.uc",
+		"expect": "door 1 takes the stranded instance's catch-all off"
+	},
+	{
+		"label": "TAKEN widened to remove a stranger's foreign rule too - reds wanbind-flush-doors",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc",
+		"find": "const TAKEN = { client: true, local: true, hold: true, manual: true };",
+		"replace": "const TAKEN = { client: true, local: true, hold: true, manual: true, foreign: true };",
+		"probe": "packages/ci/probes/wanbind/flush_doors.uc",
+		"expect": "after door 1, a planted foreign rule is left exactly where it is"
+	},
+	{
+		"label": "the daemon's full flush keeping its stranded book - reds wanbind-flush-doors",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc",
+		"find": "\t\tbook.stranded = {};\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/flush_doors.uc",
+		"expect": "door 2 clears the stranded book it no longer needs"
+	},
+	{
+		"label": "the CLI treating a taken flush as a refusal - reds wanbind-flush-doors",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc",
+		"find": "\tif (result.ok !== true)\n\t\tctx.fail(length(result.reason) ? result.reason : 'the flush did not finish');",
+		"replace": "\tif (result.ok === true)\n\t\tctx.fail(length(result.reason) ? result.reason : 'the flush did not finish');",
+		"probe": "packages/ci/probes/wanbind/flush_doors.uc",
+		"expect": "door 1 exits 0 with no daemon state"
+	},
+	{
+		"label": "the offline flush losing its no-state mode - reds wanbind-flush-doors",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/offline.uc",
+		"find": "\treturn flushCtl.flush({ instance: text(sent.instance) }, { state: null });",
+		"replace": "\treturn flushCtl.flush({ instance: text(sent.instance) }, {});",
+		"probe": "packages/ci/probes/wanbind/flush_doors.uc",
+		"expect": "restoring the kernel leaves the daemon's stranded book untouched"
+	}
+]

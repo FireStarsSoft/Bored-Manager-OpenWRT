@@ -15,6 +15,7 @@
 # and ssh and http reachable from the host-forwarded WAN side.
 
 . "$(dirname "$0")/lib.sh"
+require_maintenance
 
 IMAGE="$WORK/openwrt.img"
 STAMP="$WORK/.image-seeded"
@@ -43,12 +44,12 @@ PUBKEY="$(cat "$SECRETS/id_rig.pub")"
 
 log "seeding the image with the rig's key and LAN"
 
-LOOP="$(sudo losetup --find --show --partscan "$IMAGE")"
+LOOP="$(as_root losetup --find --show --partscan "$IMAGE")"
 [ -n "$LOOP" ] || die "could not attach the image to a loop device"
 
 cleanup() {
-	sudo umount "$MNT" 2>/dev/null || :
-	sudo losetup -d "$LOOP" 2>/dev/null || :
+	as_root umount "$MNT" 2>/dev/null || :
+	as_root losetup -d "$LOOP" 2>/dev/null || :
 }
 trap cleanup EXIT
 
@@ -58,17 +59,17 @@ ROOT="${LOOP}p2"
 [ -b "$ROOT" ] || die "no second partition on $LOOP - is this the combined image?"
 
 mkdir -p "$MNT"
-sudo mount "$ROOT" "$MNT"
+as_root mount "$ROOT" "$MNT"
 
-sudo mkdir -p "$MNT/etc/uci-defaults" "$MNT/etc/dropbear"
+as_root mkdir -p "$MNT/etc/uci-defaults" "$MNT/etc/dropbear"
 
-sudo tee "$MNT/etc/dropbear/authorized_keys" >/dev/null <<EOF
+as_root tee "$MNT/etc/dropbear/authorized_keys" >/dev/null <<EOF
 $PUBKEY
 EOF
-sudo chmod 600 "$MNT/etc/dropbear/authorized_keys"
+as_root chmod 600 "$MNT/etc/dropbear/authorized_keys"
 
 # uci-defaults runs once, as root, with uci available, and is deleted after.
-sudo tee "$MNT/etc/uci-defaults/99-bm-rig" >/dev/null <<EOF
+as_root tee "$MNT/etc/uci-defaults/99-bm-rig" >/dev/null <<EOF
 #!/bin/sh
 # Written by the Bored Manager rig. Runs once, then deletes itself.
 
@@ -113,7 +114,7 @@ printf '%s\n%s\n' '$PASSWORD' '$PASSWORD' | passwd root >/dev/null 2>&1
 exit 0
 EOF
 
-sudo chmod 755 "$MNT/etc/uci-defaults/99-bm-rig"
+as_root chmod 755 "$MNT/etc/uci-defaults/99-bm-rig"
 
 sync
 cleanup

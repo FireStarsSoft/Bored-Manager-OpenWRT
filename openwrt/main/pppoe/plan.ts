@@ -20,7 +20,7 @@ import {
   type ModuleCheckReport
 } from '@shared/check'
 import { poolCheck, type PoolSpec, type PoolSpecMember } from '../agent'
-import { featureApi, PPPOE_DIRECT_API } from '../probe'
+import { featureApi, PPPOE_DIRECT_API, PPPOE_FORCE_API } from '../probe'
 import { textField } from '../util'
 import { agentDeps, type PppoeRuntime } from './runtime'
 import { asRecord } from './parse'
@@ -267,8 +267,21 @@ function memberKeys(
   carrierMode: 'vlan' | 'direct'
 ): void {
   if (mode === 'multi') {
-    if (!has(values, 'vlans')) return
-    const parsed = parseVlanList(textField(values, 'vlans'))
+    // The create form sends `vlans`; the row's Members form sends `listText`,
+    // and it is the same VLAN list in both - "101-150,200,0". Reading only the
+    // first key, an edit to a shared-account pool's members was dropped before
+    // it became a spec: the check reported nothing, the apply reported success,
+    // and every VLAN went on dialling. Which also made the whole `force` gate
+    // unreachable from this form, since no member was ever leaving.
+    const key = has(values, 'vlans')
+      ? 'vlans'
+      : has(values, 'listText')
+        ? 'listText'
+        : has(values, 'listFile')
+          ? 'listFile'
+          : ''
+    if (!key) return
+    const parsed = parseVlanList(textField(values, key))
     if (parsed.errors.length) {
       findings.push({
         level: 'error',
@@ -382,7 +395,8 @@ async function checkWithDaemon(
     token: runtime.session.issue(tokenValues(values), {
       id,
       spec: Object.freeze(spec),
-      creating
+      creating,
+      force: values.force === true
     }),
     findings
   }
@@ -431,8 +445,14 @@ export async function checkPool(runtime: PppoeRuntime, raw: unknown): Promise<Mo
     spec.carrier_mode = carrierMode
   }
 
+  // No fallback to the module's own table-base default: a blank field sends
+  // no `table_base` key at all, and the router picks its own
+  // (`packages/bm-pppoe-pool/.../pppoe/config.uc:603`) rather than being told
+  // a number this side merely remembered. `optionalKeys` below reads the same
+  // field the same way for an edit, where the stored value already covers
+  // "leave it as it is".
   const base = numberField(values, 'table_base', 'Table base', 1, 65_535, findings)
-  spec.table_base = base ?? runtime.config.effectiveRules().tableBase
+  if (base !== undefined) spec.table_base = base
 
   memberKeys(values, mode, spec, findings, carrierMode)
   if (!spec.members?.length) {
@@ -506,6 +526,19 @@ export async function checkPoolEdit(
 
   memberKeys(values, pool.mode, spec, findings, carrierMode)
   optionalKeys(values, spec, findings)
+
+  // Ticked against a daemon whose `pool_set` has no such argument. ucode's
+  // `publish` refuses a named argument its template does not declare and answers
+  // UBUS_STATUS_INVALID_ARGUMENT, so this does not degrade to an unforced edit -
+  // it fails the whole call, with an error that reads as a router fault.
+  if (values.force === true && poolApi(runtime) < PPPOE_FORCE_API) {
+    findings.push({
+      level: 'error',
+      label: 'This router has no such option: its pool daemon predates bm-pppoe-pool 2.5.0',
+      detail:
+        'It refuses an argument it does not declare rather than ignoring it, so the edit would fail outright. Untick the box and this edit goes through - but note what that means on this router: its pool daemon has no gate here at all, so a session a binding leaves by is removed without a word. Re-point the binding on the WAN Binding tab first, or update the router packages from Router packages, in Module settings.'
+    })
+  }
 
   if (hasBlockingFinding(findings)) return { ok: false, findings }
 

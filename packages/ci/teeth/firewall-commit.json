@@ -1,0 +1,18 @@
+[
+  {
+    "label": "firewall commit reports success when UCI refuses the write",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+    "find": "export function commit() {\n\treturn uci.commit(PKG);",
+    "replace": "export function commit() {\n\tuci.commit(PKG);\n\treturn { ok: true };",
+    "probe": "packages/ci/probes/api/firewall.uc",
+    "expect": "FIREWALL COMMIT PROPAGATES A FAILED FLASH WRITE"
+  },
+  {
+    "label": "forwardings commit reports success when UCI refuses the write",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_forwardings.uc",
+    "find": "export function commit() {\n\treturn commitFirewall();",
+    "replace": "export function commit() {\n\tcommitFirewall();\n\treturn { ok: true };",
+    "probe": "packages/ci/probes/api/firewall.uc",
+    "expect": "FORWARDINGS COMMIT PROPAGATES A FAILED FLASH WRITE"
+  }
+]

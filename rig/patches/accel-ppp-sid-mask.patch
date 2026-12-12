@@ -1,0 +1,10 @@
+diff --git a/accel-pppd/ctrl/pppoe/pppoe.c b/accel-pppd/ctrl/pppoe/pppoe.c
+--- a/accel-pppd/ctrl/pppoe/pppoe.c
++++ b/accel-pppd/ctrl/pppoe/pppoe.c
+@@ -199,5 +199,5 @@
+ 
+ 	pthread_mutex_lock(&sid_lock);
+-	sid_map[conn->sid/(8*sizeof(long))] |= 1 << (conn->sid % (8*sizeof(long)));
++	sid_map[conn->sid/(8*sizeof(long))] |= 1lu << (conn->sid % (8*sizeof(long)));
+ 	pthread_mutex_unlock(&sid_lock);
+ 

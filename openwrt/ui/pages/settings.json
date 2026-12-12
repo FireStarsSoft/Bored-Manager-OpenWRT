@@ -195,12 +195,6 @@
                           "initial": false
                         },
                         {
-                          "key": "ipfull",
-                          "label": "Policy routing (ip-full)",
-                          "input": "checkbox",
-                          "initial": true
-                        },
-                        {
                           "key": "dnsmasq",
                           "label": "DHCP leases (dnsmasq)",
                           "input": "checkbox",
@@ -272,7 +266,6 @@
                         "Only the packages listed here can ever be installed from this form, and only with the package manager this firmware actually ships. Nothing you type reaches a router command line.",
                         "PPPoE support - ppp, ppp-mod-pppoe and kmod-pppoe. Required before the PPPoE Dialer can create a pool. All three go in together because the probe reads files on disk, not a package list, so it cannot say which one is missing.",
                         "macvlan - kmod-macvlan. Only needed for a Direct-mode pool that gives each slot its own MAC on one carrier. VLAN mode and Direct with inherit do not use it.",
-                        "Policy routing - ip-full. Required by WAN Binding. A stock image symlinks /sbin/ip at BusyBox, whose ip answers 'ip rule show' but refuses a numeric routing table, and every rule and route binding writes names one.",
                         "DHCP leases - dnsmasq. Without it there are no DHCP leases to read, so the device table stays empty and binding has nobody to assign.",
                         "Run the install again - off, a group the router already reports is skipped and a form with nothing missing is refused. On, every ticked group is installed again with the same command, which restores a package that has gone missing and leaves alone anything apk still considers installed.",
                         "The check looks at free space and whether the router has a route to the internet; it changes nothing. Applying refreshes the package index once, installs one package per step, then re-runs the readiness probe to confirm the result.",
@@ -359,6 +352,10 @@
                         {
                           "value": "path",
                           "label": "A file already on the router"
+                        },
+                        {
+                          "value": "previous",
+                          "label": "The set this router ran before its last update"
                         }
                       ]
                     },
@@ -367,7 +364,7 @@
                       "label": "Bundle file",
                       "input": "file",
                       "accept": ".apkbundle",
-                      "maxKb": 2048
+                      "maxKb": 4096
                     },
                     {
                       "key": "bundleText",
@@ -399,9 +396,9 @@
                       "type": "note",
                       "title": "What these are for",
                       "lines": [
-                        "These are the Bored Manager packages - bm-agent, bm-pppoe-pool, bm-wanbind and the router's own LuCI pages - not OpenWrt's; the ppp, ip-full and dnsmasq installer is under Router readiness.",
-                        "Without them this module drives the router entirely over SSH, which works and always will. What it cannot do from there is undo a change that has just taken the connection down: once SSH is gone there is nobody left to type the command that would put it back.",
-                        "The agent is that missing piece. It snapshots the configuration before every change, starts a countdown, and restores the router by itself if nothing confirms the change in time - which is exactly the case where nothing can.",
+                        "These are the Bored Manager packages - bm-agent, bm-pppoe-pool, bm-wanbind and bm-ui, the router's own pages at /bm/ - not OpenWrt's; the ppp and dnsmasq installer is under Router readiness.",
+                        "This module needs them, 2.6.0 or newer: from module 3.7.0 every reading and every change goes through them, and a router without them shows one readiness row saying to install them here - nothing else on the module works until they are in.",
+                        "The agent is also the safety net. It snapshots the configuration before a change, starts a countdown, and restores the router by itself if nothing confirms the change in time - which is exactly the case of a change that took the connection down, when there is nobody left to type the command that would put it back.",
                         "It also makes the rest faster: leases arrive as events rather than being polled, and a pool of several thousand sessions is written by the router instead of one round trip at a time.",
                         "Nothing here calls out to the internet on its own. A router only checks for a new release when somebody presses the button."
                       ]
@@ -410,7 +407,7 @@
                       "type": "note",
                       "title": "What each field means",
                       "lines": [
-                        "Where the packages come from - the four differ in what they trust, not in what they install. Pinned: the router downloads, and each file is checked against a sha256 compiled into this module. Latest: the router fetches a signed release manifest and checks the signature itself, which needs an agent already installed. Bundle: you choose the file, and it needs no internet on the router at all. A path on the router: trusted because it is already there.",
+                        "Where the packages come from - the five differ in what they trust, not in what they install. Pinned: the router downloads, and each file is checked against a sha256 compiled into this module. Latest: the router fetches a signed release manifest and checks the signature itself, which needs an agent already installed. Bundle: you choose the file, and it needs no internet on the router at all. A path on the router: trusted because it is already there. The set this router ran before its last update: trusted because it was already installed and verified once, so nothing needs fetching or checking again.",
                         "Bundle file - the bm-packages-<version>.apkbundle attached to a packages release. It is base64 text rather than a binary archive, so it survives being read as text and can be pasted into the box below instead.",
                         "Paste the bundle - used only when no file is chosen above.",
                         "Path on the router - an absolute path to a .apk you have already copied onto the router. Nothing here checks it against a published checksum: it is trusted because you put it there."
@@ -919,8 +916,8 @@
                         "conntrack max - how many connections the tracking table holds, 16384 to 4194304. Every NATed flow is an entry at roughly 300 bytes of kernel memory; when the table fills, new connections are dropped. The check refuses a value below what is in use right now.",
                         "Neighbour gc_thresh1/2/3 - the ARP cache staging, 128 to 1048576 and in order. The kernel starts pruning at the first, gets aggressive at the second and refuses new neighbours at the third; keep the third above twice the LAN's device count.",
                         "Software flow offload - fw4's fastpath for established flows. With thousands of linear ip rules it cuts the per-packet lookups considerably. It is UCI, so applying it commits the firewall config and reloads fw4.",
-                        "The fields open with the router's live values, read by the slow sweep; a blank field means \"leave this as it is\". Check reports the current conntrack usage and a recommendation sized from this router's own clients and sessions, then Apply writes through the router's own bm-agent (packages 2.1.0+) or over SSH, and pins everything in /etc/sysctl.d/60-bm-scale.conf so it survives a reboot.",
-                        "The guard's snapshots deliberately do not cover that file: a restore must never quietly shrink a capacity fix. The same values can be set on the router itself with \"bmctl tune\", or from its LuCI pages under Maintenance."
+                        "The fields open with the router's live values, read off the router's own tune_get on the slow cadence; a blank field means \"leave this as it is\". Check reports the current conntrack usage and a recommendation sized from this router's own clients and sessions, then Apply writes through the router's own bm-agent and pins everything in /etc/sysctl.d/60-bm-scale.conf so it survives a reboot.",
+                        "The guard's snapshots deliberately do not cover that file: a restore must never quietly shrink a capacity fix. The same values can be set on the router itself with \"bmctl tune\", or from its own pages at /bm/, under Maintenance."
                       ]
                     }
                   ]

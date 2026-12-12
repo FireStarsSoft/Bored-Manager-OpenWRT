@@ -1,0 +1,35 @@
+{
+  "schema": 1,
+  "id": "openwrt-25.12.5-x86-64-ubusd",
+  "purpose": "Release transient RPC message backing and clean disconnected client messages",
+  "portable": false,
+  "firmware": { "version": "25.12.5", "revision": "r33051-f5dae5ece4", "target": "x86/64", "architecture": "x86_64" },
+  "sdk": {
+    "file": "openwrt-sdk-25.12.5-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst",
+    "sha256": "0c8df0151a1e88feb7c03d694d61f6a18d51872815b7c811d76e2b77504d5e9c",
+    "toolchain": "toolchain-x86_64_gcc-14.3.0_musl",
+    "targetStaging": "target-x86_64_musl"
+  },
+  "source": {
+    "file": "ubus-2026.06.28~24864e78.tar.zst",
+    "sha256": "33072c12e6d9a1fd59e3774f029575df61393b5a465486726609ff59314b8a84",
+    "commit": "24864e7840b3a02a9ef76284a373f6b2f00b8a9b",
+    "epoch": 1782658016,
+    "abiVersion": 20251202
+  },
+  "patch": { "file": "100-message-lifetime.patch", "sha256": "134f1808447837e8afef020ee1b07ca8d82492edf896e87010033f81d163df47" },
+  "unit": { "file": "message-memory-test.c", "sha256": "13656ae0f3605af927c449f3559692e03ada394809d1b2cc890cab33fafbbe85" },
+  "probe": { "file": "private-message-probe.c", "sha256": "78609da240b950967b65d2c6cd794ba0a49422875eed29f4f183d301b593e075" },
+  "package": { "name": "ubusd", "version": "2026.06.28~24864e78-r95", "recipeRelease": 95 },
+  "original": {
+    "file": "ubusd-2026.06.28~24864e78-r2.apk",
+    "version": "2026.06.28~24864e78-r2",
+    "sha256": "2f036dd8b9c5086304007c532f770300614d5dfc546c5cf5a16912e0edbc7f12",
+    "binarySha256": "9f81168df31477b241dc47273fc9ebed8dad0e0cbe36fa76c28faa00987499a0"
+  },
+  "needed": ["libubox.so.20260213", "libblobmsg_json.so.20260213", "libjson-c.so.5", "libgcc_s.so.1", "libc.so"],
+  "mappedMessageThresholdBytes": 2048,
+  "maximumMessageBytes": 1048576,
+  "automaticInstallation": false,
+  "automaticNativeQualified": false
+}

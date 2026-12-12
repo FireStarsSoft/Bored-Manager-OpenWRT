@@ -11,6 +11,7 @@
 # computer, and it is checked rather than asserted.
 
 . "$(dirname "$0")/lib.sh"
+require_maintenance
 
 PURGE=0
 PURGE_APT=0
@@ -24,44 +25,37 @@ for arg in "$@"; do
 done
 
 stop_vm() {
-	[ -f "$WORK/qemu.pid" ] || return 0
-	local pid
-	pid="$(cat "$WORK/qemu.pid" 2>/dev/null || echo)"
-	[ -n "$pid" ] || return 0
-
-	if kill -0 "$pid" 2>/dev/null; then
-		log "stopping the VM"
-		kill "$pid" 2>/dev/null || :
-		sleep 3
-		kill -9 "$pid" 2>/dev/null || :
-	fi
-
-	rm -f "$WORK/qemu.pid" "$WORK/qemu.sock"
+	stop_owned "$WORK/qemu.pid" qemu-system-x86_64 "$WORK/qemu.pid"
+	rm -f "$WORK/qemu.sock"
 }
 
 stop_accel() {
-	pgrep -f accel-pppd >/dev/null 2>&1 || return 0
-	log "stopping accel-ppp"
-	sudo pkill -f accel-pppd || :
-	sleep 2
-	sudo pkill -9 -f accel-pppd 2>/dev/null || :
+	stop_owned "$WORK/accel-pppd.pid" accel-pppd "$WORK/accel-ppp.conf"
 }
 
 drop_clients() {
-	local ns veth gone=0
+	local ns veth pid gone=0
 
 	for ns in $(ip netns list 2>/dev/null | awk '{print $1}' | grep "^${PREFIX}c" || :); do
 		guard_name "$ns"
-		# The udhcpc inside dies with the namespace, but killing it first keeps
-		# the log honest about what stopped when.
-		sudo ip netns exec "$ns" pkill udhcpc 2>/dev/null || :
-		sudo ip netns del "$ns" 2>/dev/null || :
+		# A network namespace does not isolate /proc's PID view. pkill here
+		# would still stop DHCP clients elsewhere on the host.
+		for pid in $(as_root ip netns pids "$ns"); do
+			as_root ip netns identify "$pid" | grep -Fxq "$ns" || continue
+			as_root kill "$pid" 2>/dev/null || :
+		done
+		sleep 0.1
+		for pid in $(as_root ip netns pids "$ns"); do
+			as_root ip netns identify "$pid" | grep -Fxq "$ns" || continue
+			as_root kill -9 "$pid" 2>/dev/null || :
+		done
+		as_root ip netns del "$ns" 2>/dev/null || :
 		gone=$((gone + 1))
 	done
 
 	for veth in $(ip -br link | awk '{print $1}' | sed 's/@.*//' | grep "^${PREFIX}v" || :); do
 		guard_name "$veth"
-		sudo ip link del "$veth" 2>/dev/null || :
+		as_root ip link del "$veth" 2>/dev/null || :
 	done
 
 	[ "$gone" -gt 0 ] && log "removed $gone client namespaces"
@@ -75,14 +69,14 @@ drop_links() {
 	# from under something still referring to it.
 	for one in $(ip -br link | awk '{print $1}' | sed 's/@.*//' | grep "^${PREFIX}" | grep -v "^${LAN_BR}\$\|^${WAN_BR}\$" || :); do
 		guard_name "$one"
-		sudo ip link del "$one" 2>/dev/null || :
+		as_root ip link del "$one" 2>/dev/null || :
 		gone=$((gone + 1))
 	done
 
 	for one in "$WAN_BR" "$LAN_BR"; do
 		ip link show "$one" >/dev/null 2>&1 || continue
 		guard_name "$one"
-		sudo ip link del "$one" 2>/dev/null || :
+		as_root ip link del "$one" 2>/dev/null || :
 		gone=$((gone + 1))
 	done
 
@@ -98,8 +92,7 @@ drop_links
 if [ "$PURGE_APT" -eq 1 ] && [ -s "$WORK/installed.txt" ]; then
 	log "removing the apt packages up.sh installed, and only those"
 	# shellcheck disable=SC2046
-	sudo DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq $(cat "$WORK/installed.txt")
-	sudo apt-get autoremove -y -qq
+	as_root env DEBIAN_FRONTEND=noninteractive apt-get purge -y -qq $(cat "$WORK/installed.txt")
 fi
 
 if [ "$PURGE" -eq 1 ]; then

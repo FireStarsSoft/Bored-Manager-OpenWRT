@@ -3,8 +3,9 @@ import type { ModuleExecResult } from '@shared/modules'
 import type { OkResult } from '@shared/types'
 import activate from '../../openwrt/main/index'
 import type { BindingSnapshot } from '../../openwrt/main/wanbind'
+import { fakeAgent, type AgentDaemon } from '../helpers/agent'
 import { moduleHarness, sharedModuleConfig, type ModuleHarness } from '../helpers/module-harness'
-import { AGENT_INFO, BINDING_AGENT_INFO, isProbeCommand, routerProbeOutput } from '../helpers/router'
+import { AGENT_INFO, BINDING_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
 import {
   assignment,
   fakeWanbind,
@@ -52,62 +53,19 @@ const LAPTOP = 'aa:bb:cc:dd:ee:01'
  * counters have to say somebody is - otherwise the first case below would be
  * asserting that a call which was never worth making was not made.
  */
-function office(): WanbindDaemon {
+function office(agent: AgentDaemon): WanbindDaemon {
   return fakeWanbind({
     configured: [instanceConfig({ id: SECTION, name: 'Office LAN' })],
     instances: [instanceState({ id: SECTION, bound: 1, devices: 2, waiting: 1 })],
     assignments: [assignment({ instance: SECTION, mac: LAPTOP })],
-    waiting: [waiting({ instance: SECTION })]
+    waiting: [waiting({ instance: SECTION })],
+    // Shares `bm.agent`'s own guard record: `guardedJobs` arms a real one
+    // there now (`agentDaemon` below answers `guard_arm` for real), and a
+    // guarded write this daemon cannot see armed on that bus is a write it
+    // refuses with `guard-mismatch`, exactly as a real router would refuse a
+    // snapshot id it never issued.
+    guard: agent.guardBus('auto')
   })
-}
-
-/**
- * One LAN with an address, one WAN with a table, and two leases on it.
- *
- * The `===RULESOK===` sentinel has to say 1: without it the sweep reads as "the
- * router would not answer about its rules" and no model is produced at all, so
- * half the surfaces below would report a router this module never saw and every
- * assertion would pass for the wrong reason.
- */
-function sweepAnswer(): ModuleExecResult {
-  return ok(
-    [
-      '===SYS===',
-      JSON.stringify({ uptime: 3600, load: [0, 0, 0], memory: { total: 1, free: 1 } }),
-      '===DEV===',
-      '===POOL=== 0 0 0',
-      '===LEASES===',
-      '1900000000 aa:bb:cc:dd:ee:01 10.0.0.11 laptop *',
-      '1900000000 aa:bb:cc:dd:ee:02 10.0.0.12 phone *',
-      '===RULES===',
-      '===RULESOK===',
-      '1',
-      '===DUMP===',
-      JSON.stringify({
-        interface: [
-          {
-            interface: 'lan',
-            proto: 'static',
-            device: 'br-lan',
-            l3_device: 'br-lan',
-            up: true,
-            'ipv4-address': [{ address: '10.0.0.1', mask: 24 }],
-            uptime: 3600
-          },
-          {
-            interface: 'wan1',
-            proto: 'pppoe',
-            device: 'eth1',
-            l3_device: 'pppoe-wan1',
-            up: true,
-            'ipv4-address': [{ address: '203.0.113.5', mask: 32 }],
-            uptime: 3600,
-            ip4table: 101
-          }
-        ]
-      })
-    ].join('\n')
-  )
 }
 
 interface Router {
@@ -126,27 +84,40 @@ interface Router {
   dispose(): void
 }
 
-/** The whole module over a faked `bm.wanbind`, the way the app runs it. */
+/**
+ * The whole module over a faked `bm.wanbind`, the way the app runs it.
+ *
+ * The two fakes share one guard bus (`office()` above): `guardedJobs` arms a
+ * real one on `bm.agent` for the job kinds on its list, and `bm.wanbind`
+ * has to see the same snapshot armed or it refuses the write by name, the way
+ * a real router would refuse an id it never issued. A test that wants the
+ * daemon to answer differently overrides it on `owrt.daemon` after this
+ * returns, before calling `owrt.sweep()`.
+ */
 async function router(
   options: {
     /** Omitted means packages 2.4.0; `AGENT_INFO` is the agent with no daemon. */
     agent?: Record<string, unknown>
-    daemon?: WanbindDaemon
   } = {}
 ): Promise<Router> {
   const harness = moduleHarness('openwrt', () => ok(), {
     hostData: null,
     config: sharedModuleConfig(null)
   })
-  const daemon = options.daemon ?? office()
+  // Every agent-info fixture publishes `dashboard` now, so the fast tick
+  // takes the ubus road; it needs `bm.agent dashboard` answered so `onSample`
+  // runs and the daemon below is actually read.
+  const agentDaemon = fakeAgent()
+  const daemon = office(agentDaemon)
 
   harness.exec.mockImplementation(async (command) => {
-    if (isProbeCommand(command)) {
-      return ok(routerProbeOutput({ agent: options.agent ?? BINDING_AGENT_INFO }))
+    if (isBootstrapCommand(command)) {
+      return ok(routerBootstrapOutput({ agent: options.agent ?? BINDING_AGENT_INFO }))
     }
     const answered = daemon.answer(command)
     if (answered) return answered
-    if (command.includes("echo '===SYS==='")) return sweepAnswer()
+    const agentAnswered = agentDaemon.answer(command)
+    if (agentAnswered) return agentAnswered
     return ok()
   })
 
@@ -220,9 +191,8 @@ describe('the router holds the instances and this module reads them', () => {
   })
 
   it('does not fall back to writing rules when a call fails', async () => {
-    const daemon = office()
-    daemon.on('assignments', () => ok('', 'Command failed: Not found', 1))
-    const owrt = await router({ daemon })
+    const owrt = await router()
+    owrt.daemon.on('assignments', () => ok('', 'Command failed: Not found', 1))
     await owrt.sweep()
 
     // A router that would not answer is rows one tick stale, which the snapshot
@@ -246,7 +216,17 @@ describe('the router holds the instances and this module reads them', () => {
     await settle(40)
 
     expect(wroteNoRule(owrt)).toBe(true)
-    expect(owrt.commands().join('\n')).not.toContain('ubus -S call bm.wanbind')
+    // Nothing is driven through a daemon this router has not got. The
+    // capability probe's own read is the one exception and it has to be: it is
+    // how "has this router got one" is answered at all, the same way
+    // `===AGENT===` asks `bm.agent info` before anything knows there is an
+    // agent. So the assertion names the verbs rather than the object - every
+    // one of these either writes or expects a daemon to be there.
+    const droveTheDaemon = owrt
+      .commands()
+      .filter((command) => !command.includes("echo '===CONFLICT==='"))
+      .join('\n')
+    expect(droveTheDaemon).not.toContain('ubus -S call bm.wanbind')
     expect(owrt.commands()).not.toContain('uci batch')
     // And it says which of the three reasons it is, in the requirement's own
     // words, because an empty table on a router with no daemon and one on a
@@ -271,9 +251,12 @@ describe('the three device actions, when the router holds the assignment', () =>
     await owrt.call('bindingPin', SECTION, LAPTOP, 'wan1')
     await settle(20)
 
-    expect(owrt.daemon.payloads('unassign')).toEqual([{ instance: SECTION, mac: LAPTOP }])
-    expect(owrt.daemon.payloads('reassign')).toEqual([{ instance: SECTION, mac: LAPTOP }])
-    expect(owrt.daemon.payloads('pin')).toEqual([
+    // Each is a guarded job kind, so a `guard` snapshot rides along now that
+    // `bm.agent guard_arm` is answered for real - the fields the job itself
+    // chose are what these check, not whether the safety net joined too.
+    expect(owrt.daemon.payloads('unassign')).toMatchObject([{ instance: SECTION, mac: LAPTOP }])
+    expect(owrt.daemon.payloads('reassign')).toMatchObject([{ instance: SECTION, mac: LAPTOP }])
+    expect(owrt.daemon.payloads('pin')).toMatchObject([
       { instance: SECTION, mac: LAPTOP, wan: 'wan1' }
     ])
     // And none of them wrote a rule. The router did that, or did not.
@@ -282,12 +265,11 @@ describe('the three device actions, when the router holds the assignment', () =>
   })
 
   it('files the sentence the router refused with, rather than one of its own', async () => {
-    const daemon = office()
-    daemon.on('unassign', () => ({
+    const owrt = await router()
+    owrt.daemon.on('unassign', () => ({
       ok: false,
       reason: 'no client on this LAN has that MAC address'
     }))
-    const owrt = await router({ daemon })
     await owrt.sweep()
 
     await owrt.call('bindingUnassign', SECTION, 'aa:bb:cc:dd:ee:09')
@@ -346,7 +328,11 @@ describe('changing an instance on a router that keeps its own', () => {
     await owrt.call('bindingDelete', SECTION)
     await settle(40)
 
-    expect(owrt.daemon.payloads('instance_delete')).toEqual([{ id: SECTION }])
+    // A `guard` key may ride along now that `bm.agent guard_arm` is answered
+    // by a working fake - a real router's own commit-confirm job would send
+    // one too - so this checks the id the daemon actually deleted rather than
+    // the payload's exact shape.
+    expect(owrt.daemon.payloads('instance_delete')).toMatchObject([{ id: SECTION }])
     expect(owrt.daemon.state.configured).toEqual([])
     expect(wroteNoRule(owrt)).toBe(true)
     owrt.dispose()

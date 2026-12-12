@@ -1,0 +1,155 @@
+[
+	{
+		"label": "usePoll.ts keeps asking behind the sign-in dialog - every poll of the page hits a router that refuses each call until somebody signs back in (T77)",
+		"file": "packages/bm-ui/src/app/usePoll.ts",
+		"find": "  const visible = onScreen && !ended\n",
+		"replace": "  const visible = onScreen\n",
+		"probe": "packages/bm-ui/src/app/usePoll.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "holds its last answer while the sign-in dialog is open over an ended session, and asks again once signed back in"
+	},
+	{
+		"label": "Confirm.tsx closes on a failed change - the refusal a page says inside the dialog vanishes with it (T77)",
+		"file": "packages/bm-ui/src/components/Confirm.tsx",
+		"find": "      keep = (await onConfirm()) === false\n",
+		"replace": "      await onConfirm()\n",
+		"probe": "packages/bm-ui/src/components/Confirm.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "stays open when the change answers false, so its failure can be said beside the verb"
+	},
+	{
+		"label": "Confirm.tsx drops focus on the page body when a controlled dialog closes - a keyboard user starts again from the top (T77)",
+		"file": "packages/bm-ui/src/components/Confirm.tsx",
+		"find": "                returnFocus.current?.focus()\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/components/Confirm.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "opens from the page when controlled, and hands focus back to the control it names"
+	},
+	{
+		"label": "jobs.ts never tells the card that started a job how it ended - an install finishes and the requirements card keeps offering it (T77)",
+		"file": "packages/bm-ui/src/app/jobs.ts",
+		"find": "    done?.(answer.data)\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/app/jobs.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "tells the card that started a job how it ended, once, with the last reading"
+	},
+	{
+		"label": "installs.ts refreshes the package index for every package of a group - three apk updates where the agent plans one (T77)",
+		"file": "packages/bm-ui/src/app/installs.ts",
+		"find": "ask(agent.installPackage, { name, update: index === 0 })",
+		"replace": "ask(agent.installPackage, { name, update: true })",
+		"probe": "packages/bm-ui/src/app/installs.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "installs the packages one after another, refreshing the package index only for the first"
+	},
+	{
+		"label": "updates.ts ignores a live walk - an update downloading and verifying reads as not started, because the record still carries the last update's id (T77)",
+		"file": "packages/bm-ui/src/app/updates.ts",
+		"find": "    if (record.state === 'installing') return { ok: true, data: { state: 'running', step: stepText(record.step) ?? t('Installing') } }\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/app/updates.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "reads a live walk as running even while the record still carries the previous job id"
+	},
+	{
+		"label": "updates.ts reads the previous update's finished record as this one's - a router that updated yesterday reports today's update done before it starts (T77)",
+		"file": "packages/bm-ui/src/app/updates.ts",
+		"find": "    if ((record.job ?? null) !== before && (record.state === 'done' || record.state === 'failed')) return",
+		"replace": "    if (record.state === 'done' || record.state === 'failed') return",
+		"probe": "packages/bm-ui/src/app/updates.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "never reads the previous update's finished record as this one's"
+	},
+	{
+		"label": "updates.ts never gives up on a send that failed - a job the router never recorded stays \"queued\" forever (T77)",
+		"file": "packages/bm-ui/src/app/updates.ts",
+		"find": "Date.now() - failedAt > GIVE_UP_MS",
+		"replace": "Date.now() - failedAt > GIVE_UP_MS * 1000",
+		"probe": "packages/bm-ui/src/app/updates.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "gives up with the transport sentence once the send failed and no record moved for 90 s"
+	},
+	{
+		"label": "snapshots.ts shows a snapshot's credentials - a PPPoE password is drawn in the browser the moment somebody compares (T77)",
+		"file": "packages/bm-ui/src/app/snapshots.ts",
+		"find": "  return line.replace(SECRET, (_all, head: string, name: string, gap: string) => `${head}${name}${gap}'••••••'`)",
+		"replace": "  return line",
+		"probe": "packages/bm-ui/src/app/snapshots.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "hides the value of every credential option and keeps its name, so a changed password is still a changed line"
+	},
+	{
+		"label": "snapshots.ts reads the guard mark as a prefix - a snapshot somebody called 'guardian' is filed with the countdown's and pruned three deep (R20, O69)",
+		"file": "packages/bm-ui/src/app/snapshots.ts",
+		"find": "(entry.reason === 'guard' || entry.reason.startsWith('guard-'))",
+		"replace": "entry.reason.startsWith('guard')",
+		"probe": "packages/bm-ui/src/app/snapshots.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "tells the countdown's snapshots by the first segment of the reason, never by a prefix (R20, O69)"
+	},
+	{
+		"label": "Scaling.tsx says every refusal under the form - the conntrack field the router refused never says so beside itself (T77)",
+		"file": "packages/bm-ui/src/pages/maintenance/Scaling.tsx",
+		"find": "  return (KEYS as readonly string[]).includes(first) || first === 'flow_offload' ? (first as keyof Errors) : 'form'",
+		"replace": "  return 'form'",
+		"probe": "packages/bm-ui/src/pages/maintenance/Maintenance.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says the router's refusal under the conntrack field when the limit is below what it is tracking now"
+	},
+	{
+		"label": "agent.ts trusts SINCE alone for a 2.6.0 verb - a 2.5.0 agent is asked for a dashboard it does not have (O115)",
+		"file": "packages/bm-ui/src/app/agent.ts",
+		"find": "  return Array.isArray(info?.methods) && supports(info, 'bm.agent', method)",
+		"replace": "  return supports(info, 'bm.agent', method)",
+		"probe": "packages/bm-ui/src/pages/overview/Overview.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "falls back to the 2.5.0 reads on an agent that does not name the dashboard (O115)"
+	},
+	{
+		"label": "useOverview.ts asks the pool daemon's info on every road - account names cross into a page that never draws them (T77)",
+		"file": "packages/bm-ui/src/pages/overview/useOverview.ts",
+		"find": "    pool && legacy ? ask(pppoe.info, { members: false }) : null,",
+		"replace": "    pool ? ask(pppoe.info, { members: false }) : null,",
+		"probe": "packages/bm-ui/src/app/App.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "never asks the pool daemon for its pools on a router with a dashboard - the reply carries account names"
+	},
+	{
+		"label": "Overview.tsx keeps one mount across a change of road - the 2.5.0 reads start only at the next five-second tick (T77)",
+		"file": "packages/bm-ui/src/pages/overview/Overview.tsx",
+		"find": "      <Road key={live ? 'dashboard' : 'daemons'} info={info} live={live} dashboard={dashboard} />",
+		"replace": "      <Road info={info} live={live} dashboard={dashboard} />",
+		"probe": "packages/bm-ui/src/pages/overview/Overview.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "falls back the same way when the agent names the dashboard but answers status 3 for it"
+	},
+	{
+		"label": "Shell.tsx never marks the next page's heading - focus stays on the link that was pressed, a page behind (T77)",
+		"file": "packages/bm-ui/src/pages/Shell.tsx",
+		"find": "    focusNextTitle()\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/app/App.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "moves focus to the new page heading after following a link"
+	},
+	{
+		"label": "GroupInstall.tsx offers a group's install while it is already running - a second press sends a second install the agent refuses (T77)",
+		"file": "packages/bm-ui/src/pages/maintenance/GroupInstall.tsx",
+		"find": "  const running = isRunning(useJob(id))\n",
+		"replace": "  const running = false\n",
+		"probe": "packages/bm-ui/src/pages/maintenance/Maintenance.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps an install job's panel through a 300 s job, then asks again and the group is gone"
+	},
+	{
+		"label": "DiffDialog.tsx drops focus on the page body when it closes - the menu item that opened it is gone (T77)",
+		"file": "packages/bm-ui/src/pages/maintenance/DiffDialog.tsx",
+		"find": "                returnFocus.current?.focus()\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/maintenance/Maintenance.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "takes a snapshot, compares one with its credentials hidden, restores after the dry run, and names the time it deletes"
+	}
+]

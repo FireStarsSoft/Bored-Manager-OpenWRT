@@ -1,8 +1,8 @@
 {
 	"name": "luci-app-bm",
-	"version": "2.4.1",
+	"version": "3.0.0",
 	"ubus": "",
-	"apiVersion": 1,
+	"apiVersion": 2,
 	"provides": [ "luci" ],
-	"description": "The Bored Manager pages, served by the router itself"
+	"description": "One LuCI entry that opens the router's own Bored Manager pages at /bm/"
 }

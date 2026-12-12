@@ -1,0 +1,82 @@
+[
+	{
+		"label": "fw4's verdict replaced by the weak one this file used to make - every section present reads as rendered, so a forwarding naming a zone the router does not have counts as cover, the binding writes none of its own, and its row reads bound while fw4 drops the traffic - reds wanbind/ctl_prepare",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare.uc",
+		"find": "\treturn { read: true, rows: seen.rows };",
+		"replace": "\tfor (let one in seen.rows)\n\t\tone.render = true;\n\n\treturn { read: true, rows: seen.rows };",
+		"probe": "packages/ci/probes/wanbind/ctl_prepare.uc",
+		"expect": "a pair whose forwarding names a missing zone is NOT covered"
+	},
+	{
+		"label": "the zone records not handed to the api - the verdict is made with no zones to check against, so nothing on the router renders and this package writes a second forwarding over every pair that already has one - reds wanbind/ctl_prepare",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare.uc",
+		"find": "\tlet seen = ff.forwardings(list, fwd.classify);",
+		"replace": "\tlet seen = ff.forwardings([], fwd.classify);",
+		"probe": "packages/ci/probes/wanbind/ctl_prepare.uc",
+		"expect": "the pair this router really forwards is covered"
+	},
+	{
+		"label": "a firewall that would not load read as a firewall with nothing in it - BOTH of this function's guards at once, because they are in series on one package and neither is reachable past the other - reds wanbind/ctl_prepare",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare.uc",
+		"find": "\tif (type(list) != 'array')\n\t\treturn { read: false, rows: [] };\n\n\tlet seen = ff.forwardings(list, fwd.classify);\n\n\tif (type(seen) != 'object' || type(seen.rows) != 'array')\n\t\treturn { read: false, rows: [] };",
+		"replace": "\tlet seen = ff.forwardings(arrayOr(list), fwd.classify);\n\n\tif (type(seen) != 'object' || type(seen.rows) != 'array')\n\t\treturn { read: true, rows: [] };",
+		"probe": "packages/ci/probes/wanbind/ctl_prepare.uc",
+		"expect": "a firewall that cannot be read reads as not read"
+	},
+	{
+		"label": "the read flag stamped true whatever happened - a cover built from a file nobody could open says it was read, the guard below it never fires, and the batch writes - reds wanbind/ctl_prepare",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare.uc",
+		"find": "\tout.read = source.read;",
+		"replace": "\tout.read = true;",
+		"probe": "packages/ci/probes/wanbind/ctl_prepare.uc",
+		"expect": "so the batch refuses rather than writing"
+	},
+	{
+		"label": "the batch writing on a firewall it could not read - the cover is empty, `claim` hands out slot 0, and a forwarding is committed to a file this daemon could not see the contents of - reds wanbind/ctl_prepare",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare.uc",
+		"find": "\tif (present.read !== true) {\n\t\tout.ok = false;\n\t\tout.reason = '/etc/config/firewall could not be read, so nothing was prepared - what is already there is unknown and a forwarding written blind would land on top of one that exists';\n\t\treturn out;\n\t}",
+		"replace": "\tif (present.read !== true && false) {\n\t\tout.ok = false;\n\t\treturn out;\n\t}",
+		"probe": "packages/ci/probes/wanbind/ctl_prepare.uc",
+		"expect": "and no forwarding was written blind"
+	},
+	{
+		"label": "the sweep deleting on a file it could not read - it answers 0 either way, so the only thing that tells 'found nothing to do' from 'could not look' is the sentence, and without the guard there is none - reds wanbind/ctl_prepare",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/sweep.uc",
+		"find": "\tif (read.read !== true) {\n\t\terr('/etc/config/firewall could not be read, so no forwarding was swept - what is on the router is unknown, and deleting on an unknown is how a pair of zones stops talking');\n\t\treturn 0;\n\t}",
+		"replace": "\tif (read.read !== true && false) {\n\t\treturn 0;\n\t}",
+		"probe": "packages/ci/probes/wanbind/ctl_prepare.uc",
+		"expect": "and says it could not look, rather than reporting a clean sweep"
+	},
+	{
+		"label": "an instance's sections read as rendered because they are there - `prepareInstance` then leaves a section fw4 skips exactly as it found it, and every client the instance seats is dropped while the row counts the forwarding - reds wanbind/ctl_prepare",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare_instance.uc",
+		"find": "\t\t\trender: one.render === true",
+		"replace": "\t\t\trender: true",
+		"probe": "packages/ci/probes/wanbind/ctl_prepare.uc",
+		"expect": "an instance section naming a zone the router does not have is not rendered"
+	},
+	{
+		"label": "the instance sweep keeping what it was told to remove and removing what it was told to keep - reds wanbind/ctl_prepare",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/sweep.uc",
+		"find": "\t\tif (kept[id] !== true)",
+		"replace": "\t\tif (kept[id] === true)",
+		"probe": "packages/ci/probes/wanbind/ctl_prepare.uc",
+		"expect": "and it is the one nobody kept that went"
+	},
+	{
+		"label": "an instance's numbered set read as one section - `withdrawInstance` stops at the first and leaves the rest behind, so a deleted instance keeps forwarding its old LAN out over the pool - reds wanbind/ctl_prepare",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare_instance.uc",
+		"find": "\tfor (let i = 0; i < fwd.MAX_INSTANCE_ZONES; i++) {\n\t\tlet section = fwd.instanceForwardingName(one, i);\n\n\t\tif (uci.get('firewall', section) == null)\n\t\t\tcontinue;",
+		"replace": "\tfor (let i = 0; i < 1; i++) {\n\t\tlet section = fwd.instanceForwardingName(one, i);\n\n\t\tif (uci.get('firewall', section) == null)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/ctl_prepare.uc",
+		"expect": "keeping neither takes the whole numbered set"
+	},
+	{
+		"label": "an instance section counted as one of ours - a `bmw_<id>_<n>` entering `rows` takes a slot the pair codecs then hand out again, and the next write lands on top of the instance's own forwarding - reds wanbind/ctl_prepare",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare.uc",
+		"find": "\tlet out = fwd.covered(source.rows);",
+		"replace": "\tlet out = fwd.covered(source.rows);\n\n\tfor (let one in source.rows) {\n\t\tif (substr(one.section, 0, 4) == 'bmw_')\n\t\t\tpush(out.rows, { section: one.section, slot: 9, id: '', src: one.src, dest: one.dest, render: one.render });\n\t}",
+		"probe": "packages/ci/probes/wanbind/ctl_prepare.uc",
+		"expect": "two rows are ours"
+	}
+]

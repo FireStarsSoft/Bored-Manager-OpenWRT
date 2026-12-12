@@ -1,0 +1,106 @@
+[
+	{
+		"label": "fail() answering 0 - every refusal road that used to exit(1) now says the command worked, which is what a script reads and nothing on the screen shows - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc",
+		"find": "\tio.err('bmpppoe: ' + message + '\\n');\n\n\treturn 1;",
+		"replace": "\tio.err('bmpppoe: ' + message + '\\n');\n\n\treturn 0;",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "an action naming no section exits 1"
+	},
+	{
+		"label": "the unknown-command road writing to stdout - a shell pipeline that captures stdout swallows the usage text and prints nothing to a person - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc",
+		"find": "\tio.err('bmpppoe: unknown command \"' + command + '\"\\n\\n');\n\tio.err(USAGE);",
+		"replace": "\tio.out('bmpppoe: unknown command \"' + command + '\"\\n\\n');\n\tio.out(USAGE);",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "ON STDERR, with stdout untouched"
+	},
+	{
+		"label": "a verb-s own refusal moved to stderr - `bmpppoe down wan` stops being readable in a log that only keeps stdout, and the split 2.5.0 kept is gone - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli_print.uc",
+		"find": "export function printAction(io, command, result) {\n\tif (result.ok)\n\t\tio.out(sprintf('%s: %d member(s)\\n', command, length(result.sections)));\n\telse\n\t\tio.out(sprintf('%s\\n', result.reason));",
+		"replace": "export function printAction(io, command, result) {\n\tif (result.ok)\n\t\tio.out(sprintf('%s: %d member(s)\\n', command, length(result.sections)));\n\telse\n\t\tio.err(sprintf('%s\\n', result.reason));",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "ON STDOUT, because the verb answered it rather than the CLI refusing"
+	},
+	{
+		"label": "`carriers --json` tidied to exit on the refusal like every other verb - a script reading $? off it changes meaning, and 2.5.0 has answered 0 there since 2.4.0 - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc",
+		"find": "\t\tif (asJson) {\n\t\t\tprintJson(io, result);\n\n\t\t\treturn 0;\n\t\t}\n\n\t\tif (!result.ok)\n\t\t\treturn fail(io, result.reason);",
+		"replace": "\t\tif (!result.ok)\n\t\t\treturn fail(io, result.reason);\n\n\t\tif (asJson) {\n\t\t\tprintJson(io, result);\n\n\t\t\treturn 0;\n\t\t}",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "AND EXITS 0 EVEN THOUGH THE VERB REFUSED - 2.5.0-s asymmetry, kept on purpose"
+	},
+	{
+		"label": "`--set` assigning instead of accumulating - the second key silently replaces the first and one of the two settings a caller asked for is never written - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc",
+		"find": "\t\t\telse if (expect == 'set')\n\t\t\t\tpush(sets, arg);",
+		"replace": "\t\t\telse if (expect == 'set')\n\t\t\t\tsets = [ arg ];",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "two --set flags both land"
+	},
+	{
+		"label": "the action verbs passing every positional word as a section - the verb itself is sent as a section name, and on a router where a section happens to be called `up` it acts on it - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc",
+		"find": "\t\tlet names = slice(args, 1);",
+		"replace": "\t\tlet names = args;",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "and says how to find one, which is the CLI refusing rather than the daemon"
+	},
+	{
+		"label": "status not making its second call - the pass block a person reads when the pools look fine and the router does not simply stops being printed - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc",
+		"find": "\t\treturn printStatus(io, result, call(io, 'stats', {}));",
+		"replace": "\t\treturn printStatus(io, result, null);",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "and the pass block, which is the second call it makes"
+	},
+	{
+		"label": "a printer losing the newline `io.out` does not add - every row runs into the next and the table stops being a table - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli_print.uc",
+		"find": "\t\tio.out('no members\\n');",
+		"replace": "\t\tio.out('no members');",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "and a pool that does not exist prints the empty sentence"
+	},
+	{
+		"label": "the list header dropped - the columns are unlabelled and `--pool` prints rows nobody can read - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli_print.uc",
+		"find": "\tio.out(sprintf('%-12s %5s %-12s %-10s %-16s %-8s %s\\n',\n\t\t'SECTION', 'VLAN', 'DEVICE', 'STATE', 'ADDRESS', 'TABLE', 'ERROR'));",
+		"replace": "",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "with its own header"
+	},
+	{
+		"label": "the CLI answering out of its own process instead of the daemon - `ask` handed the bus's envelope rather than the reply inside it, so every verb reads keys that are not there - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/daemon.uc",
+		"find": "\treturn (type(answer) == 'object' && answer.ok === true && type(answer.data) == 'object')\n\t\t? answer.data\n\t\t: null;",
+		"replace": "\treturn (type(answer) == 'object') ? answer : null;",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "and names the package and the module API"
+	},
+	{
+		"label": "the unwritten line dropped from `status` - a pool whose sections somebody deleted by hand reads as a healthy pool with fewer members, and the one sentence naming the repair is gone - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli_print.uc",
+		"find": "\t\t\tif (one.unwritten)",
+		"replace": "\t\t\tif (false)",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "and says how many are recorded but not written, and what to do about it"
+	},
+	{
+		"label": "the legacy paragraph dropped from `status` - a router still carrying a 1.x batch shows nothing of it, and the operator is told only delete works on pools that are not listed at all - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli_print.uc",
+		"find": "\tif (length(result.legacy)) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "and heads the block with what can be done to it"
+	},
+	{
+		"label": "the empty road dropped from `status` - a router with no pools prints a table header and no rows instead of the sentence saying how to make one - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli_print.uc",
+		"find": "\tif (!length(result.pools) && !length(result.legacy)) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "and says so rather than printing an empty table"
+	}
+]

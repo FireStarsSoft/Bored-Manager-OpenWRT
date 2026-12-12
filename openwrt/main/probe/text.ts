@@ -12,9 +12,6 @@ export const NOT_CONNECTED = 'Not connected to a router yet.'
 export const NOT_OPENWRT =
   'The connected machine is not an OpenWRT router. Connect this machine entry directly to the router over SSH.'
 
-/** Every row of a router that has not said a word yet reads this. */
-export const UNANSWERED = 'The router has not answered yet.'
-
 /**
  * The one sentence for a router with no apk database, read by all three places
  * that have to say it: this checklist's `pkgmgr` row, the install form's own
@@ -35,23 +32,6 @@ export function opkgNotSupported(release: string): string {
     release || 'an unknown release'
   } and still uses opkg.`
 }
-
-/** The first release that ships apk. Below it the module is untested, not broken. */
-export const MIN_RELEASE = 25.12
-
-/**
- * `24.10.2` as a number to compare, or null for anything that is not a release
- * number at all - a snapshot build calls itself `SNAPSHOT` or `r28417`. That is
- * exactly why no gate in this file is allowed to key off the version string:
- * the apk database on disk decides, and this only ever produces a warning.
- */
-export function releaseNumber(release: string): number | null {
-  const match = release.trim().match(/^(\d{2})\.(\d{2})/)
-  return match ? Number(`${match[1]}.${match[2]}`) : null
-}
-
-/** Blocking requirements, in the order they are reported. */
-export const CORE_TOOLS = ['ubus', 'uci', 'ip', 'netifd']
 
 /**
  * Free kilobytes below which an install is refused outright / warned about.

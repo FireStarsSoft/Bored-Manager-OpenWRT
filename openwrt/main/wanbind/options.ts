@@ -22,8 +22,8 @@
  */
 import type { FormFieldOption } from '@shared/module-ui'
 import {
-  wanbindLayout,
-  wanbindWans,
+  wanbindLayoutAll,
+  wanbindWansAll,
   type WanbindVerdict,
   type WanbindWan
 } from '../agent'
@@ -95,8 +95,7 @@ function isExcludedDevice(base: string): boolean {
  * about evidence, and that is because a carrier *is* a name: it is the prefix
  * an instance's pool is matched by, `eth1` covering `eth1.835`, so what is
  * being judged is the shape of the string and not which side of the router
- * anything is on. The copy in `main/options.ts` serves the dropdowns of the
- * halves that still write rules over SSH and goes with them.
+ * anything is on.
  */
 export function isBindingCarrier(device: string): boolean {
   const parts = carrierParts(device)
@@ -172,8 +171,8 @@ function fitWithinCap(rows: readonly CapRow[]): CapRow[] {
   return kept
 }
 
-function finish(rows: readonly CapRow[]): FormFieldOption[] {
-  const kept = fitWithinCap(rows)
+function finish(rows: readonly CapRow[], complete = false): FormFieldOption[] {
+  const kept = complete ? [...rows] : fitWithinCap(rows)
   kept.sort((a, b) => a.rank - b.rank || a.option.value.localeCompare(b.option.value))
   return kept.map((row) => row.option)
 }
@@ -217,17 +216,36 @@ function pooledUnder(wan: WanbindWan): string | null {
  * is what a fixed-address ISP connection and every LAN on the router both run.
  */
 function wanPortRank(wan: WanbindWan): number {
-  if (wan.role === 'uplink') return 0
-  return wan.role === 'unclear' ? 1 : 2
+  // A WAN already carrying a binding sinks below the free ones of its own kind.
+  // Not hidden - two addresses may share a line deliberately - but the list is
+  // for choosing, and what is free is the likelier answer.
+  // Enabled and not refused. `usable !== false` rather than `=== true`, because
+  // a daemon before packages 2.5.0 does not send the field and every binding it
+  // reports is one it took.
+  const taken = (wan.bindings ?? []).some((one) => one.enabled && one.usable !== false) ? 1 : 0
+  if (wan.role === 'uplink') return taken
+  return (wan.role === 'unclear' ? 2 : 4) + taken
 }
 
 function wanPortLabel(wan: WanbindWan): string {
   const device = wan.l3Device || wan.device
   const where = device ? ` on ${device}` : ''
   const address = wan.ipv4 ? ` — ${wan.ipv4.addr}/${wan.ipv4.mask}` : ''
+  // What tells one of thirty-two sessions from the next. A pool's members are
+  // named by a prefix and a VLAN and differ in nothing else a picker showed, so
+  // the list was thirty-two indistinguishable lines and the number that decides
+  // where the traffic goes was not among them.
+  const table = (wan.table ?? 0) > 0 ? ` · table ${wan.table}` : ''
+  const pool = wan.pool ? ` · pool ${wan.pool}` : ''
+  const carrying = (wan.bindings ?? []).filter((one) => one.enabled && one.usable !== false)
+  const bound = carrying.length
+    ? ` · carries ${carrying.map((one) => one.name || one.id).join(', ')}`
+    : ''
   // `available` is the ordinary case and printing it on every row would be
   // noise; every other word is something to know before binding an address to
-  // it, `bound` included - that WAN already carries somebody.
+  // it, `bound` included - and that one is a real answer now. It was in this
+  // comment and nothing on the router could produce it, so a picker could not
+  // say the WAN somebody was about to choose already carries somebody.
   const state = wan.state === 'available' ? '' : ` (${wan.state})`
   const evidence =
     wan.role === 'lan'
@@ -235,7 +253,7 @@ function wanPortLabel(wan: WanbindWan): string {
       : wan.role === 'unclear'
         ? ' — the router cannot tell which side of it this is'
         : ''
-  return `${wan.name} — ${wan.proto || 'no protocol'}${where}${address}${state}${evidence}`
+  return `${wan.name} — ${wan.proto || 'no protocol'}${where}${address}${table}${pool}${state}${bound}${evidence}`
 }
 
 /**
@@ -248,15 +266,16 @@ function wanPortLabel(wan: WanbindWan): string {
  * Empty on any failure. A select with no options and a help line under it beats
  * a form that refuses to open.
  */
-export async function wanPortOptions(runtime: BindingRuntime): Promise<FormFieldOption[]> {
+export async function wanPortOptions(runtime: BindingRuntime, complete = false): Promise<FormFieldOption[]> {
   if (!runtime.ctx.connected || !daemonReady(runtime)) return []
 
-  const result = await wanbindWans(agentDeps(runtime))
-  if (!result.ok || !result.data) return []
+  const result = await wanbindWansAll(agentDeps(runtime))
+  if (complete && (!result.ok || result.capped || result.first?.read === false)) throw new Error(result.error ?? 'The router has not read the complete option list. Refresh or update its packages.')
+  if (!result.ok) return []
 
   const rows: CapRow[] = []
   const seen = new Set<string>()
-  for (const wan of result.data.wans) {
+  for (const wan of result.rows) {
     // The router's own address lives on the loopback and no rule can send an
     // address out through it. Everything else is listed whatever it looks like.
     if (!wan.name || wan.name === 'loopback' || seen.has(wan.name)) continue
@@ -267,7 +286,7 @@ export async function wanPortOptions(runtime: BindingRuntime): Promise<FormField
       option: { value: wan.name, label: wanPortLabel(wan) }
     })
   }
-  return finish(rows)
+  return finish(rows, complete)
 }
 
 /**
@@ -307,15 +326,16 @@ function lanLabel(verdict: WanbindVerdict): string {
  * A refusal - /etc/config unreadable - comes back as an empty interface list
  * and therefore as an empty dropdown, never as a list of guesses.
  */
-export async function lanOptions(runtime: BindingRuntime): Promise<FormFieldOption[]> {
+export async function lanOptions(runtime: BindingRuntime, complete = false): Promise<FormFieldOption[]> {
   if (!runtime.ctx.connected || !daemonReady(runtime)) return []
 
-  const result = await wanbindLayout(agentDeps(runtime))
-  if (!result.ok || !result.data) return []
+  const result = await wanbindLayoutAll(agentDeps(runtime))
+  if (complete && (!result.ok || result.capped || result.first?.read === false)) throw new Error(result.error ?? 'The router has not read the complete option list. Refresh or update its packages.')
+  if (!result.ok) return []
 
   const rows: CapRow[] = []
   const seen = new Set<string>()
-  for (const verdict of result.data.interfaces) {
+  for (const verdict of result.rows) {
     if (!verdict.name || verdict.name === 'loopback' || seen.has(verdict.name)) continue
     seen.add(verdict.name)
     rows.push({
@@ -328,7 +348,24 @@ export async function lanOptions(runtime: BindingRuntime): Promise<FormFieldOpti
       option: { value: verdict.name, label: lanLabel(verdict) }
     })
   }
-  return finish(rows)
+  return finish(rows, complete)
+}
+
+/**
+ * The same list for a one-to-one binding, with an empty option in front of it.
+ *
+ * The empty one is the answer, and it is first because it is what almost
+ * everybody wants: the router works out which of its own LANs carries the
+ * address and stamps that on the binding. Naming one by hand is for the cases
+ * it cannot settle - two LANs carrying the same subnet, an address inside none
+ * of them - and the check report says which of those it hit.
+ *
+ * The label carries that explanation because a form field cannot: `help` on a
+ * field is refused by the page spec, so the first option is where a select gets
+ * to say what leaving it alone means.
+ */
+export async function bindingLanOptions(runtime: BindingRuntime, complete = false): Promise<FormFieldOption[]> {
+  return [{ value: '', label: 'Let the router work it out' }, ...(await lanOptions(runtime, complete))]
 }
 
 /**
@@ -336,18 +373,22 @@ export async function lanOptions(runtime: BindingRuntime): Promise<FormFieldOpti
  *
  * Grouped by the router rather than here, and that is why this list cannot
  * overflow the way the other two can: five hundred PPPoE sessions on `eth1` are
- * one row, because a carrier is the device with the VLAN tag taken off and that
- * is exactly the prefix an instance's pool is matched by. The cap is applied
+ * one row, because a carrier is the device with its VLAN tag - or its macvlan
+ * slot, for a pool in direct carrier mode - taken off, which is exactly what an
+ * instance's pool is matched by. The cap is applied
  * anyway, so that the three lists stay one shape.
  */
-export async function carrierOptions(runtime: BindingRuntime): Promise<FormFieldOption[]> {
+export async function carrierOptions(runtime: BindingRuntime, complete = false): Promise<FormFieldOption[]> {
   if (!runtime.ctx.connected || !daemonReady(runtime)) return []
 
-  const result = await wanbindWans(agentDeps(runtime))
-  if (!result.ok || !result.data) return []
+  const result = await wanbindWansAll(agentDeps(runtime))
+  // `carriers` is not the paged list here - `wans` is - so it comes off the
+  // first page, which is where the daemon puts the whole of it.
+  if (complete && (!result.ok || result.capped || result.first?.read === false)) throw new Error(result.error ?? 'The router has not read the complete option list. Refresh or update its packages.')
+  if (!result.ok || !result.first) return []
 
   const rows: CapRow[] = []
-  for (const carrier of result.data.carriers) {
+  for (const carrier of result.first.carriers) {
     if (!isBindingCarrier(carrier.device)) continue
     const names = carrier.wans.slice(0, 3).join(', ')
     const rest = carrier.wans.length > 3 ? ` and ${carrier.wans.length - 3} more` : ''
@@ -362,5 +403,5 @@ export async function carrierOptions(runtime: BindingRuntime): Promise<FormField
       }
     })
   }
-  return finish(rows)
+  return finish(rows, complete)
 }

@@ -1,0 +1,42 @@
+[
+  {
+    "label": "identical reinstall destroys the older rollback set when the unchanged branch is skipped",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc",
+    "find": "if (unchanged === true) {",
+    "replace": "if (false) {",
+    "probe": "packages/ci/probes/agent/ctl_stash.uc",
+    "expect": "identical reinstall preserves the older rollback bytes"
+  },
+  {
+    "label": "different bytes under matching archive names are skipped if the digest comparison is dropped",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc",
+    "find": "if (incoming != current)",
+    "replace": "if (false)",
+    "probe": "packages/ci/probes/agent/ctl_stash.uc",
+    "expect": "same names with one changed hash still rotate"
+  },
+  {
+    "label": "matching names cannot authorize rotation after an unreadable checksum",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc",
+    "find": "if (type(incoming) != 'string' || type(current) != 'string')",
+    "replace": "if (false)",
+    "probe": "packages/ci/probes/agent/ctl_stash.uc",
+    "expect": "a changed first hash does not skip an unreadable later hash"
+  },
+  {
+    "label": "an early return on the first changed hash bypasses later read failures",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc",
+    "find": "if (incoming != current)\n\t\t\tsame = false;",
+    "replace": "if (incoming != current)\n\t\t\treturn false;",
+    "probe": "packages/ci/probes/agent/ctl_stash.uc",
+    "expect": "a changed first hash does not skip an unreadable later hash"
+  },
+  {
+    "label": "an identical reinstall cannot invent a rollback set where none exists",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc",
+    "find": "previous: isDir(dirs.previous), store: dirs.current });",
+    "replace": "previous: true, store: dirs.current });",
+    "probe": "packages/ci/probes/agent/ctl_stash.uc",
+    "expect": "identical reinstall without an older set reports no rollback point"
+  }
+]

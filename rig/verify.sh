@@ -10,6 +10,7 @@
 # "not measured" into a tick is worse than no matrix.
 
 . "$(dirname "$0")/lib.sh"
+require_maintenance
 
 PASS=0
 FAIL=0
@@ -31,28 +32,21 @@ skip() { printf '\033[33mSKIP\033[0m  %s\n' "$*"; SKIP=$((SKIP + 1)); }
 call() { ssh_vm "ubus call $1 $2 '${3:-{\}}' 2>/dev/null"; }
 
 # One field out of a JSON reply, without needing jq on either side.
-field() {
-	python3 - "$2" <<-'EOF'
+field() { python3 "$RIG_DIR/field.py" "$2"; }
+
+# The release this tree claims, read out of packages/version.json rather than
+# written down here. A matrix that carries its own copy of the version goes
+# stale the first time one is cut and nobody remembers the rig - which is how
+# this file came to check for 2.4.0 against a tree that builds 2.5.0. python3 is
+# the one interpreter this host is guaranteed to have; there is no Node in WSL.
+version() {
+	python3 - "$RIG_DIR/../packages/version.json" <<-'EOF'
 	import json, sys
-	path = sys.argv[1].split('.')
 	try:
-	    node = json.load(sys.stdin)
-	except Exception:
+	    print(json.load(open(sys.argv[1]))["release"])
+	except Exception as exc:
 	    print('')
-	    raise SystemExit(0)
-	for step in path:
-	    if isinstance(node, list):
-	        try:
-	            node = node[int(step)]
-	            continue
-	        except Exception:
-	            print('')
-	            raise SystemExit(0)
-	    if not isinstance(node, dict) or step not in node:
-	        print('')
-	        raise SystemExit(0)
-	    node = node[step]
-	print(node if not isinstance(node, (dict, list)) else json.dumps(node))
+	    print('verify: cannot read packages/version.json: %s' % exc, file=sys.stderr)
 	EOF
 }
 
@@ -81,7 +75,7 @@ echo
 echo "  1. the three packages are installed and answering"
 
 INFO="$(call bm.agent info)"
-want "bm-agent release" "$(printf '%s' "$INFO" | field . release)" "2.4.0"
+want "bm-agent release" "$(printf '%s' "$INFO" | field . release)" "$(version)"
 
 PROVIDES="$(printf '%s' "$INFO" | field . provides)"
 for one in binding direct pppoe; do
@@ -215,58 +209,9 @@ if [ "$CALIBRATE" -eq 1 ]; then
 
 	ssh_vm 'sync; echo 3 > /proc/sys/vm/drop_caches; sleep 30'
 
-	python3 - "$WORK/calibration.json" <<-EOF
-	import json, subprocess, sys, statistics
-
-	def sh(cmd):
-	    out = subprocess.run(
-	        ['ssh', '-q', '-p', '$SSH_PORT', '-i', '$SECRETS/id_rig',
-	         '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null',
-	         'root@127.0.0.1', cmd],
-	        capture_output=True, text=True)
-	    return out.stdout.strip()
-
-	def meminfo():
-	    values = {}
-	    for line in sh('cat /proc/meminfo').split('\n'):
-	        parts = line.split()
-	        if len(parts) >= 2 and parts[0].endswith(':'):
-	            try:
-	                values[parts[0][:-1]] = int(parts[1])
-	            except ValueError:
-	                pass
-	    return values
-
-	samples = []
-	for _ in range(3):
-	    samples.append(meminfo())
-	    sh('sleep 20')
-
-	used = [one.get('MemTotal', 0) - one.get('MemAvailable', 0) for one in samples]
-
-	out = {
-	    'memTotalKb': samples[0].get('MemTotal'),
-	    'usedKb': int(statistics.median(used)),
-	    'slabKb': samples[0].get('Slab'),
-	    'sessionsUp': int(sh("ubus call bm.pppoe info '{\"members\":false}' 2>/dev/null | grep -o '\"up\": [0-9]*' | head -1 | grep -o '[0-9]*' || echo 0") or 0),
-	    'bound': int(sh("ubus call bm.wanbind info 2>/dev/null | grep -o '\"bound\": [0-9]*' | head -1 | grep -o '[0-9]*' || echo 0") or 0),
-	    'leases': int(sh('wc -l < /tmp/dhcp.leases 2>/dev/null || echo 0') or 0),
-	    'ipRules': int(sh('ip -4 rule show | wc -l') or 0),
-	    'neighbours': int(sh('ip -4 neigh show | wc -l') or 0),
-	    'conntrack': int(sh('cat /proc/sys/net/netfilter/nf_conntrack_count 2>/dev/null || echo 0') or 0),
-	    'dumpBytes': int(sh('ubus call network.interface dump | wc -c') or 0),
-	    'infoWithMembers': int(sh("ubus call bm.pppoe info '{\"members\":true}' | wc -c") or 0),
-	    'infoWithout': int(sh("ubus call bm.pppoe info '{\"members\":false}' | wc -c") or 0),
-	    'capacityBytes': int(sh('ubus call bm.agent capacity | wc -c') or 0),
-	    'kernel': sh('cat /proc/sys/kernel/osrelease'),
-	    'release': sh("cat /etc/openwrt_release | grep DISTRIB_RELEASE | cut -d\"'\" -f2"),
-	}
-
-	json.dump(out, open(sys.argv[1], 'w'), indent=2)
-	print(json.dumps(out, indent=2))
-	EOF
-
-	log "written to $WORK/calibration.json"
+	python3 "$RIG_DIR/observe.py" --target vm --identity "$SECRETS/id_rig" \
+		--known-hosts "$SECRETS/known_hosts" --measure --samples 20 \
+		--output "$WORK/calibration-$(date -u +%Y%m%dT%H%M%SZ).json"
 fi
 
 echo

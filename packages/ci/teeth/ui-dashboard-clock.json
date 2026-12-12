@@ -1,0 +1,38 @@
+[
+  {
+    "label": "dashboard monotonic milliseconds shown as epoch seconds again",
+    "file": "packages/bm-ui/src/pages/overview/figureData.ts",
+    "find": "t: (receivedAt - Math.max(0, observedAt - point.t)) / 1000,",
+    "replace": "t: point.t,",
+    "probe": "packages/bm-ui/src/pages/overview/figureData.test.ts",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "maps router monotonic milliseconds to receipt epoch seconds including cache age"
+  },
+  {
+    "label": "dashboard last cached point shown as current despite its observation time",
+    "file": "packages/bm-ui/src/pages/overview/figureData.ts",
+    "find": "num(reply?.observedAt) ?? num(reply?.sampledAt)",
+    "replace": "num(reply?.sampledAt)",
+    "probe": "packages/bm-ui/src/pages/overview/figureData.test.ts",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "keeps an idle cached ring old instead of moving its last point to now"
+  },
+  {
+    "label": "the UI fixture returns seconds instead of the real sampler's milliseconds",
+    "file": "packages/ci/ui/mock-agent.mjs",
+    "find": "sample(at - (59 - i) * 5000)",
+    "replace": "sample(at - (59 - i) * 5)",
+    "probe": "packages/bm-ui/src/pages/overview/figureData.test.ts",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "the UI fixture uses five-second monotonic millisecond samples like the real router"
+  },
+  {
+    "label": "dashboard receipt timestamp omitted so a consumer must use render time",
+    "file": "packages/bm-ui/src/pages/overview/useOverview.ts",
+    "find": "return { ...answer, receivedAt: Date.now() }",
+    "replace": "return { ...answer }",
+    "probe": "packages/bm-ui/src/pages/overview/useOverview.test.tsx",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "captures the dashboard receipt clock once per response, not once per render"
+  }
+]

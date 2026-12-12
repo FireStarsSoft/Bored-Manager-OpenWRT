@@ -1,0 +1,82 @@
+[
+	{
+		"label": "`auditing` dropped from the layout reply - a picker drawn off a half-filled WAN store cannot say the list is still being built, which is the one thing that stops it reading as a router with three interfaces - reds wanbind/ctl_info_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\t\tread: got.read,\n\t\tauditing: got.auditing,\n\t\ttotal: windowed.total,",
+		"replace": "\t\tread: got.read,\n\t\ttotal: windowed.total,",
+		"probe": "packages/ci/probes/wanbind/ctl_info_paging.uc",
+		"expect": "legacy layout answers exactly today's key set"
+	},
+	{
+		"label": "`carriers` dropped from the wans reply - the devices a pool dials over vanish from the one verb that lists them, and a caller cannot tell an empty router from a missing key - reds wanbind/ctl_info_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\t\t// Never windowed - see the doc comment above.\n\t\tcarriers: carriers,\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/ctl_info_paging.uc",
+		"expect": "legacy wans answers exactly today's key set"
+	},
+	{
+		"label": "carriers windowed along with wans, so a picker asking for one page of WANs finds half a carrier's members missing - reds wanbind/ctl_info_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\t\t// Never windowed - see the doc comment above.\n\t\tcarriers: carriers,",
+		"replace": "\t\t// Never windowed - see the doc comment above.\n\t\tcarriers: windowed.rows,",
+		"probe": "packages/ci/probes/wanbind/ctl_info_paging.uc",
+		"expect": "carriers is not cut down to the one page either"
+	},
+	{
+		"label": "filteredCount on `layout` reported as the row total instead of the count after the filter, so a page cannot say how many of the router's interfaces survived - reds wanbind/ctl_info_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\t\tauditing: got.auditing,\n\t\ttotal: windowed.total,\n\t\tfilteredCount: windowed.filtered,",
+		"replace": "\t\tauditing: got.auditing,\n\t\ttotal: windowed.total,\n\t\tfilteredCount: windowed.total,",
+		"probe": "packages/ci/probes/wanbind/ctl_info_paging.uc",
+		"expect": "layout: filteredCount narrows with the filter"
+	},
+	{
+		"label": "`wanList` windows against `layout`'s paging block instead of its own, so a sort key `wans` lists and `interfaces` does not is silently accepted - reds wanbind/ctl_info_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\tlet page = pageOf(opts, PAGE_WANLIST);",
+		"replace": "\tlet page = pageOf(opts, PAGE_INTERFACES);",
+		"probe": "packages/ci/probes/wanbind/ctl_info_paging.uc",
+		"expect": "wans: an unlisted sort key echoes the empty string"
+	},
+	{
+		"label": "`rulesReport` never tells the model a caller asked to page, so `filteredCount`/`sort` never reach a `bmwan rules --limit N` reply - reds wanbind/ctl_info_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/monitor.uc",
+		"find": "\t\tpaged: pagingAsked(args),",
+		"replace": "\t\tpaged: false,",
+		"probe": "packages/ci/probes/wanbind/ctl_info_paging.uc",
+		"expect": "asking to page gains filteredCount"
+	},
+	{
+		"label": "info says the WAN facts were read whole while the audit is part way round - the binding pages draw the last pass as though it were now (T79) - reds wanbind/ctl_info_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\t\tread: facts.read,\n",
+		"replace": "\t\tread: true,\n",
+		"probe": "packages/ci/probes/wanbind/ctl_info_paging.uc",
+		"expect": "info says so when the store is not read whole"
+	},
+	{
+		"label": "info drops the audit's progress - the pages can say the router is part-read but not how far (T79) - reds wanbind/ctl_info_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\t\tauditing: facts.auditing,\n",
+		"replace": "\t\tauditing: null,\n",
+		"probe": "packages/ci/probes/wanbind/ctl_info_paging.uc",
+		"expect": "with how far the audit has got"
+	},
+	{
+		"label": "the windowed wans reply loses read - a picker cannot tell a part of the router from all of it (T79) - reds wanbind/ctl_info_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\t\t// the windowed road only until 3.0.0; every caller gets them now.\n\t\tread: got.read,\n",
+		"replace": "\t\t// the windowed road only until 3.0.0; every caller gets them now.\n",
+		"probe": "packages/ci/probes/wanbind/ctl_info_paging.uc",
+		"expect": "a windowed wans reply says its list is the whole router"
+	},
+	{
+		"label": "the windowed layout reply loses read - the LAN picker cannot say it is looking at a part of the router (T79) - reds wanbind/ctl_info_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\t\t// 2.5.0 caller read; that road is gone and every caller gets these.\n\t\tread: got.read,\n",
+		"replace": "\t\t// 2.5.0 caller read; that road is gone and every caller gets these.\n",
+		"probe": "packages/ci/probes/wanbind/ctl_info_paging.uc",
+		"expect": "a windowed layout reply says the same"
+	}
+]

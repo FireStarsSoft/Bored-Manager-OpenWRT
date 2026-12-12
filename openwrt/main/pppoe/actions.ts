@@ -9,7 +9,7 @@
  */
 import type { FormFieldOption } from '@shared/module-ui'
 import type { OkResult } from '@shared/types'
-import { poolAction, poolCarriers, poolReconcile, type PoolActionName } from '../agent'
+import { poolAction, poolCarriersAll, poolReconcile, poolSessionsAll, releaseAtLeast, type PoolActionName } from '../agent'
 import { agentDeps, recordEvent, type PppoeRuntime } from './runtime'
 import { emitSummary, poolSections, refreshCache } from './view'
 
@@ -72,7 +72,7 @@ export function connAction(
 }
 
 /** Start all / Stop all / Redial all on one pool: its member list, one call. */
-export function bulkPoolAction(
+export async function bulkPoolAction(
   runtime: PppoeRuntime,
   idRaw: unknown,
   actionRaw: unknown
@@ -86,7 +86,12 @@ export function bulkPoolAction(
   }
 
   const id = typeof idRaw === 'string' ? idRaw.trim() : ''
-  const sections = poolSections(runtime, id)
+  let sections = poolSections(runtime, id)
+  if (id && runtime.agent?.().features.some(feature => feature.provides.includes('pppoe') && releaseAtLeast(feature.version, '3.0.0'))) {
+    const all = await poolSessionsAll(agentDeps(runtime), id, 'all')
+    if (!all.ok || all.capped || all.first?.read === false) return { ok: false, error: all.error ?? 'The router has not read every pool member. Refresh before applying an action to the whole pool.' }
+    sections = all.rows.map(row => row.section)
+  }
   if (!sections.length) {
     return Promise.resolve({
       ok: false,
@@ -105,10 +110,10 @@ export function bulkPoolAction(
 export async function carrierOptions(runtime: PppoeRuntime): Promise<FormFieldOption[]> {
   if (!runtime.ctx.connected) return []
 
-  const result = await poolCarriers(agentDeps(runtime))
-  if (!result.ok || !result.data) return []
+  const result = await poolCarriersAll(agentDeps(runtime))
+  if (!result.ok) return []
 
-  return result.data.carriers.map((carrier) => ({
+  return result.rows.map((carrier) => ({
     value: carrier.name,
     label: `${carrier.name}${carrier.up ? '' : ' (down)'}${carrier.macaddr ? ` — ${carrier.macaddr}` : ''}`
   }))

@@ -16,6 +16,8 @@
  */
 import type { AgentCapability } from '../probe'
 import { AGENT_OBJECT, objectCall, type AgentCallResult, type AgentDeps } from './client'
+import { releaseAtLeast } from './release'
+import type { AgentRecords, AgentReplies } from './contract'
 
 /** The first packages release whose agent publishes tune_get/tune_set. */
 export const TUNE_AGENT_RELEASE = '2.1.0'
@@ -27,49 +29,31 @@ const TUNE_TIMEOUT_MS = 60_000
  * Whether the agent's release is at least `minimum`, part by part. An
  * unparseable part reads as older, because "cannot tell" must never unlock a
  * call the router may not have.
+ *
+ * The comparison itself is `agent/release.ts releaseAtLeast`; this adds the
+ * one thing a capability brings with it, that an unusable agent is never at
+ * least anything. Until T85 the loop was written out here a second time.
  */
 export function agentAtLeast(capability: AgentCapability, minimum: string): boolean {
   if (!capability.usable) return false
-  const left = String(capability.release ?? '').split('.')
-  const right = minimum.split('.')
-  for (let index = 0; index < right.length; index++) {
-    const have = Number.parseInt(left[index] ?? '', 10)
-    const need = Number.parseInt(right[index] ?? '0', 10)
-    if (!Number.isFinite(have)) return false
-    if (have > need) return true
-    if (have < need) return false
-  }
-  return true
+  return releaseAtLeast(String(capability.release ?? ''), minimum)
 }
 
-/** What the router holds right now; null where it could not be read. */
-export interface TuneValues {
-  conntrack_max: number | null
-  gc_thresh1: number | null
-  gc_thresh2: number | null
-  gc_thresh3: number | null
-  conntrack_count: number | null
-  flow_offload: boolean | null
-}
+/**
+ * What the router holds right now; null where it could not be read.
+ *
+ * The contract's own record since T83 (O114), not a copy of it: this file used
+ * to spell the three reply shapes out by hand, and a hand copy is the one that
+ * drifts - the contract measures each field off `ctl/tune.uc`, and
+ * `contract:check` holds that measurement to the recorded replies.
+ */
+export type TuneValues = AgentRecords.TuneValues
 
-export interface TuneState {
-  ok: boolean
-  values: TuneValues
-  /** What the drop-in pins across reboots, `sysctl name -> value`. */
-  persisted: Record<string, number>
-  /** Where it pins them: /etc/sysctl.d/60-bm-scale.conf. */
-  file: string
-}
+/** `tune_get`: the values, what the drop-in pins across reboots, and where. */
+export type TuneState = AgentReplies.TuneGetReply
 
-export interface TuneApplied {
-  ok: boolean
-  reason?: string
-  applied?: Record<string, number>
-  persisted?: boolean
-  file?: string
-  flowOffload?: boolean | null
-  reloaded?: boolean
-}
+/** `tune_set`: the limits it wrote (their read-back) and the flow-offload flag, if one was asked for. */
+export type TuneApplied = AgentReplies.TuneSetReply
 
 /** The subset a caller wants changed. Absent keys are left alone. */
 export interface TuneWanted {

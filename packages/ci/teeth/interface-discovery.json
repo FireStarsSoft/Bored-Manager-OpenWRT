@@ -1,0 +1,34 @@
+[
+  {
+    "label": "agent audit never refreshes names after a completed sweep",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+    "find": "\tif (progress.done >= progress.total) {",
+    "replace": "\tif (false) {",
+    "probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+    "expect": "agent discovers a configured interface whose notification was lost"
+  },
+  {
+    "label": "agent answers complete before the expanded scope has been swept",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+    "find": "\t\tif (auditScope != previous) {\n\t\t\tauditor.reset();\n\t\t\tcomplete = false;",
+    "replace": "\t\tif (auditScope != previous) {\n\t\t\tauditor.reset();",
+    "probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+    "expect": "agent marks a changed audit scope unread until its new sweep finishes"
+  },
+  {
+    "label": "wanbind audit never learns interfaces whose notification was lost",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+    "find": "\tif (progress.done >= progress.total) {",
+    "replace": "\tif (false) {",
+    "probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+    "expect": "an unnotified interface is found by the correction sweep"
+  },
+  {
+    "label": "wanbind marks the expanded scope complete before finishing it",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+    "find": "\t\tif (state.auditNames != previous) {\n\t\t\tstate.auditor.reset();\n\t\t\tstate.sweepSeen = 0;\n\t\t\tsetComplete(false);",
+    "replace": "\t\tif (state.auditNames != previous) {\n\t\t\tstate.auditor.reset();\n\t\t\tstate.sweepSeen = 0;",
+    "probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+    "expect": "new unnotified names make the expanded audit incomplete"
+  }
+]

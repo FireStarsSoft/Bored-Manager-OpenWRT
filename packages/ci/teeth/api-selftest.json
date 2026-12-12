@@ -1,0 +1,42 @@
+[
+	{
+		"label": "a WRITE reaches the selftest list - a bm.agent selftest that changes the router it was asked to describe",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/selftest_list.uc",
+		"find": "\t[ 'bm.api.uci', 'stats', [] ],",
+		"replace": "\t[ 'bm.api.fs', 'writeAtomic', [ '/etc/bm/selftest-probe', 'x', 384 ] ],",
+		"probe": "packages/ci/probes/api/selftest.uc",
+		"expect": "NOTHING WAS WRITTEN TO THE FILESYSTEM"
+	},
+	{
+		"label": "a name in the list that resolves to nothing - the defect class that put two unresolvable calls into 2.5.0, caught before any call is made",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/selftest_list.uc",
+		"find": "\t[ 'bm.api.dnsmasq', 'leaseFile', [] ],",
+		"replace": "\t[ 'bm.api.dnsmasq', 'leaseFilename', [] ],",
+		"probe": "packages/ci/probes/api/selftest.uc",
+		"expect": "EVERY FUNCTION NAMED IN THE LIST RESOLVES TO A FUNCTION"
+	},
+	{
+		"label": "an api named in the list that this probe cannot reach - the table and the list drifting apart",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/selftest_list.uc",
+		"find": "\t[ 'bm.api.board', 'board', [] ],",
+		"replace": "\t[ 'bm.api.boards', 'board', [] ],",
+		"probe": "packages/ci/probes/api/selftest.uc",
+		"expect": "EVERY api NAMED IN THE LIST IS ONE THIS PROBE CAN REACH"
+	},
+	{
+		"label": "a shell-backed read drops out of the list - the selftest still passes but covers one read fewer, and the capture count is the only thing that notices - reds api/selftest",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/selftest_list.uc",
+		"find": "\t[ 'bm.api.logread', 'tail', [ 300, 'pppd' ] ],",
+		"replace": "",
+		"probe": "packages/ci/probes/api/selftest.uc",
+		"expect": "the shell was asked for exactly the captures the read list needs"
+	},
+	{
+		"label": "the mwan3 read drops out of the list - R8 row 4's question goes unasked and nothing else notices",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/selftest_list.uc",
+		"find": "\t[ 'bm.api.procd', 'running', [ 'mwan3' ] ],",
+		"replace": "",
+		"probe": "packages/ci/probes/api/selftest.uc",
+		"expect": "the selftest asks whether mwan3 is running"
+	}
+]

@@ -230,7 +230,7 @@ export function assignmentRows(
     // interface renamed or deleted under a running instance - and inventing
     // `error` for it would file it beside every WAN that is merely down.
     const state = wan ? wanState(wan, warnByInstance.get(seat.instance) ?? 0) : 'missing'
-    const wanStatus = state === 'available' ? 'bound' : state
+    const wanStatus = seat.wanStatus || (state === 'available' ? 'bound' : state)
     const assignedAt = routerMs(seat.assignedAt)
     return {
       key: `${seat.instance}|${seat.mac}`,
@@ -239,7 +239,7 @@ export function assignmentRows(
       mac: seat.mac,
       ip: seat.ip,
       wan: seat.wan,
-      wanIp: wan?.ipv4 ?? '',
+      wanIp: seat.wanIp ?? wan?.ipv4 ?? '',
       wanStatus,
       wanStatusBadges: statusBadges(wanStatus),
       assignedAt,
@@ -321,7 +321,7 @@ export function waitingRows(
       mac: entry.mac,
       host: entry.host,
       ip: entry.ip,
-      position,
+      position: entry.position ?? position,
       waitingSince: since,
       waitingFor: since ? durationLabel(now - since) : '',
       reason: WAITING_REASON[entry.why] ?? entry.reason,
@@ -467,10 +467,18 @@ function forwardingBadge(binding: RouterBinding): ValueBadge | null {
     case 'no-lan':
       return badge('no LAN to forward from', BADGE.bad)
     case 'missing':
-    case 'wrong':
+    // `written` belongs here rather than with `ok`: the section is in the file
+    // and fw4 has not read it, so nothing is being forwarded yet. It fell
+    // through to `default` and rendered nothing at all, which made a router
+    // stuck between a failed reload and the next pass look like a working one.
+    case 'written':
       // Only once the rest of the binding is working: before that this is the
       // ordinary state of a binding between its create and the next pass.
       return binding.state === 'bound' ? badge('firewall path pending', BADGE.warn) : null
+    // `same-zone` and `ok` are both "nothing to do", and a chip on either would
+    // nag about a correct router: fw4 has no forwarding from a zone to itself,
+    // and whether traffic crosses inside one is that zone's own `option
+    // forward` - which this daemon does not read and has no business judging.
     default:
       return null
   }
@@ -512,6 +520,13 @@ export function bindingRow(binding: RouterBinding, now: number): DirectRow {
   // therefore already had its chance.
   const path = forwardingBadge(binding)
   if (path) badges.push(path)
+  // A LAN nobody typed. It moves with the address rather than being a decision
+  // somebody made, and the row has to be able to say which of the two it is -
+  // otherwise a worked-out answer and a chosen one read identically, and only
+  // one of them survives the device moving to another LAN.
+  if (binding.lanInferred === true && binding.lan) {
+    badges.push(badge(`LAN worked out: ${binding.lan}`))
+  }
   return {
     id: binding.id,
     // The daemon falls back to the section name itself, so this is belt and
@@ -522,6 +537,12 @@ export function bindingRow(binding: RouterBinding, now: number): DirectRow {
     target: binding.label,
     address: binding.ip,
     wan: binding.wan,
+    // The name as the router holds it. Whether anybody typed it is said with a
+    // chip rather than folded into the string: a cell carrying "LAN_WIRED
+    // (worked out)" is no longer a LAN name, and the first form that offered to
+    // edit this field would send that back as one.
+    lan: binding.lan,
+    lanInferred: binding.lanInferred === true,
     // The **stamped** table, because the column is "which table this binding
     // was written for". What its rule points at now goes into `rule`, and on
     // this half the two can differ: the daemon re-points a WAN that changed

@@ -28,9 +28,20 @@ const CAPS = {
   agent: bindingCapability()
 } as unknown as OpenWrtCapabilities
 
+/**
+ * A reply's parts as loose data.
+ *
+ * The contract's records type every part completely, and the module reads each
+ * one defensively all the same (`capacity/normalize.ts` annotates every reader
+ * as a `Partial` of its record). These fixtures lean on that on purpose: a
+ * report with nothing but nulls in its hardware, or a fix of a kind the router
+ * would never send, is exactly what the tests below feed the module.
+ */
+type LooseReply = { [K in keyof RawCapacity]?: unknown }
+
 /** A router at 400 sessions on 512 MB, with one thing wrong and one to raise. */
-function report(over: Partial<RawCapacity> = {}): RawCapacity {
-  return {
+function report(over: LooseReply = {}): RawCapacity {
+  const reply: LooseReply = {
     ok: true,
     at: 1_900_000_000,
     estimate: true,
@@ -130,6 +141,7 @@ function report(over: Partial<RawCapacity> = {}): RawCapacity {
     stability: { level: 'at-risk', reason: '400 sessions against a ceiling of about 512' },
     ...over
   }
+  return reply as RawCapacity
 }
 
 interface Built {
@@ -232,8 +244,18 @@ describe('the capacity report is read, not worked out here', () => {
   it('says unknown rather than zero where the router would not answer', async () => {
     const built = build({
       reply: report({
-        hardware: { memTotalKb: null, memAvailableKb: null, cpus: null, nicsKnown: false },
+        hardware: {
+          memTotalKb: null,
+          memAvailableKb: null,
+          cpus: null,
+          nicsKnown: false,
+          // What the router sends when /proc/loadavg would not parse.
+          load1: null,
+          load5: null,
+          load15: null
+        },
         ceiling: { sessions: null, bindings: null, limitedBy: {}, basis: {} },
+        load: { live: { sessionsUp: null, bound: null, leases: null } },
         stability: { level: 'unknown', reason: 'nothing is grounded' }
       })
     })
@@ -247,6 +269,9 @@ describe('the capacity report is read, not worked out here', () => {
     expect(snapshot.hardware.memTotal).toBeNull()
     expect(snapshot.hardware.cpus).toBeNull()
     expect(snapshot.hardware.nicCount).toBeNull()
+    expect(snapshot.hardware.load1).toBeNull()
+    expect(snapshot.hardware.load15).toBeNull()
+    expect(snapshot.load).toMatchObject({ sessionsUp: null, bound: null, leases: null })
     expect(snapshot.stability.level).toBe('unknown')
     built.manager.dispose()
   })
@@ -343,6 +368,54 @@ describe('a fix reaches the router only through a write this module already make
 
     expect(result.ok).toBe(false)
     expect(built.wrote).toHaveLength(0)
+    built.manager.dispose()
+  })
+
+  it('sends the band the report asked for, and not the switch the writer used to hard-code', async () => {
+    // This fix kind had one shape when the writer was written and now has two.
+    // Hard-coding the first turned "move the WAN table band" into "switch
+    // LAN-local on": a button that says what it will do and then does something
+    // else, on a router whose band is sitting on a PPPoE pool's window.
+    const built = build({
+      reply: report({
+        issues: [
+          {
+            key: 'tables',
+            level: 'error',
+            label: 'The WAN table band overlaps a pool',
+            fix: { kind: 'wanbind_settings_set', args: { wan_table_base: 6_000 } }
+          }
+        ]
+      })
+    })
+    await built.manager.refresh()
+
+    const result = await built.manager.fix('tables')
+
+    expect(result.ok).toBe(true)
+    expect(built.wrote).toEqual(['wanbind settings {"wan_table_base":6000}'])
+    built.manager.dispose()
+  })
+
+  it('drops a band outside the bounds the daemon would refuse it on', async () => {
+    // Bounded here as well as on the router: a number the daemon refuses would
+    // otherwise be offered as a fix and fail after the button had already said
+    // it was doing something.
+    const built = build({
+      reply: report({
+        issues: [
+          {
+            key: 'tables',
+            level: 'error',
+            label: 'The WAN table band overlaps a pool',
+            fix: { kind: 'wanbind_settings_set', args: { wan_table_base: 900 } }
+          }
+        ]
+      })
+    })
+    await built.manager.refresh()
+
+    expect(built.manager.snapshot().fixes.map((one) => one.key)).not.toContain('tables')
     built.manager.dispose()
   })
 

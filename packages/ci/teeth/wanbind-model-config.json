@@ -1,0 +1,170 @@
+[
+	{
+		"label": "the seven create-time defaults read back as the empty string instead of null - `service.settingsRead` tells \"absent, so take the shipped default\" from \"somebody wrote an empty string\" by exactly that difference, so every instance created after this is given seven defaults nobody set - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_main.uc",
+		"find": "\tfor (let key in RAW_KEYS)\n\t\tout.raw[key] = options[key];",
+		"replace": "\tfor (let key in RAW_KEYS)\n\t\tout.raw[key] = (options[key] === null) ? '' : options[key];",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "and every one of them is null, not empty string"
+	},
+	{
+		"label": "the interval floor dropped to zero - a router with `option interval 2` runs a full pass on a large LAN every two seconds, each one overlapping the last, and nothing says so - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_main.uc",
+		"find": "\tif (interval < MIN_INTERVAL || interval > MAX_INTERVAL) {",
+		"replace": "\tif (interval > MAX_INTERVAL) {",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "an interval below the floor is put back to 30"
+	},
+	{
+		"label": "the correction sentence naming a number the reader did not use - the operator reads \"using 60\", sets their expectations by it, and the daemon reconciles at 30 - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_main.uc",
+		"find": "\t\t\tinterval, MIN_INTERVAL, MAX_INTERVAL, DEFAULT_INTERVAL);",
+		"replace": "\t\t\tinterval, MIN_INTERVAL, MAX_INTERVAL, 60);",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "and says so in words"
+	},
+	{
+		"label": "optionsOf ignoring the section it was asked for - every reader gets an empty `main`, so a configured interval, a disabled daemon and both band bases all silently read as the shipped defaults - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_main.uc",
+		"find": "\tlet one = snap.byName[name];",
+		"replace": "\tlet one = null;",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "an interval inside the range is taken as written"
+	},
+	{
+		"label": "readInstances reading every section type - the `main` section arrives as an instance with no lan and no carrier, so every router grows one permanently refused row that names a section nobody wrote as an instance - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_instances.uc",
+		"find": "\t\tif (section.type != 'instance')\n\t\t\tcontinue;",
+		"replace": "\t\tif (section.type == 'nothing-is-this')\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "the main section is not read as an instance"
+	},
+	{
+		"label": "the instance label read as its section name - `id` and `option name` are different strings, and an editor that prefills the label with the identity offers to rename one while appearing to rename the other - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_instances.uc",
+		"find": "\t\tname: text(options.name),\n\t\tenabled: flag(options.enabled, true),\n\t\tlan: text(options.lan),",
+		"replace": "\t\tname: text(section.name),\n\t\tenabled: flag(options.enabled, true),\n\t\tlan: text(options.lan),",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "and name is the label somebody typed"
+	},
+	{
+		"label": "the refusal never asked for - every unusable instance reads usable, so a section with no carrier is handed to the engine as a pool of nothing and the LAN it names is reconciled against it - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_instances.uc",
+		"find": "\t\tone.reason = refuse(one);",
+		"replace": "\t\tone.reason = null;",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "no carrier is refused by what it means"
+	},
+	{
+		"label": "a half-written range read as a range of nothing rather than as the whole LAN - the section reads as an instance that claims no address at all, so it collides with nobody, is accepted beside a whole-LAN instance on the same lan, and both of them plan the same clients - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_instances.uc",
+		"find": "\tif (!length(one.rangeFrom) || !length(one.rangeTo))\n\t\treturn { low: 0, high: SPACE_HIGH, whole: true };",
+		"replace": "\tif (!length(one.rangeFrom) || !length(one.rangeTo))\n\t\treturn { low: 0, high: 0, whole: false };",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "a half-written range is read as the whole LAN"
+	},
+	{
+		"label": "two catch-alls allowed at one priority - the pass that repairs the group finds the other instance-s rules in it and rewrites them on every tick, for ever - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_instances.uc",
+		"find": "\t\tclaimedPrefBase[prefKey] = one.id;",
+		"replace": "\t\tclaimedPrefBase[prefKey] = null;",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "two instances at one catch_all_pref: the second is refused"
+	},
+	{
+		"label": "a switched-off instance going on claiming its scope - switching one off stops being a way to free the addresses it held, and deleting the section becomes the only one - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_instances.uc",
+		"find": "\t\tif (one.reason || !one.enabled)\n\t\t\tcontinue;\n\n\t\tlet mine = scopeBounds(one);",
+		"replace": "\t\tif (one.reason)\n\t\t\tcontinue;\n\n\t\tlet mine = scopeBounds(one);",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "a switched-off instance claims nothing"
+	},
+	{
+		"label": "a direct band that cannot hold its own width kept rather than put back - the app allocates priorities in a band the kernel will not take, and every binding written into it is refused on its own read-back - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc",
+		"find": "\tif (base < 1 || base + DIRECT_PREF_SPAN - 1 > MAX_PREF) {",
+		"replace": "\tif (base < 1) {",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "a base with no room falls back to the shipped one"
+	},
+	{
+		"label": "a direct band reaching into an instance-s client range accepted - the instance counts its own client priorities from there upwards, adopts every binding-s rule as one of its assignments, finds no lease behind it and deletes it once per pass with nothing anywhere saying why - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc",
+		"find": "\t\tif (base + DIRECT_PREF_SPAN > one.rulePrefBase) {",
+		"replace": "\t\tif (base + DIRECT_PREF_SPAN > MAX_PREF) {",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "and refused"
+	},
+	{
+		"label": "the LAN-local band allowed to reach the binding band - an escape rule read AFTER a binding-s own rule is the same as having no escape at all, so a bound machine reaches the internet and not the printer on the next desk, on a router where every page reads bound - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc",
+		"find": "\telse if (base + LOCAL_PREF_SPAN > band.base) {",
+		"replace": "\telse if (base + LOCAL_PREF_SPAN > MAX_PREF) {",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "a local base that reaches the binding band is refused"
+	},
+	{
+		"label": "when_down defaulting to fallback instead of hold - a binding whose choice was lost quietly starts letting its address out over the default connection, which is the opposite of failing closed - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc",
+		"find": "\t\tone.whenDown = 'hold';",
+		"replace": "\t\tone.whenDown = 'fallback';",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "and hold is what when_down defaults to"
+	},
+	{
+		"label": "a dash-spelled MAC kept with its dashes - the target is matched against /tmp/dhcp.leases as a string, so a binding accepted here never resolves and never says why - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc",
+		"find": "\t\tlet mac = normalizeMac(macText);",
+		"replace": "\t\tlet mac = lc(macText);",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "and normalised to the spelling the lease file carries"
+	},
+	{
+		"label": "the blamed section left empty on a priority collision - `bind_many` re-derives the claimant by scanning, names the binding that took the ADDRESS rather than the one that took the PRIORITY, and puts back an entry that had taken nothing while the entry that had taken the priority is reported as written - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc",
+		"find": "\t\t\tone.blame = claimedPref[prefKey];",
+		"replace": "\t\t\tone.blame = '';",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "AND NAMES THE SECTION THAT TOOK IT, rather than leaving it to be re-derived"
+	},
+	{
+		"label": "a switched-off binding going on claiming its priority - switching one off stops being a way to free the number it holds, and the only way to reuse it becomes deleting the section - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc",
+		"find": "\t\tif (one.reason || !one.enabled)\n\t\t\tcontinue;\n\n\t\tlet prefKey = sprintf('%d', one.pref);",
+		"replace": "\t\tif (one.reason)\n\t\t\tcontinue;\n\n\t\tlet prefKey = sprintf('%d', one.pref);",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "a switched-off binding claims no priority"
+	},
+	{
+		"label": "readDirect reading a section type that is not `direct` - the binding list fills with instances, every one of them refused for having no ip and no mac, and the bindings themselves are gone from every surface - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc",
+		"find": "\t\tif (section.type != 'direct')\n\t\t\tcontinue;",
+		"replace": "\t\tif (section.type == 'nothing-is-this')\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "every section is in the list, refused ones included"
+	},
+	{
+		"label": "readTarget accepting both an ip and a mac - a binding follows one thing, and a section carrying both would resolve to whichever the reader happened to test first while its row named the other - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc",
+		"find": "\tif (length(ipText) && length(macText))\n\t\treturn null;",
+		"replace": "\tif (length(ipText) && length(macText) && false)\n\t\treturn null;",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "both at once is nothing"
+	},
+	{
+		"label": "the one-read entry re-reading the file for every accessor - `bindings` cost seven opens of /etc/config/bm_wanbind before the snapshot existed and `info` cost five; at five hundred bindings that is the pass - reds wanbind-scale",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/config.uc",
+		"find": "\treturn (type(snap) == 'object' && type(snap.main) == 'object') ? snap : snapshot();",
+		"replace": "\treturn snapshot();",
+		"probe": "packages/ci/probes/wanbind-scale.uc",
+		"expect": "the pass reads bm_wanbind once"
+	},
+	{
+		"label": "the models reading a uci flag with their own raw-string test instead of `bm.lib.uci_values.flag` - `option enabled 'OFF'` reads as ON, so a daemon somebody switched off in the spelling their editor offered goes on reconciling, and the eight copies T11 unified start drifting again - reds wanbind/config_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_main.uc",
+		"find": "\t\tenabled: flag(options.enabled, true),",
+		"replace": "\t\tenabled: (type(options.enabled) == 'string' && length(options.enabled)) ? !(options.enabled in [ '0', 'no', 'off', 'false', 'disabled' ]) : true,",
+		"probe": "packages/ci/probes/wanbind/config_model.uc",
+		"expect": "OFF switches the daemon off, where the pre-T53 copy read it as on"
+	}
+]

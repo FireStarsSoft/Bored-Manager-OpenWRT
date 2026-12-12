@@ -1,238 +1,101 @@
 /**
- * Every string this module can send to a package manager, the one place that
- * reads a package manager's output back, and the job that runs them.
+ * Installing what the router is missing, from the settings page.
  *
- * They live together on purpose. The commands are the part a firmware change
- * rewrites - the move off opkg touched this file and nothing else - and they
- * are also the part a reviewer has to be able to read end to end without first
- * working through the check gates in `plan.ts`. The verb is `update` or `add`,
- * a name comes from `../packages.ts`, and there is no third source of text
- * anywhere below.
+ * Every package the user ticks becomes one `bm.agent install_package` call,
+ * polled with `install_status` until the router says it is done or failed
+ * (`packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc one()`,
+ * `status()`). The router runs `apk` itself now - this file never builds a
+ * command line and never opens a shell - and `apk upgrade` is still never
+ * run anywhere in that chain: the OpenWRT documentation warns that upgrading
+ * every package on a running router can leave it unbootable, and the
+ * router's own install plan only ever emits an `update` step and an `add`
+ * step.
  *
- * `apk upgrade` is not here and must never be: the OpenWRT documentation warns
- * that upgrading every package on a running router can leave it unbootable.
+ * Before this, `applySetup` built the `apk` command line itself, quoted a
+ * name out of `../packages.ts` onto it, and ran it over SSH with its own
+ * lock-retry and `--force-reinstall` fallback. All three now happen on the
+ * router: the free-space gate is the ring entry's own `space` step, the
+ * database-lock retry is `bm/api/apk.uc`'s, and the fallback off
+ * `--force-reinstall` for an apk older than OpenWrt 25.12.3 is
+ * `bm/api/apk.uc:141-193`'s. What used to be a friendly rewrite of apk's raw
+ * stderr (the database-lock and `breaks: world[...]` sentences) is gone too -
+ * the ring entry's own `detail` is what a step failed on, and repeating it is
+ * enough now that it was not typed here.
  */
-import type { ModuleExecResult } from '@shared/modules'
-import { shQuote, splitSections } from '@shared/shell'
 import type { OkResult } from '@shared/types'
-import type { JobItemSpec, OpenWrtJob } from '../jobs'
+import { agentCall, unwrap, type AgentDeps } from '../agent'
+import type { AgentReplies } from '../agent/contract'
+import { CancelledError, type JobItemSpec, type OpenWrtJob } from '../jobs'
 import { isInstallablePackage, packageGroup, type PackageGroup } from '../packages'
-import { IP_FULL_PATH, SPACE_BAD_KB, freeKbFromDf, type OpenWrtCapabilities } from '../probe'
+import type { OpenWrtCapabilities } from '../probe'
 import { asRecord, type SetupRuntime } from './runtime'
 
-const CHECK_TIMEOUT_MS = 15_000
-/** An index refresh pulls a package list over whatever uplink the router has. */
-const UPDATE_TIMEOUT_MS = 120_000
-const INSTALL_TIMEOUT_MS = 180_000
-/** apk's database lock is not queued, so a single second attempt is the retry. */
-const LOCK_RETRY_MS = 3_000
+/**
+ * How long one package is waited for before this side stops watching.
+ *
+ * Longer than the router's own worst case, never shorter: the first package
+ * carries the index refresh (two minutes, `UPDATE_MS` in
+ * `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc`), every package one
+ * `apk add` (five, `ADD_MS` in the same file), and a locked database costs a
+ * three-second pause before its one retry (`LOCK_RETRY_MS` in `api/apk_run.uc`).
+ * The three minutes this used to be were the ceiling of the `apk add` this
+ * module ran itself over SSH; kept against the router's five, a slow install
+ * was reported failed here while the router went on to finish it.
+ */
+const INSTALL_TIMEOUT_MS = 480_000
+/** How often a package's job is polled once the router defers it. */
+const INSTALL_POLL_MS = 1_000
 /** How long the verify step waits before asking the router a second time. */
 const VERIFY_RETRY_MS = 3_000
-
-const PREFLIGHT_COMMAND = [
-  `echo '===SPACE==='; df -k /overlay 2>/dev/null || df -k / 2>/dev/null`,
-  `echo '===ROUTE==='; ip -4 route 2>/dev/null | grep '^default' | head -n 2`
-].join('; ')
-
-/**
- * No flags, and deliberately none.
- *
- * `--no-interactive` and `-q` both look like obvious additions and neither can
- * be verified across the apk-tools builds OpenWRT has shipped since 25.12.0. A
- * flag this router's apk does not recognise is not a degraded install, it is a
- * usage error on every single step - so the two commands stay exactly as the
- * OpenWRT documentation writes them.
- */
-export function updateCommand(): string {
-  return 'apk update'
-}
-
-export function installCommand(name: string): string {
-  // Quoted even though the name is a constant from the allowlist: the quoting
-  // is what makes that guarantee local to this line instead of something a
-  // reader has to go and verify two files away.
-  return `apk add ${shQuote(name)}`
-}
-
-/**
- * The same install, forced onto a package apk already believes it has.
- *
- * `--force-reinstall` is OpenWRT's own patch to apk-tools
- * (`package/system/apk/patches/0100-add-add-force-reinstall-option.patch`),
- * and it is the verb repair mode needed: without it `apk add` on an installed
- * package is a no-op, so "reinstall" restored a package that had gone missing
- * and did nothing at all for one whose files had been damaged.
- *
- * It landed in v25.12.3, so a router on 25.12.0 to .2 does not have it. That is
- * not decided from the release string - a snapshot build calls itself
- * `SNAPSHOT` and this module never gates on version text - but by running it
- * and reading what apk says, which is the same way every other question here is
- * answered.
- */
-export function reinstallCommand(name: string): string {
-  return `apk add --force-reinstall ${shQuote(name)}`
-}
-
-/** apk on a release older than the `--force-reinstall` patch. */
-const NO_SUCH_OPTION = /unrecogni[sz]ed option|invalid option|unknown option|unknown argument/i
-
-export function rejectedTheOption(result: ModuleExecResult): boolean {
-  return result.code !== 0 && NO_SUCH_OPTION.test(allOutput(result))
-}
-
-/** LuCI's Software page takes the apk database lock and holds it while open. */
-const LOCKED = /unable to lock database|resource temporarily unavailable/i
-/** The index and the installed system disagree, usually after a sysupgrade. */
-const WORLD_BREAKS = /breaks:\s*world\[/i
-
-const LOCKED_HINT =
-  "LuCI's Software page is holding the package database - close it and try again"
-// Deliberately only an explanation. Editing /etc/apk/world to force this past
-// apk is a repair on the router's own package state, and doing it from here -
-// unattended, over SSH, on a router the user is not looking at - is how a
-// module that installs three packages ends up owning a broken sysupgrade.
-const WORLD_HINT = 'the package index and the installed system disagree after a sysupgrade'
-
-/** Whatever apk actually printed, whichever stream it went to. */
-function allOutput(result: ModuleExecResult): string {
-  return `${result.stderr || ''}\n${result.stdout || ''}`
-}
-
-function isDatabaseLocked(result: ModuleExecResult): boolean {
-  return result.code !== 0 && LOCKED.test(allOutput(result))
-}
-
-/** `https://user:pass@feed/...` as apk echoes a configured feed URL back. */
-function maskCredentials(line: string): string {
-  return line.replace(/\/\/[^\s/@]+:[^\s/@]*@/g, '//***:***@')
-}
-
-function lastLine(text: string): string {
-  return (
-    text
-      .split(/\r?\n/)
-      .map((entry) => entry.trim())
-      .filter((entry) => entry.length > 0)
-      .pop() ?? ''
-  )
-}
-
-/**
- * Why a package command failed, in one line.
- *
- * This is the one place in the module that repeats command output back to the
- * user, and it is safe precisely because the command was built here: a fixed
- * verb plus an allowlisted package name, with no credential anywhere near it.
- * The reason an install failed - a dependency, a kernel mismatch, a full
- * overlay - is only ever in that output, and without it the step reads
- * "install failed" and leaves the user exactly where they started.
- *
- * stderr first, and only stderr when it has anything at all: apk streams its
- * `Downloading ...` progress to stdout, so concatenating the two and taking the
- * last line reported a download that was still in flight as the cause of the
- * failure. A feed URL can carry credentials, so one is masked before the line
- * is kept anywhere.
- */
-export function failureReason(result: ModuleExecResult): string {
-  const line = lastLine(result.stderr || '') || lastLine(result.stdout || '')
-  return line ? maskCredentials(line).slice(0, 200) : `exit ${result.code}`
-}
-
-/**
- * The same line, with the two failures common enough to name translated into
- * something a user can act on. Both read as apk internals otherwise, and both
- * have a next step that is not "try again".
- */
-export function packageFailure(result: ModuleExecResult): string {
-  const reason = failureReason(result)
-  const output = allOutput(result)
-  if (LOCKED.test(output)) return `${LOCKED_HINT} (${reason})`
-  if (WORLD_BREAKS.test(output)) return `${WORLD_HINT} (${reason})`
-  return reason
-}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
 }
 
-/**
- * One apk command, retried exactly once when the database was locked. The lock
- * belongs to a LuCI page a user can close in the few seconds this waits, and
- * apk does not queue behind it - so without the retry an install fails on a
- * condition that has usually already cleared.
- */
-async function runPackageCommand(
-  runtime: SetupRuntime,
-  command: string,
-  timeoutMs: number,
-  cancelled: () => boolean
-): Promise<ModuleExecResult> {
-  const first = await runtime.ctx.exec(command, { timeoutMs })
-  if (!isDatabaseLocked(first)) return first
-  await sleep(LOCK_RETRY_MS)
-  if (cancelled()) return first
-  return runtime.ctx.exec(command, { timeoutMs })
+/** One `steps` entry off a ring reply, read defensively: it travels as `unknown[]`. */
+interface InstallStepResult {
+  step: string
+  ok: boolean
+  detail: string
 }
 
-export interface PreflightReading {
-  freeKb: number
-  hasDefaultRoute: boolean
-}
-
-/**
- * The two router facts that decide whether an install can even start. Read
- * here rather than beside the gate that uses it, so the shell side of this
- * folder is one file.
- */
-export async function preflight(runtime: SetupRuntime): Promise<PreflightReading> {
-  try {
-    const result = await runtime.ctx.exec(PREFLIGHT_COMMAND, { timeoutMs: CHECK_TIMEOUT_MS })
-    const sections = splitSections(result.stdout)
-    return {
-      freeKb: freeKbFromDf(sections.get('SPACE') ?? ''),
-      hasDefaultRoute: /^default\s/m.test((sections.get('ROUTE') ?? '').trim())
-    }
-  } catch {
-    // Not knowing is not a reason to refuse: the install itself will say so.
-    return { freeKb: -1, hasDefaultRoute: true }
+function readSteps(raw: unknown): InstallStepResult[] {
+  if (!Array.isArray(raw)) return []
+  const out: InstallStepResult[] = []
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue
+    const record = item as Record<string, unknown>
+    if (typeof record.step !== 'string' || typeof record.ok !== 'boolean') continue
+    out.push({
+      step: record.step,
+      ok: record.ok,
+      detail: typeof record.detail === 'string' ? record.detail : ''
+    })
   }
+  return out
 }
 
-/** Starts the install job and returns its id; progress arrives on `jobs`. */
+/** One `install_status` `jobs[]` entry, the same loose read as `readSteps`. */
+function asInstallEntry(value: unknown): AgentReplies.InstallPackageReply | null {
+  return value && typeof value === 'object' ? (value as AgentReplies.InstallPackageReply) : null
+}
+
 /**
  * Why a package that installed cleanly left its capability missing.
  *
- * "The router may need a reboot" was the whole of this sentence, and it is the
- * one remedy that cannot help the case people actually hit: `ip-full` goes on,
- * apk reports success, and `/sbin/ip` is still the BusyBox symlink because the
- * alternatives link was never switched. Running the same job again produced the
- * same `partial` for the same invisible reason. The probe now knows which of
- * the three it is, so the failure says so.
+ * "The router may need a reboot" is the whole of this sentence on purpose. It
+ * used to also name the alternatives link `ip-full` leaves unswitched and the
+ * kernel that refuses policy routing outright - both read off `caps.ip`, which
+ * came from the SSH preflight this file no longer runs. Nothing over ubus
+ * answers those two questions today, so a router that hits either case again
+ * gets the generic sentence instead of a wrong one.
  */
-function stillMissingMessage(groups: readonly PackageGroup[], caps: OpenWrtCapabilities): string {
+function stillMissingMessage(groups: readonly PackageGroup[]): string {
   const titles = groups.map((group) => group.title).join(', ')
-  const ipfull = groups.find((group) => group.capability === 'hasIpRule')
-  if (ipfull) {
-    const at = caps.ip.path || '/sbin/ip'
-    if (caps.ip.fullPresent && caps.ip.fullWorks) {
-      return (
-        `${titles}: the package installed and works at ${IP_FULL_PATH}, but ${at} still resolves ` +
-        `to ${caps.ip.real || 'BusyBox'}, so nothing that runs \`ip\` is using it. The install did ` +
-        `its job; the alternatives link did not switch. Relink it at a router shell with ` +
-        `\`ln -sf ${IP_FULL_PATH} ${at}\` and run Check again - reinstalling will not help.`
-      )
-    }
-    if (caps.ip.fullPresent) {
-      return (
-        `${titles}: iproute2 is installed and this kernel still refuses a numeric routing table, ` +
-        `so policy routing is not built into this firmware. No package can add it - WAN binding ` +
-        `needs an image built with multiple routing tables.`
-      )
-    }
-  }
   return `${titles} still not available after installing; the router may need a reboot`
 }
 
+/** Starts the install job and returns its id; progress arrives on `jobs`. */
 export function applySetup(runtime: SetupRuntime, raw: unknown): OkResult {
   const payload = asRecord(raw)
   const token = typeof payload.token === 'string' ? payload.token : ''
@@ -244,90 +107,117 @@ export function applySetup(runtime: SetupRuntime, raw: unknown): OkResult {
   }
 
   const plan = taken.payload
-  // The last gate before a shell. A plan that has been tampered with in any
-  // way that matters cannot get past this.
+  // The last gate before a call reaches the router. A plan that has been
+  // tampered with in any way that matters cannot get past this.
   if (!plan.packages.length || !plan.packages.every(isInstallablePackage)) {
     return { ok: false, error: 'that plan is not installable - check again' }
   }
 
-  const items: JobItemSpec[] = [
-    {
-      name: 'Refresh the apk package index',
-      run: async (cancelled) => {
-        const result = await runPackageCommand(
-          runtime,
-          updateCommand(),
-          UPDATE_TIMEOUT_MS,
-          cancelled
-        )
-        if (result.code === 0) return
-        // A warning, and then on with the job. Aborting here cancelled an
-        // install of packages the router already had cached because one feed
-        // of several was unreachable - and an index that is genuinely unusable
-        // is reported by the install steps below, which are the ones that
-        // actually need it.
-        return { warning: `package index refresh failed: ${packageFailure(result)}` }
-      }
-    }
-  ]
+  const deps: AgentDeps = {
+    ctx: runtime.ctx,
+    capability: () => runtime.deps.capabilities().agent
+  }
+
+  const items: JobItemSpec[] = []
   plan.packages.forEach((name, index) => {
     items.push({
       name: `${plan.repair ? 'Run the install again for' : 'Install'} ${name}`,
       run: async (cancelled) => {
-        if (cancelled()) return
-        // Read again, per package. The gate in `plan.ts` measured the overlay
-        // once, before a single byte had been written, and a three-package
-        // group on a router with a few megabytes free can run it out half way
-        // through - which apk reports as a failed install of whatever happened
-        // to be next, on a router that is now also full. The first package is
-        // exempt: nothing has been written since the check, and a second `df`
-        // over SSH for a reading taken seconds ago buys nothing.
-        if (index > 0) {
-          const room = await preflight(runtime)
-          if (room.freeKb >= 0 && room.freeKb < SPACE_BAD_KB) {
+        // No `cancelled()` here. The runner does not start an item of a job
+        // somebody cancelled (`jobs.ts`, the loop's own check before each
+        // one), so a guard on this line would be a second reading of the same
+        // answer a microsecond later - and a teeth case planted against it
+        // went green, which is how it was found. The check that does the work
+        // is inside the poll loop below, where this side waits on a router
+        // that is still installing.
+
+        // `update: index === 0` is the whole of how the index refresh moved:
+        // the FIRST package's call carries it, `install_plan` puts an `update`
+        // step ahead of that one package's `add`, and every later package in
+        // this same job passes `update:false` so the index is not re-pulled
+        // once per name (`install.uc:489-495`'s group plan does the same
+        // thing for the same reason).
+        const outcome = unwrap(
+          await agentCall<AgentReplies.InstallPackageReply>(
+            deps,
+            'install_package',
+            { name, force: plan.repair, update: index === 0 },
+            INSTALL_TIMEOUT_MS
+          )
+        )
+        if (!outcome.ok || !outcome.data) {
+          throw new Error(`${name} failed to install: ${outcome.error ?? 'the agent did not answer'}`)
+        }
+
+        // RUNNING, ON A REAL ROUTER. The daemon hands `install.one` its own
+        // executor and answers with the ring entry as it stands when the walk
+        // first yields - the install goes on in the background and nothing
+        // holds the bus reply open for it
+        // (`packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/router.uc:36-39`,
+        // `:261-265`). So this loop is how the job is followed, not a
+        // precaution. Only an inline run - `bmctl install`, a probe - answers
+        // `done` or `failed` at once, and then the loop never starts.
+        let entry = outcome.data
+        const deadline = Date.now() + INSTALL_TIMEOUT_MS
+        while (entry.state === 'running') {
+          const job = typeof entry.job === 'string' ? entry.job : ''
+          if (!job) {
+            throw new Error(`${name}: the router started the install but did not say which job it was`)
+          }
+          // One cancel check an iteration, and this is it. Two of them - one
+          // here and one after the sleep - meant neither could be proved on
+          // its own: whichever was planted, the other still ended the loop, so
+          // a case aimed at either went green. What a single check costs is at
+          // most one more poll after a cancel that landed mid-sleep; what it
+          // buys is a line whose absence a test can see.
+          if (cancelled()) throw new CancelledError()
+          if (Date.now() >= deadline) {
             throw new Error(
-              `stopped before installing ${name}: only ${room.freeKb} KB left on the overlay. Free some space and run this again - what has been installed so far stays.`
+              `${name} did not finish installing within ${Math.round(INSTALL_TIMEOUT_MS / 1_000)} s - ` +
+                'it may still be running on the router; check Router packages, in Module settings.'
             )
           }
-        }
-        if (plan.repair) {
-          // Forced first, because that is what "install it again" has to mean
-          // for a package apk already lists. A router older than v25.12.3 has
-          // no such option and says so, and the plain command below is then the
-          // whole of what this router can do - which the warning names, rather
-          // than letting a step report success for having changed nothing.
-          const forced = await runPackageCommand(
-            runtime,
-            reinstallCommand(name),
-            INSTALL_TIMEOUT_MS,
-            cancelled
+          await sleep(INSTALL_POLL_MS)
+
+          const polled = unwrap(
+            await agentCall<AgentReplies.InstallStatusReply>(deps, 'install_status', { job })
           )
-          if (forced.code === 0) return
-          if (!rejectedTheOption(forced)) {
-            throw new Error(`${name} failed to install: ${packageFailure(forced)}`)
+          if (!polled.ok || !polled.data) {
+            throw new Error(
+              `${name}: could not read the install's progress back: ${polled.error ?? 'the agent did not answer'}`
+            )
           }
-          const plain = await runPackageCommand(
-            runtime,
-            installCommand(name),
-            INSTALL_TIMEOUT_MS,
-            cancelled
+          const found = asInstallEntry(
+            Array.isArray(polled.data.jobs) ? polled.data.jobs[0] : null
           )
-          if (plain.code !== 0) {
-            throw new Error(`${name} failed to install: ${packageFailure(plain)}`)
-          }
-          return {
-            warning: `this router's apk has no --force-reinstall (it arrived in OpenWrt 25.12.3), so ${name} was only reinstalled if it had gone missing`
-          }
+          if (found) entry = found
         }
-        const result = await runPackageCommand(
-          runtime,
-          installCommand(name),
-          INSTALL_TIMEOUT_MS,
-          cancelled
-        )
-        if (result.code !== 0) {
-          throw new Error(`${name} failed to install: ${packageFailure(result)}`)
+
+        if (entry.state === 'failed') {
+          const steps = readSteps(entry.steps)
+          const lastFailed = [...steps].reverse().find((step) => !step.ok)
+          const reason =
+            (typeof entry.reason === 'string' && entry.reason.trim()) ||
+            lastFailed?.detail ||
+            'the router did not say why'
+          throw new Error(`${name} failed to install: ${reason}`)
         }
+
+        // `done`. apk update's failure is tolerated on the router the same way
+        // it always was here - one unreachable feed must not cancel an install
+        // of packages the router already has cached - so this is the one place
+        // a package that installed cleanly still reports a warning.
+        const steps = readSteps(entry.steps)
+        const updateStep = steps.find((step) => step.step === 'update')
+        const lockedNote = entry.lockedRetry
+          ? ' (the package database was locked once while this ran; the router retried and continued)'
+          : ''
+        if (updateStep && !updateStep.ok) {
+          return { warning: `package index refresh failed: ${updateStep.detail}${lockedNote}` }
+        }
+        return entry.lockedRetry
+          ? `the package database was locked once installing ${name}; the router retried and continued`
+          : undefined
       }
     })
   })
@@ -348,13 +238,13 @@ export function applySetup(runtime: SetupRuntime, raw: unknown): OkResult {
         // already in flight, and the readiness poller is guaranteed to be
         // ticking here - it only runs while a surface showing `capabilities` is
         // open, which is exactly the page this job was started from. A tick
-        // whose PROBE_COMMAND went on the wire before `apk add` returned would
+        // whose probe went on the wire before the install finished would
         // otherwise answer this step with what was true before the install.
         await new Promise((resolve) => setTimeout(resolve, VERIFY_RETRY_MS))
         next = await runtime.deps.reprobe()
         stillMissing = missing(next)
       }
-      if (stillMissing.length) throw new Error(stillMissingMessage(stillMissing, next))
+      if (stillMissing.length) throw new Error(stillMissingMessage(stillMissing))
     }
   })
 

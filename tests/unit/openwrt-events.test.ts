@@ -6,7 +6,7 @@ import { EventLog, type EventStore, type EventStoreData } from '../../openwrt/ma
 import { DEFAULT_RULES } from '../../openwrt/main/config'
 import { HostStore, MAX_MODULE_EVENTS } from '../../openwrt/main/store'
 import { moduleHarness, sharedModuleConfig } from '../helpers/module-harness'
-import { isProbeCommand, POOL_AGENT_INFO, routerProbeOutput } from '../helpers/router'
+import { isBootstrapCommand, POOL_AGENT_INFO, routerBootstrapOutput } from '../helpers/router'
 
 /**
  * PPPoE and router notices used to reach the app log and nowhere else: a create
@@ -257,8 +257,8 @@ describe('PPPoE lifecycle events reaching the module UI', () => {
       config: sharedModuleConfig(null)
     })
     harness.exec.mockImplementation(async (command) => {
-      if (isProbeCommand(command)) {
-        return ok(routerProbeOutput({ agent: POOL_AGENT_INFO }))
+      if (isBootstrapCommand(command)) {
+        return ok(routerBootstrapOutput({ agent: POOL_AGENT_INFO }))
       }
       if (command.includes('bm.pppoe pool_delete')) {
         deleted = true
@@ -349,6 +349,35 @@ describe('PPPoE lifecycle events reaching the module UI', () => {
     runtime.dispose?.()
     harness.revoke()
     expect(harness.afterStopCalls).toEqual([])
+  })
+
+  it('sends force on to the router when the page asks for it', async () => {
+    // Both gates a pool delete meets take `force` - the daemon's, over a
+    // configured binding, and the module's own, over a running instance - and
+    // `bmpppoe` and LuCI could both send it. The handler here took one argument
+    // and dropped the second, so the sharper refusal this release wrote was a
+    // dead end on the surface most people use: the page had no way to say
+    // "delete it anyway" at all.
+    const commands: string[] = []
+    const harness = pooledRouter()
+    const inner = harness.exec.getMockImplementation()
+    harness.exec.mockImplementation(async (command: string, options?: { stdin?: string }) => {
+      commands.push(command)
+      return inner!(command, options)
+    })
+
+    const runtime = activate(harness.ctx)
+    runtime.applyPollers?.()
+    await settle(30)
+
+    harness.handlers.get('poolDelete')?.('fpt1', true)
+    await settle(40)
+
+    const asked = commands.find((command) => command.includes('bm.pppoe pool_delete'))
+
+    expect(asked).toBeTruthy()
+    expect(asked).toContain('"force":true')
+    runtime.dispose?.()
   })
 
   it('emits nothing the specs do not read', async () => {

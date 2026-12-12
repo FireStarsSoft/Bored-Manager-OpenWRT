@@ -1,0 +1,26 @@
+[
+	{
+		"label": "the wans row builder copies `one.errorCode` straight off the netifd store row again - `api/netifd.normalise` answers `errorCode: null` for a WAN with no error where 2.5.0's own reader answered '', so a picker calling `bm.wanbind wans {}` sees the wire spelling change under it with no contract bump - reds wanbind/wans_wire",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\t\t\terrorCode: wansModel.wireError(one),",
+		"replace": "\t\t\terrorCode: one.errorCode,",
+		"probe": "packages/ci/probes/wanbind/wans_wire.uc",
+		"expect": "no error wires as the empty string, not null"
+	},
+	{
+		"label": "the wans row builder copies `one.ipv4` straight off the netifd store row again - `api/netifd.ipv4Of` adds a `ptp` key 2.5.0 never sent on this row, so a WAN on a point-to-point link gains a key on the wire that no caller asked for and D242 already refused for pppoe's own `live.uc` - reds wanbind/wans_wire",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\t\t\tipv4: wansModel.wireAddress(one),",
+		"replace": "\t\t\tipv4: one.ipv4,",
+		"probe": "packages/ci/probes/wanbind/wans_wire.uc",
+		"expect": "exactly addr and mask on the ptp WAN too, no ptp key"
+	},
+	{
+		"label": "`wireError` takes the FIRST entry in `row.errors` instead of the last - 2.5.0 walked netifd's error list backwards because the newest entry is the one that describes why the interface is in the state it is in now, so a WAN that failed once and then failed differently would be shown the stale reason instead of the current one - reds wanbind/wans_wire",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tlet last = row.errors[length(row.errors) - 1];",
+		"replace": "\tlet last = row.errors[0];",
+		"probe": "packages/ci/probes/wanbind/wans_wire.uc",
+		"expect": "two errors wire the last error code, not the first"
+	}
+]

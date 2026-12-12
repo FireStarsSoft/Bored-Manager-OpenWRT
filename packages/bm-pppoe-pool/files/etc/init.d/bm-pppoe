@@ -39,11 +39,32 @@ start_service() {
 	procd_set_param respawn 3600 5 0
 	# procd forwards stderr to syslog, which is where every notice() ends up.
 	procd_set_param stderr 1
-	# procd restarts the instance when this file's contents change, which is how
-	# an edit takes effect. It is also why nothing in the daemon re-reads its
-	# own settings: there is no half-reloaded state to get wrong.
-	procd_set_param file /etc/config/bm_pppoe
+	# No `procd_set_param file` here on purpose. `reload_service` below means
+	# `service_triggers`' trigger already routes every `uci commit bm_pppoe`
+	# to `reload` rather than a restart, so tracking the conffile buys nothing
+	# for that path - and it costs something: a tracked file makes
+	# `default_postinst`'s `start` compare its md5 on every `apk add`, and
+	# `Package/bm-pppoe-pool/install` ships a fresh copy of
+	# `/etc/config/bm_pppoe` on every upgrade, so procd restarts the running
+	# daemon underneath the install whenever that copy's md5 moved - on a
+	# router carrying five thousand live sessions, a restart nothing else
+	# asked for. An instance registered by a build before this change still
+	# tracked the file, so the hop onto this script still restarts once; every
+	# hop after this one sends the same empty list on both sides and that
+	# restart is gone for good. `/etc/config/bm_pppoe` itself is not touched
+	# by this change - it still carries the pool accounts, still installs
+	# 0600.
 	procd_close_instance
+}
+
+reload_service() {
+	# T50 published the `reload` verb on `bm.pppoe`; this is what makes
+	# `uci commit bm_pppoe` re-read the pool records instead of restarting the
+	# daemon - a restart the sessions themselves would not even notice (the
+	# comment below explains why), but which still costs this router the
+	# `read:false` window every fresh `live.begin()` opens until the next
+	# subscribe-and-fill lands.
+	ubus -t 10 call bm.pppoe reload '{}' || restart
 }
 
 # Deliberately no stop hook.

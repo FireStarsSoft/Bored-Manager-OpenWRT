@@ -1,0 +1,58 @@
+[
+  {
+    "label": "runtime cannot regress to the first dnsmasq file only",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+    "find": "return fromFiles(allLeaseFiles());",
+    "replace": "return fromFiles([leaseFile()]);",
+    "probe": "packages/ci/probes/api/dnsmasq_multi.uc",
+    "expect": "ucode: runtime reads both configured files"
+  },
+  {
+    "label": "an unread source must not become partial complete data",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+    "find": "if (set === null) return null;",
+    "replace": "if (set === null) continue;",
+    "probe": "packages/ci/probes/api/dnsmasq_multi.uc",
+    "expect": "ucode: one missing source keeps the whole runtime unread"
+  },
+  {
+    "label": "unknown configuration is not an empty source list",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+    "find": "let snap = dhcpPackage();\n\tif (snap === null)\n\t\treturn null;",
+    "replace": "let snap = dhcpPackage();\n\tif (snap === null)\n\t\treturn [];",
+    "probe": "packages/ci/probes/api/dnsmasq_multi.uc",
+    "expect": "unread UCI cannot claim a complete default-file inventory"
+  },
+  {
+    "label": "disabled dnsmasq instances require no lease file",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+    "find": "if (flag(one.options.disabled, false))",
+    "replace": "if (false)",
+    "probe": "packages/ci/probes/api/dnsmasq_multi.uc",
+    "expect": "a disabled instance needs no lease file"
+  },
+  {
+    "label": "DHCP config change must invalidate all lease paths",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+    "find": "\t\tcachedFiles = null;",
+    "replace": "\t\tcachedFiles = cachedFiles;",
+    "probe": "packages/ci/probes/api/dnsmasq_multi.uc",
+    "expect": "the retired path is no longer included"
+  },
+  {
+    "label": "equal expiry follows later configured file order",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+    "find": "rankOf(one.expires) >= rankOf(held[one.mac].expires)",
+    "replace": "rankOf(one.expires) > rankOf(held[one.mac].expires)",
+    "probe": "packages/ci/probes/api/dnsmasq_multi.uc",
+    "expect": "equal expiry follows configured file order"
+  },
+  {
+    "label": "repeated configured lease paths must not be read repeatedly",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+    "find": "if (!exists(seen, path)) { push(unique, path); seen[path] = true; }",
+    "replace": "push(unique, path); seen[path] = true;",
+    "probe": "packages/ci/probes/api/dnsmasq_multi.uc",
+    "expect": "each distinct lease file is read only once"
+  }
+]

@@ -17,7 +17,7 @@
 import { cursor } from 'uci';
 import * as rtnl from 'rtnl';
 
-import * as monitor from 'bm.wanbind.monitor';
+import * as monitor from 'bm.wanbind.ctl.monitor';
 
 import { check, report, says } from 'probe';
 
@@ -46,7 +46,7 @@ let ruleset = [
 	// and netlink answers with nothing at all, which is why it is written here
 	// exactly as the kernel hands it back.
 	{ priority: 10000, src: '203.0.113.10/32', table: 10000, action: 1 },
-	{ priority: 20000, dst: '203.0.113.0/24', table: 10000, action: 1 },
+	{ priority: 20000, dst: '203.0.113.10/24', table: 10000, action: 1 },
 	{ priority: 90000, table: 10000, action: 1 },
 
 	// And for one PPPoE session.
@@ -80,6 +80,11 @@ let ruleset = [
 	// And one nobody needs to hear about: a stranger's rule, but consulted
 	// after every priority this daemon writes.
 	{ priority: 31000, src: '10.9.0.0/24', table: 10002, action: 1 },
+	// WAN0's own address with a mask that is not WAN0's, over WAN0's table.
+	// Everything about it says netifd except the one number that decides, so a
+	// reader that checked the address and waved the mask through would call a
+	// hand-written rule the router's own plumbing.
+	{ priority: 31500, dst: '203.0.113.10/16', table: 10000, action: 1 },
 
 	// Somebody else entirely, read before everything this daemon writes - and
 	// pointing at a table that can actually answer, so it really does decide.
@@ -138,6 +143,12 @@ function run(limit) {
 		// the foot of this file.
 		collapse: false,
 		reasons: true,
+
+		// From 3.0.0 (T84, O120) the table panel travels only when asked for -
+		// see the "counts alone" section below, where `bands_only` proves the
+		// other side of the same switch. This file's own `tableAt()` calls read
+		// non-main entries (10001, 253, 900), so it has to ask.
+		tables: true,
 		band: { base: 19000, span: 1000, top: 19999, usable: true, reason: null },
 		local: { enabled: true, base: 18000, span: 64, top: 18063, usable: true, reason: null },
 		instances: instances,
@@ -186,7 +197,9 @@ check('netifd is credited with its six', byOwner.netifd, 6);
 check('the two in the one-to-one band are read as hand-placed', byOwner.manual, 2);
 check('the seated client is the instance', byOwner.client, 1);
 check('so is the fence beneath it', byOwner['catch-all'], 1);
-check('and five rules belong to nobody here', byOwner.foreign, 5);
+check('and six rules belong to nobody here', byOwner.foreign, 6);
+check('the address is right and the mask is not, so it is nobody familiar',
+	rowAt(out, 31500).owner, 'foreign');
 check('the LAN-local escape is this daemon\'s own', byOwner.local, 1);
 
 check('the binding is named', rowAt(out, 19000).id, 'desk');
@@ -194,6 +207,18 @@ check('the client names its instance', rowAt(out, 20500).instance, 'home');
 check('and the client is named too', rowAt(out, 20500).id, 'aa:bb:cc:00:00:01');
 check('the catch-all names its instance', rowAt(out, 30000).instance, 'home');
 check('and netifd rules name the interface', rowAt(out, 10001).id, 'p01');
+
+// The rule that read as a stranger's on every router with a wired uplink.
+//
+// netifd puts the interface's own address in it and the interface's own mask on
+// that address - `203.0.113.10/24`, not the `203.0.113.0/24` network it sits in
+// - because `set_ip_source_policy` copies the address unmasked and the kernel
+// stores what it was sent. A reader that knew only the `/32` spelling called it
+// somebody else's work, and a reader that guessed at the network was as wrong
+// in the other direction.
+check('netifd\'s masked rule on a wired WAN is still netifd\'s', rowAt(out, 20000).owner, 'netifd');
+check('and it names the interface it routes', rowAt(out, 20000).id, 'WAN0');
+check('while a PPPoE peer keeps the /32 spelling', rowAt(out, 20001).owner, 'netifd');
 
 // The third of netifd's three is the one worth pinning: `ip rule show` prints
 // `iif lo` and the netlink dump carries no selector at all, so a reader that
@@ -310,7 +335,7 @@ rtnl.setRules([
 	{ priority: 32767, table: 253, action: 1 },
 
 	{ priority: 10000, src: '203.0.113.10/32', table: 10000, action: 1 },
-	{ priority: 20000, dst: '203.0.113.0/24', table: 10000, action: 1 },
+	{ priority: 20000, dst: '203.0.113.10/24', table: 10000, action: 1 },
 	{ priority: 90000, table: 10000, action: 1 },
 
 	{ priority: 10001, src: '100.70.1.1/32', table: 10001, action: 1 },
@@ -340,6 +365,34 @@ check('with nothing placed, preference alone decides', fresh.bands.outranking.co
 check('and the router routing itself is not among them', owners(fresh).netifd, 6);
 
 rtnl.setRules(ruleset);
+
+// ------------------------------------------------------- the counts alone
+
+// What the readiness probe asks for, over an SSH command line, on every cycle.
+//
+// `limit` bounds the paged rows and nothing else. `tables` is its own switch
+// since 3.0.0 (T84, O120, see `run()`'s own comment above) - a caller has to
+// send `tables: true` to be sent one entry per routing table at all - but
+// `bands_only` sits above that switch and answers neither the rows nor the
+// panel, whatever else was asked for: the band counts are the only part this
+// caller reads, however small a page or however loud a `tables: true` came
+// with the request. Sent neither here, so both are 0/absent regardless.
+let counts = monitor.report({
+	bands_only: true,
+	band: { base: 19000, span: 1000, top: 19999, usable: true, reason: null },
+	local: { enabled: true, base: 18000, span: 64, top: 18063, usable: true, reason: null },
+	instances: instances,
+	bindings: bindings,
+	assignments: assignments,
+	interfaces: interfaces
+});
+
+check('the counts are answered', counts.read, true);
+check('and the verdict with them', counts.bands.outranking.count, 2);
+check('the rules the router holds are still counted', counts.raw, length(ruleset));
+check('but no row travels', length(counts.rules), 0);
+check('nor one table entry per routed interface', length(counts.tables), 0);
+check('nor the main-table lookup', counts.main, null);
 
 // ------------------------------------------------- no answer is not an empty router
 

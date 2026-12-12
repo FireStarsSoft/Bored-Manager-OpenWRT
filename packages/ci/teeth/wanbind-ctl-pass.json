@@ -1,0 +1,90 @@
+[
+	{
+		"label": "the shared rule dump ignored by the reconciler - every instance reads the kernel for itself again, so eight instances are eight dumps of a router that is changing underneath them and two of them can disagree inside one pass - reds wanbind/ctl_pass",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile.uc",
+		"find": "\tlet present = (type(ctx.present) == 'array') ? ctx.present : rtnl.rules();",
+		"replace": "\tlet present = rtnl.rules();",
+		"probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+		"expect": "eight instances, still two rule dumps"
+	},
+	{
+		"label": "the shared lease read ignored by the reconciler - `adopt` uses the lease file as the tie-break between two records claiming one address, and two readings a millisecond apart can break that tie two ways inside one pass - reds wanbind/ctl_pass",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile.uc",
+		"find": "\tlet current = (exists(ctx, 'leases')) ? ctx.leases : lanCtl.leaseMap();",
+		"replace": "\tlet current = lanCtl.leaseMap();",
+		"probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+		"expect": "and still one reading of the lease file"
+	},
+	{
+		"label": "the shared facts store ignored by the binding half - the pass reads netifd once for everybody and this reads it again, which is a second router as far as anything comparing them is concerned and a reply of a few hundred kilobytes at five hundred sessions - reds wanbind/ctl_pass",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/direct.uc",
+		"find": "\tlet facts = (type(options.facts) == 'object' && type(options.facts.list) == 'array')\n\t\t? options.facts : wansCtl.refresh(options.bus, true);",
+		"replace": "\tlet facts = wansCtl.refresh(options.bus, true);",
+		"probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+		"expect": "and still one netifd dump"
+	},
+	{
+		"label": "the reservations left out of the shared context - this is the drift itself: `ctx.reserved` arrived undefined on the button's own road, every hand-bound address read as free, and one pass seated a client the pass before it had deliberately left alone - reds wanbind/ctl_pass",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+		"find": "\t\treserved: reservedAddresses(snap),",
+		"replace": "\t\treserved: {},",
+		"probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+		"expect": "with the address itself in it, not merely an empty map"
+	},
+	{
+		"label": "the WANs a binding reserved left out of the shared context - the surfaces computed the pool with the exclusion and the pass without it, so a page said a WAN had left the pool while the pass kept seating strangers on it - reds wanbind/ctl_pass",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+		"find": "\t\treservedWans: reservedWans(snap)",
+		"replace": "\t\treservedWans: {}",
+		"probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+		"expect": "and the WANs one has named"
+	},
+	{
+		"label": "the destination rules dropped from the cut - the LAN-local escapes are written against them, and an empty list reads as a band with nothing in it, so every escape is rewritten on every pass while the pass reports it did nothing - reds wanbind/ctl_pass",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+		"find": "\t\tif (length(one.dst) && one.table > 0)\n\t\t\tpush(dests, { pref: one.pref, dst: one.dst, table: one.table });",
+		"replace": "\t\tif (false)\n\t\t\tpush(dests, { pref: one.pref, dst: one.dst, table: one.table });",
+		"probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+		"expect": "and the destination rules the escapes are written against carry the LAN escape"
+	},
+	{
+		"label": "the pass run over facts that are not evidence - netifd silent read as a router with no interfaces is every rule on it coming off, which is the one failure this daemon cannot work around - reds wanbind/ctl_pass",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+		"find": "\tif (facts.complete !== true)\n\t\treturn { ok: false, read: false, facts: facts, ctx: null, dests: null,\n\t\t\treason: whyNotRead(facts) };",
+		"replace": "\tif (false)\n\t\treturn { ok: false, read: false, facts: facts, ctx: null, dests: null,\n\t\t\treason: whyNotRead(facts) };",
+		"probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+		"expect": "a pass over a store that is not evidence runs no instance"
+	},
+	{
+		"label": "a silent netifd described in the audit's words - \"the audit is at 40 of 5000\" is a router that is being read and will be finished; \"netifd did not answer\" is one that is not being read at all, and telling an operator the first about the second is telling them to wait for something that is not coming - reds wanbind/ctl_pass",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+		"find": "\tif (type(facts.blind) == 'object')\n\t\treturn 'netifd did not answer';",
+		"replace": "\tif (false)\n\t\treturn 'netifd did not answer';",
+		"probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+		"expect": "the daemon says what stopped"
+	},
+	{
+		"label": "remap taken out - a pool WAN's `interface.down` reaches the facts in one loop turn precisely so that the client on it can be moved without reading the router; without the move the notify is a fact nobody acts on and the client sits on a dead line until somebody notices - reds wanbind/ctl_pass",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc",
+		"find": "\tif (!st.instance.remap)\n\t\treturn 0;",
+		"replace": "\tif (true)\n\t\treturn 0;",
+		"probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+		"expect": "the pass reports the move as a remap"
+	},
+	{
+		"label": "a down notify dropped instead of folded - the store would then carry the WAN as it was before it failed, `state()` would go on answering 'available', and the line would be handed to the next client in the queue - reds wanbind/ctl_pass",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\tif (type(event) != 'object' || type(event.iface) != 'object')\n\t\treturn false;",
+		"replace": "\tif (type(event) != 'object' || type(event.iface) != 'object' || event.event == 'down')\n\t\treturn false;",
+		"probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+		"expect": "and the WAN reads as failed in the facts straight away"
+	},
+	{
+		"label": "the zones taken from the section name rather than from fw4's rendering - a zone fw4 refuses states nothing about any interface, and a classifier that counted one would write a forwarding from a zone that does not exist while every row read bound - reds wanbind/ctl_pass",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc",
+		"find": "\t\tif (one.renders !== true)\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+		"expect": "the LAN is in the zone fw4 actually renders"
+	}
+]

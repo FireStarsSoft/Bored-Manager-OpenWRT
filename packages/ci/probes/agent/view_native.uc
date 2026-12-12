@@ -1,0 +1,18 @@
+import { printNative } from 'bm.agent.view.cli_native';
+import { check, says, report } from 'probe';
+let output='';let io={out:(text)=>{output+=text;}};
+printNative(null,io);
+says('CLI missing report keeps selected backend unknown',output,/backend unknown/);
+says('CLI missing report keeps rule safety unknown',output,/rule library unknown/);
+output='';printNative({available:true},io);
+says('CLI legacy availability is not an actual backend report',output,/backend unknown/);
+output='';printNative({backend:'ucode',autoQualified:false,rulesSafe:false,profile:'tested-x86',reason:'native is off',ruleReason:'matching backport required'},io);
+says('CLI prints actual backend',output,/backend ucode/);
+says('CLI distinguishes automatic qualification',output,/automatic native not qualified/);
+says('CLI exposes unsafe rule library',output,/rule library unsafe/);
+says('CLI prints fallback reason',output,/fallback: native is off/);
+says('CLI prints firmware recovery',output,/rules: matching backport required/);
+output='';printNative({backend:'bmfast',autoQualified:true,rulesSafe:true},io);
+says('CLI prints selected C',output,/backend bmfast/);
+says('CLI reports verified rule library separately',output,/rule library verified/);
+report();
