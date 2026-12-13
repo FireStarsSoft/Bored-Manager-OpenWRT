@@ -1,0 +1,18 @@
+[
+  {
+    "label": "readiness asks for the process name instead of the procd network service",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+    "find": "netifd: serviceState('network'),",
+    "replace": "netifd: serviceState('netifd'),",
+    "probe": "packages/ci/probes/agent/ctl_readiness.uc",
+    "expect": "netifd reads the network service as running"
+  },
+  {
+    "label": "dashboard disguises an idle cached sample as a fresh observation",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+    "find": "observedAt: millis(),",
+    "replace": "observedAt: sampledAt,",
+    "probe": "packages/ci/probes/agent/ctl_metrics.uc",
+    "expect": "a cached reply carries its current monotonic observation time"
+  }
+]

@@ -6,7 +6,7 @@ import type { ModuleCheckReport } from '@shared/check'
 import type { OkResult } from '@shared/types'
 import { agentAtLeast } from '../../openwrt/main/agent'
 import { LimitsManager, LIMITS_FILE, recommendLimits } from '../../openwrt/main/limits'
-import { emptyFacts, type OpenWrtCapabilities } from '../../openwrt/main/probe'
+import { emptyAgentFacts, type OpenWrtCapabilities } from '../../openwrt/main/probe'
 import { moduleHarness } from '../helpers/module-harness'
 
 /**
@@ -16,8 +16,8 @@ import { moduleHarness } from '../helpers/module-harness'
  * What must never happen here decides most of these tests. A value below the
  * connections in use right now would drop live traffic the moment it applied;
  * an inverted threshold trio silently disables one of the ARP cache's stages;
- * and the write has to go to whichever half owns it - the agent when it is new
- * enough, SSH when it is not - without the two ever writing different files.
+ * and an apply refuses outright, rather than reaching for a shell, on a router
+ * whose agent is not new enough to own the write.
  */
 
 const ok = (stdout = '', stderr = '', code = 0): ModuleExecResult => ({ code, stdout, stderr })
@@ -34,7 +34,7 @@ type Agent = OpenWrtCapabilities['agent']
 
 function agentOn(release: string): Agent {
   return {
-    ...emptyFacts().agent,
+    ...emptyAgentFacts(),
     installed: true,
     running: true,
     release,
@@ -47,7 +47,7 @@ function agentOn(release: string): Agent {
 }
 
 const NO_AGENT: Agent = {
-  ...emptyFacts().agent,
+  ...emptyAgentFacts(),
   usable: false,
   problem: null,
   canGuard: false,
@@ -97,22 +97,6 @@ function fixture(options: {
 
 const labels = (report: ModuleCheckReport): string[] =>
   report.findings.map((finding) => finding.label)
-
-describe('the SSH writer never empties the file it pins into', () => {
-  it('writes no redirect at all when the apply carries only the offload flag', async () => {
-    // What the one-touch button sends. An empty block redirected over the file
-    // truncated it, so a router whose conntrack and neighbour limits this
-    // module had pinned lost all four - live until the next reboot, then gone.
-    const { limits, sent } = fixture()
-
-    await limits.enableFlowOffload()
-
-    const script = sent.map((one) => one.stdin).join(String.fromCharCode(10))
-
-    expect(script).toContain('flow_offloading')
-    expect(script).not.toContain('> /etc/sysctl.d/60-bm-scale.conf')
-  })
-})
 
 describe('the recommendation is sized from the router, with a floor', () => {
   it('never tells an idle router to shrink anything', () => {
@@ -191,15 +175,13 @@ describe('the one-touch flow offload switch', () => {
     expect(run.refreshed()).toBe(1)
   })
 
-  it('and over SSH when there is not', async () => {
+  it('and refuses when there is no usable agent', async () => {
     const run = fixture()
     const answer = await run.limits.enableFlowOffload()
 
-    expect(answer.ok).toBe(true)
-
-    const script = run.sent.find((one) => one.command === 'sh -s')?.stdin ?? ''
-    expect(script).toContain("flow_offloading='1'")
-    expect(script).toContain('/etc/init.d/firewall reload')
+    expect(answer.ok).toBe(false)
+    expect(answer.error).toContain('Router limits are written by the router packages')
+    expect(run.sent.some((one) => one.command === 'sh -s')).toBe(false)
   })
 
   it('and refuses when the router is not connected', async () => {
@@ -270,7 +252,10 @@ describe('what the report says before anything is applied', () => {
     const text = report.findings.map((f) => `${f.label} ${f.detail ?? ''}`).join('\n')
     expect(text).toContain('Conntrack holds 1234 of 65536 entries')
     expect(text).toContain('1000 client(s), 500 session(s)')
-    expect(text).toContain('Applied over SSH')
+    // Unconditional, even on this fixture's default NO_AGENT: the report's
+    // "who writes it" line no longer varies with what the router happens to
+    // have right now - only `apply` refuses on that.
+    expect(text).toContain("Applied by the router's own bm-agent")
     expect(text).toContain(LIMITS_FILE)
   })
 
@@ -284,8 +269,12 @@ describe('what the report says before anything is applied', () => {
   })
 })
 
-describe('applying over SSH, on a router whose agent predates tune_set', () => {
-  it('writes the same file the agent would, then every sysctl', async () => {
+describe('applying to a router with no usable agent', () => {
+  it('router limits refuse without a usable agent', async () => {
+    // `fixture()` defaults to NO_AGENT. `check` still reports - the values are
+    // valid whatever this router happens to have right now - and `apply` is
+    // where the refusal lands, in place of the SSH write this used to fall
+    // back to.
     const run = fixture()
     const report = run.limits.check({ conntrackMax: '262144', gcThresh3: '8192' })
     expect(report.ok).toBe(true)
@@ -295,47 +284,14 @@ describe('applying over SSH, on a router whose agent predates tune_set', () => {
       values: { conntrackMax: '262144', gcThresh3: '8192' }
     })) as OkResult
 
-    expect(result.ok).toBe(true)
-    const script = run.sent.find((call) => call.command === 'sh -s')?.stdin ?? ''
-    expect(script).toContain(`} > ${LIMITS_FILE}`)
-    expect(script).toContain('sysctl -w net.netfilter.nf_conntrack_max=262144')
-    expect(script).toContain('sysctl -w net.ipv4.neigh.default.gc_thresh3=8192')
-    // Untouched keys are pinned at their live values, so the file is the
-    // whole reboot story rather than a fragment of it.
-    expect(script).toContain('net.ipv4.neigh.default.gc_thresh1=128')
-    // Flow offload was not changed, so the firewall is not reloaded.
-    expect(script).not.toContain('flow_offloading')
-    expect(run.refreshed()).toBe(1)
-  })
-
-  it('reloads the firewall only when flow offload actually changes', async () => {
-    const run = fixture({ flowOffload: false })
-    const report = run.limits.check({ flowOffload: true })
-    expect(report.ok).toBe(true)
-
-    await run.limits.apply({ token: report.token, values: { flowOffload: true } })
-
-    const script = run.sent.find((call) => call.command === 'sh -s')?.stdin ?? ''
-    expect(script).toContain("uci set firewall.@defaults[0].flow_offloading='1'")
-    expect(script).toContain('/etc/init.d/firewall reload')
-  })
-
-  it('reports the router refusing the write instead of pretending', async () => {
-    const run = fixture({
-      answer: () => ok('', 'sysctl: error setting key', 1)
-    })
-    const report = run.limits.check({ conntrackMax: '262144' })
-
-    const result = (await run.limits.apply({
-      token: report.token,
-      values: { conntrackMax: '262144' }
-    })) as OkResult
-
     expect(result.ok).toBe(false)
-    expect(result.error).toContain('refused the write')
+    expect(result.error).toContain('Router limits are written by the router packages')
+    expect(run.sent.some((call) => call.command === 'sh -s')).toBe(false)
     expect(run.refreshed()).toBe(0)
   })
+})
 
+describe('applying through the agent, once it owns the write', () => {
   it('refuses a spent or drifted token with the way out', async () => {
     const run = fixture()
     const result = (await run.limits.apply({ token: 'stale', values: {} })) as OkResult
@@ -343,9 +299,7 @@ describe('applying over SSH, on a router whose agent predates tune_set', () => {
     expect(result.ok).toBe(false)
     expect(result.error).toContain('check again')
   })
-})
 
-describe('applying through the agent, once it owns the write', () => {
   it('sends one tune_set and touches no shell of its own', async () => {
     const run = fixture({
       agent: agentOn('2.1.0'),
@@ -389,7 +343,7 @@ describe('applying through the agent, once it owns the write', () => {
   })
 })
 
-describe('which half owns the write', () => {
+describe('whether the agent is new enough to own the write', () => {
   it('is decided by release, not by the agent merely existing', () => {
     expect(agentAtLeast(agentOn('2.1.0'), '2.1.0')).toBe(true)
     expect(agentAtLeast(agentOn('2.10.3'), '2.1.0')).toBe(true)

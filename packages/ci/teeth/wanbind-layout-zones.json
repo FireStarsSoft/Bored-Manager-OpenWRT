@@ -1,0 +1,82 @@
+[
+  {
+    "label": "bulk classifier loses the stronger named-network zone",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+    "find": "\t\tif (name in networks) return networks[name];",
+    "replace": "\t\tif (false) return networks[name];",
+    "probe": "packages/ci/probes/wanbind/layout_zones.uc",
+    "expect": "bulk classification gives a named network priority over an earlier device zone"
+  },
+  {
+    "label": "a later network membership replaces the first zone",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+    "find": "\t\t\tif (!(name in networks)) networks[name] = zone.name;",
+    "replace": "\t\t\tnetworks[name] = zone.name;",
+    "probe": "packages/ci/probes/wanbind/layout_zones.uc",
+    "expect": "the first zone naming a network wins duplicate membership"
+  },
+  {
+    "label": "an empty zone name stops owning its named network",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+    "find": "\t\tif (name in networks) return networks[name];",
+    "replace": "\t\tif (networks[name]) return networks[name];",
+    "probe": "packages/ci/probes/wanbind/layout_zones.uc",
+    "expect": "an empty network membership suppresses another device zone"
+  },
+  {
+    "label": "compiled patterns forget the fw4 plus wildcard",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+    "find": "\t\t\tlet prefix = last == '*' || last == '+';",
+    "replace": "\t\t\tlet prefix = last == '*';",
+    "probe": "packages/ci/probes/wanbind/layout_zones.uc",
+    "expect": "a trailing plus claims the same devices in bulk classification"
+  },
+  {
+    "label": "inverted device entries become positive membership",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+    "find": "\t\t\tif (!length(entry) || substr(entry, 0, 1) == '!') continue;",
+    "replace": "\t\t\tif (!length(entry)) continue;",
+    "probe": "packages/ci/probes/wanbind/layout_zones.uc",
+    "expect": "inverted entries claim no device even when the device has the same spelling"
+  },
+  {
+    "label": "an empty compiled prefix claims every device",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+    "find": "if (length(value)) push(rules,",
+    "replace": "push(rules,",
+    "probe": "packages/ci/probes/wanbind/layout_zones.uc",
+    "expect": "bare wildcards and empty entries claim no device in bulk classification"
+  },
+  {
+    "label": "an exact compiled device name becomes a prefix",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+    "find": "width: length(value), prefix: prefix, zone: zone.name",
+    "replace": "width: length(value), prefix: true, zone: zone.name",
+    "probe": "packages/ci/probes/wanbind/layout_zones.uc",
+    "expect": "an exact device entry does not become a prefix"
+  },
+  {
+    "label": "the last overlapping device rule wins instead of the first zone",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+    "find": "\t\t\t\t\t\tfound = i;\n\t\t\t\t\t\tbreak;",
+    "replace": "\t\t\t\t\t\tfound = i;",
+    "probe": "packages/ci/probes/wanbind/layout_zones.uc",
+    "expect": "the first matching zone wins overlapping device prefixes"
+  },
+  {
+    "label": "device order replaces zone priority when l3 matches an earlier zone",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+    "find": "if (devicesSeen[device] < first) first = devicesSeen[device];",
+    "replace": "if (first == length(rules)) first = devicesSeen[device];",
+    "probe": "packages/ci/probes/wanbind/layout_zones.uc",
+    "expect": "an earlier zone on l3 wins over a later zone on the physical device"
+  },
+  {
+    "label": "non-normalised zone names lose their existing direct-reader behaviour",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+    "find": "|| type(zone.networks) != 'array' || type(zone.devices) != 'array')\n\t\t\treturn zoneFor;",
+    "replace": "|| type(zone.networks) != 'array' || type(zone.devices) != 'array')\n\t\t\treturn function() { return ''; };",
+    "probe": "packages/ci/probes/wanbind/layout_zones.uc",
+    "expect": "a numeric zone name retains the direct readers verdict"
+  }
+]

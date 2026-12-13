@@ -1,0 +1,210 @@
+[
+	{
+		"label": "a firewall zone-s trailing `+` not honoured - it is fw4-s own spelling and what bm-pppoe-pool writes, one `pppoe-<prefix>+` per pool, so every WAN in a pool reads as being in no zone and a binding onto one is refused for a reason that is not true - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\tif (last == '*' || last == '+') {",
+		"replace": "\tif (last == '*') {",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "A TRAILING PLUS DOES TOO - it is fw4-s own spelling and what bm-pppoe-pool writes"
+	},
+	{
+		"label": "a leading `!` read as a claim rather than its opposite - an interface fw4 explicitly excludes from a zone is placed in it, so the masquerade reading is taken from a zone the interface is not in - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\tif (!length(entry) || substr(entry, 0, 1) == '!')\n\t\treturn false;",
+		"replace": "\tif (!length(entry))\n\t\treturn false;",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "and an exclusion is read as an exclusion, not as a name that starts with a bang"
+	},
+	{
+		"label": "a bare `*` claiming every netdev on the router - one zone written that way puts every interface in it, and every masquerade and quiet-zone reading on the router comes from the same place - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\t\treturn length(prefix) > 0 && substr(device, 0, length(prefix)) == prefix;",
+		"replace": "\t\treturn substr(device, 0, length(prefix)) == prefix;",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "and a bare star claims nothing rather than everything"
+	},
+	{
+		"label": "the netdev list handed to a zone carrying the same name twice - harmless until a zone reading counts matches, and the kind of drift that makes a later count wrong for a reason nobody can see - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\t\tif (length(one) && !(one in out))",
+		"replace": "\t\tif (length(one))",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "one name when they are the same, not two"
+	},
+	{
+		"label": "`list network` and `list device` read in the wrong order - a zone that names the wire wins over the zone that names the interface, so an interface in two zones is placed by the weaker statement - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\t\tif (name in zone.networks)",
+		"replace": "\t\tif (name in zone.devices)",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "the network reading wins over the device reading, whatever the file order"
+	},
+	{
+		"label": "the `list device` reading dropped - a LAN on a VLAN or a plain port reads as being in no firewall zone at all, which costs the classifier BOTH of its zone readings on exactly the routers that need them - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\tfor (let zone in said.zones) {\n\t\tfor (let entry in zone.devices) {",
+		"replace": "\tfor (let zone in []) {\n\t\tfor (let entry in zone.devices) {",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "A ZONE THAT NAMES ONLY THE NETDEV OWNS IT TOO - without this a LAN on a VLAN is in no zone"
+	},
+	{
+		"label": "a zone name quoted into a sentence without being checked - the name comes off the router and the sentence reaches LuCI, `bmwan` and the app - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\treturn match(zone, ZONE_NAME) ? ('zone ' + zone) : 'a firewall zone with an unsupported name';",
+		"replace": "\treturn length(zone) ? ('zone ' + zone) : 'a firewall zone with an unsupported name';",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "and one it cannot is described instead"
+	},
+	{
+		"label": "`option gateway` weighted as a decisive statement again - this is the regression the whole file is a correction to: a LAN with a second router on it is called an uplink and every address on it is refused with a sentence about a router the operator does not have - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\tgateway: 2,",
+		"replace": "\tgateway: 100,",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "A LAN WITH `option gateway` ON IT IS STILL A LAN - the sentence the user was refused with"
+	},
+	{
+		"label": "two opposite decisive statements settled one way instead of said out loud - a downstream router wired as a LAN, which both takes a lease and hands them out, is given a confident wrong answer - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\tif (uplinkScore >= DECISIVE && lanScore >= DECISIVE)\n\t\trole = 'unclear';",
+		"replace": "\tif (uplinkScore >= DECISIVE && lanScore >= DECISIVE)\n\t\trole = 'uplink';",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "an interface that both takes leases and hands them out is unclear, not guessed"
+	},
+	{
+		"label": "`proto pppoe` dropped from the protocols that settle an interface - a router that DIALS on an interface is a client of what is beyond it, and without this every PPPoE uplink on a stock router falls through to the tie-breakers - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "const CLIENT_PROTOS = [ 'pppoe', 'dhcp' ];",
+		"replace": "const CLIENT_PROTOS = [ 'dhcp' ];",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "an interface that dials is an uplink, on that alone"
+	},
+	{
+		"label": "the kernel-s default route read against the wrong field - it is the only statement here that is not an inference, and losing it leaves the static uplink it exists for with nothing to settle it - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\t\tif (device in said.routeDevices)",
+		"replace": "\t\tif (device in said.zones)",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "an interface the default route leaves by is an uplink, on that alone"
+	},
+	{
+		"label": "a dnsmasq section that really serves an interface no longer settling it as a LAN - a router does not run a DHCP server on the interface its own address came from, and this is the decisive LAN statement on every stock router - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\tif (dhcp == 'serving') {",
+		"replace": "\tif (dhcp == 'served') {",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "an interface handing out DHCP leases is a LAN, on that alone"
+	},
+	{
+		"label": "`option ignore` counted towards LAN instead of uplink - the stock `config dhcp 'wan'` exists precisely to switch itself off, so the one statement that identifies a stock WAN is read backwards - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\t\tuplinkScore += WEIGHT.dhcpSwitchedOff;",
+		"replace": "\t\tlanScore += WEIGHT.dhcpSwitchedOff;",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "the one naming it with `option ignore` is an uplink reading, as a WAN-s is"
+	},
+	{
+		"label": "a quiet zone counted on a router where nothing masquerades - \"does not masquerade while another zone does\" is the whole of what makes it evidence, and without the comparison every interface in any zone gets a free LAN point - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\tif (length(zone) > 0 && !zoneMasquerades && said.anyMasquerade) {",
+		"replace": "\tif (length(zone) > 0 && !zoneMasquerades) {",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "on a router where NOTHING masquerades it says nothing at all"
+	},
+	{
+		"label": "`bm.lib.ipv4` reading an address without trimming it again - a netifd address with whitespace produces no subnet, so the LAN carries no CIDR, `lanFor` finds nothing behind it and a binding gets its rule and no forwarding - reds wanbind/layout_model",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "export function ipToInt(addr) {\n\tlet parts = match(text(addr), IPV4);",
+		"replace": "export function ipToInt(addr) {\n\tlet parts = match(addr, IPV4);",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "A NETIFD ADDRESS WITH WHITESPACE NOW CARRIES ITS SUBNET, where the pre-T54 copy gave none"
+	},
+	{
+		"label": "the verdict-s device taken from the port instead of the l3 device - the connected route this feeds has to name the thing that carries IP, which on a bridged LAN is `br-lan` and not any one of its ports - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\t\tdevice: text(iface.l3Device) || text(iface.device),",
+		"replace": "\t\tdevice: text(iface.device) || text(iface.l3Device),",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "the l3 device is the one a route can be written against"
+	},
+	{
+		"label": "loopback classified like any other interface - it has an address and no protocol anything reads, so it joins the list every surface walks and every pool refuses one by one - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\t\tif (!length(name) || name == 'loopback')",
+		"replace": "\t\tif (!length(name))",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "loopback is never classified - it is not a side of the router"
+	},
+	{
+		"label": "the classified view claiming the router was read when it was not - \"the router says nothing about this interface\" and \"nobody asked the router\" are two answers a surface has to word differently, because only one of them is something an operator can go and fix - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\tlet out = { byName: {}, list: [], stated: raw.read };",
+		"replace": "\tlet out = { byName: {}, list: [], stated: true };",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "and a reading nobody could take says so"
+	},
+	{
+		"label": "\"anything masquerades on this router\" read as truthiness - the flag arrives from a controller that may carry a count or a string, and a wrong true makes every quiet zone on the router into LAN evidence - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc",
+		"find": "\t\tanyMasquerade: one.anyMasquerade === true,",
+		"replace": "\t\tanyMasquerade: !!one.anyMasquerade,",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "masquerading anywhere is `true` and nothing else"
+	},
+	{
+		"label": "evidence joined with commas and no `and` - the sentence reaches an operator in LuCI and in the app, and a list that reads like a machine is the difference between a reason and a refusal - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout_lan.uc",
+		"find": "\treturn join(', ', head) + ' and ' + list[length(list) - 1];",
+		"replace": "\treturn join(', ', list);",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "and three by commas and one `and`"
+	},
+	{
+		"label": "a single clause swallowed - an interface settled by exactly one statement is the ordinary case, and it would be refused with no reason at all - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout_lan.uc",
+		"find": "\t\treturn length(list) ? '' + list[0] : '';",
+		"replace": "\t\treturn '';",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "one clause is itself"
+	},
+	{
+		"label": "the LAN match sorted shortest prefix first - a /25 carved out of a /24 is the more specific statement about where an address lives, and the wrong one wins, so the forwarding is written from the wrong zone - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout_lan.uc",
+		"find": "\tout.matches = sort(pool, (a, b) => prefixOf(b.cidr) - prefixOf(a.cidr));",
+		"replace": "\tout.matches = sort(pool, (a, b) => prefixOf(a.cidr) - prefixOf(b.cidr));",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "a /25 carved out of a /24 is the more specific statement"
+	},
+	{
+		"label": "two LANs of the same width guessed between instead of refused - a forwarding written from one LAN-s zone when the device is on the other is a device with no path at all, which is the failure this branch exists to prevent - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout_lan.uc",
+		"find": "\tif (length(out.matches) > 1 && prefixOf(out.matches[0].cidr) == prefixOf(out.matches[1].cidr)) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "two LANs the same width both holding it is ambiguous, not a coin toss"
+	},
+	{
+		"label": "an interface the classifier could not place preferred over a real LAN - the whole point of `unclear` is that it is the fallback, and preferring it writes the forwarding from a zone nothing vouched for - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout_lan.uc",
+		"find": "\tlet pool = length(lans) ? lans : unclear;",
+		"replace": "\tlet pool = length(unclear) ? unclear : lans;",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "a LAN wins over an unclear interface even on a shorter prefix"
+	},
+	{
+		"label": "the LANs that were looked in collected only from the ones that matched - the sentence about an address that fits nowhere names the subnets that were searched, and a LAN with no address is exactly the one an operator needs to see in it - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout_lan.uc",
+		"find": "\t\tif (one.role == 'lan')\n\t\t\tpush(out.lans, one);\n\n\t\tif (!length(cidr) || !contains(cidr, address))\n\t\t\tcontinue;",
+		"replace": "\t\tif (!length(cidr) || !contains(cidr, address))\n\t\t\tcontinue;\n\n\t\tif (one.role == 'lan')\n\t\t\tpush(out.lans, one);",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "an address that fits nowhere still names the LANs that were looked in"
+	},
+	{
+		"label": "an address sitting on one of the router-s own uplinks reported as being nowhere - \"not behind this router\" and \"no interface carries it\" are two different sentences, and only one of them tells the operator what is wrong - reds wanbind/layout_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout_lan.uc",
+		"find": "\t\tout.kind = length(out.uplinks) ? 'uplink' : 'none';",
+		"replace": "\t\tout.kind = 'none';",
+		"probe": "packages/ci/probes/wanbind/layout_model.uc",
+		"expect": "an address on an uplink is not behind the router"
+	}
+]

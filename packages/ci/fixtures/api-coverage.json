@@ -1,0 +1,6651 @@
+{
+	"schema": 1,
+	"source": "runtime",
+	"modules": 57,
+	"limitations": [
+		"Calls are found by a source scan, not assertion coverage or runtime instrumentation.",
+		"Name-resolution-only and facade-only coverage are marked separately and do not prove behaviour.",
+		"Constants count references, not assertions; shadowed imports are reported.",
+		"Variable/dynamic dispatch and unrecognised wrappers are not followed.",
+		"No detected call or reference means unknown to this scan, not proof that an export is unused or untested.",
+		"The export list comes from the interpreter fixture, or explicitly provisional source scanning.",
+		"No claim about hardware parity, throughput, CPU or memory follows from these rows."
+	],
+	"discrepancies": {
+		"missingFromSurface": [],
+		"missingFromTree": [],
+		"nameDrift": []
+	},
+	"shadowed": [],
+	"rows": [
+		{
+			"module": "bm.api.apk",
+			"name": "add",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk",
+			"name": "addFiles",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk",
+			"name": "architecture",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api/selftest.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk",
+			"name": "del",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk",
+			"name": "freeKb",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk",
+			"name": "installed",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk",
+			"name": "update",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk_items",
+			"name": "refuse",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk_items",
+			"name": "validated",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk_items",
+			"name": "validatedFiles",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.api.apk`"
+		},
+		{
+			"module": "bm.api.apk_run",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api/selftest.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.apk_run",
+			"name": "attempt",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.api.apk`"
+		},
+		{
+			"module": "bm.api.apk_run",
+			"name": "envelope",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk_run",
+			"name": "rejectedTheOption",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.apk_space",
+			"name": "freeKb",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "CONTRACT_DIR",
+			"kind": "string",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-bm-tree.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "FEATURES_DIR",
+			"kind": "string",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-bm-tree.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "KEYS_DIR",
+			"kind": "string",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-bm-tree.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "MIGRATIONS_DIR",
+			"kind": "string",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_migrate.uc",
+				"packages/ci/probes/api-bm-tree.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "PACKAGES_DIR",
+			"kind": "string",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-bm-tree.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "SNAPSHOTS_DIR",
+			"kind": "string",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-bm-tree.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_migrate.uc",
+				"packages/ci/probes/api-bm-tree.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "contract",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-bm-tree.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "features",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-bm-tree.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "featuresRead",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-bm-tree.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "keys",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-bm-tree.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "migrations",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-bm-tree.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.bm_tree",
+			"name": "stashDirs",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-bm-tree.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.board",
+			"name": "board",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-board.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.board",
+			"name": "boardJson",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-board.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.board",
+			"name": "info",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-board.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.board",
+			"name": "release",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-board.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.board",
+			"name": "uid",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-board.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.dnsmasq",
+			"name": "DEFAULT_LEASE_FILE",
+			"kind": "string",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/fakes_selftest.uc",
+				"packages/ci/probes/wanbind/scale_rows.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.dnsmasq",
+			"name": "LEASE_DEFAULT",
+			"kind": "int",
+			"callable": false,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "no imported mention detected in shipped files; local and dynamic uses are outside this scan"
+		},
+		{
+			"module": "bm.api.dnsmasq",
+			"name": "hookArmed",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/dnsmasq.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.dnsmasq",
+			"name": "leaseEvent",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/dnsmasq.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.dnsmasq",
+			"name": "leaseFile",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/rtnl_parity.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.dnsmasq",
+			"name": "leaseLimits",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/dnsmasq.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.dnsmasq",
+			"name": "leases",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/dnsmasq_multi.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/fakes_selftest.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.dnsmasq",
+			"name": "raiseLimits",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/dnsmasq.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.dnsmasq_leases",
+			"name": "fromFile",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.ctl.support`"
+		},
+		{
+			"module": "bm.api.dnsmasq_leases",
+			"name": "fromFiles",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/dnsmasq_multi.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/fakes_selftest.uc"
+			],
+			"how": "facade, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.dnsmasq_leases",
+			"name": "leaseEvent",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/dnsmasq.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.fast",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/dnsmasq_multi.uc",
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/ctl_support.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fast",
+			"name": "load",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_parity.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fast",
+			"name": "refresh",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_parity.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fast",
+			"name": "report",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_parity.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fast",
+			"name": "ruleSafety",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.api.rtnl_rules`"
+		},
+		{
+			"module": "bm.api.fast_stack",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/native_stack.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fast_stack",
+			"name": "nativeMapped",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.api.fast`"
+		},
+		{
+			"module": "bm.api.fast_stack",
+			"name": "refresh",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_stack.uc",
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_parity.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fast_stack",
+			"name": "report",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_stack.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fetch",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-fetch.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fetch",
+			"name": "caBundlePresent",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fetch.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fetch",
+			"name": "download",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fetch.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fetch",
+			"name": "downloader",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fetch.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fetch",
+			"name": "sha256File",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fetch.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall",
+			"name": "commit",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall",
+			"name": "ensureZone",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall",
+			"name": "lanZone",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall",
+			"name": "loaded",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall",
+			"name": "removeZone",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall",
+			"name": "setZoneList",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall",
+			"name": "state",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall",
+			"name": "zoneOf",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall",
+			"name": "zones",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_forwardings",
+			"name": "commit",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_forwardings",
+			"name": "ensureForwarding",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_forwardings",
+			"name": "flowOffload",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_forwardings",
+			"name": "flowOffloadHw",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_forwardings",
+			"name": "forwardings",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_forwardings",
+			"name": "removeForwarding",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_forwardings",
+			"name": "rendered",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_forwardings",
+			"name": "setFlowOffload",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_fw4",
+			"name": "fw4Bool",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_fw4",
+			"name": "fw4Device",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_fw4",
+			"name": "fw4Family",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_fw4",
+			"name": "fw4Invert",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_fw4",
+			"name": "fw4List",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.firewall_fw4",
+			"name": "fw4Matches",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_capacity.uc",
+				"packages/ci/probes/agent/ctl_guard.uc",
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/agent/ctl_install.uc",
+				"packages/ci/probes/agent/ctl_metrics.uc",
+				"packages/ci/probes/agent/ctl_readiness.uc",
+				"packages/ci/probes/agent/ctl_requirements.uc",
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_router.uc",
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/agent/ctl_snapshot.uc",
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/agent/ctl_tune.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api-bm-tree.uc",
+				"packages/ci/probes/api-board.uc",
+				"packages/ci/probes/api-dependency-replacement.uc",
+				"packages/ci/probes/api-fetch.uc",
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/api-logread.uc",
+				"packages/ci/probes/api-shell-capture.uc",
+				"packages/ci/probes/api-state.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/api-usign.uc",
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/dnsmasq_multi.uc",
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/native_stack.uc",
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/selftest.uc",
+				"packages/ci/probes/api/sysctl.uc",
+				"packages/ci/probes/api/sysfs.uc",
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/cli/bmctl.uc",
+				"packages/ci/probes/cli/bmpppoe.uc",
+				"packages/ci/probes/cli/bmwan.uc",
+				"packages/ci/probes/cli/bmwan_offline.uc",
+				"packages/ci/probes/contract/guard_off_2_5_0.uc",
+				"packages/ci/probes/pppoe/ctl_action_refusal.uc",
+				"packages/ci/probes/pppoe/ctl_actions.uc",
+				"packages/ci/probes/pppoe/ctl_gates.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/pppoe/ctl_router.uc",
+				"packages/ci/probes/pppoe/ctl_sessions.uc",
+				"packages/ci/probes/runtime/agent_daemon.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/runtime/wanbind_daemon.uc",
+				"packages/ci/probes/view/pppoe_ubus.uc",
+				"packages/ci/probes/view/wanbind_ubus.uc",
+				"packages/ci/probes/wanbind/ctl_prepare.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "chmod",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-dependency-replacement.uc",
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "copy",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "exists",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_guard.uc",
+				"packages/ci/probes/api-fetch.uc",
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "isDir",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_guard.uc",
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "listDir",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "listDirRead",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "mkdirp",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/api-state.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "mkdtemp",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-dependency-replacement.uc",
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "mtime",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "procSelfStatus",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "readJson",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "readText",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_guard.uc",
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "realpath",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "rename",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "rmdirTree",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "stat",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "takePayload",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "unlink",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "writeAtomic",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs",
+			"name": "writeJson",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.fs_temp",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "probably reached through `bm.api.fs`, which imports this module and whose own `attach` a probe does call; shipped callers: `bm.api.fs`"
+		},
+		{
+			"module": "bm.api.fs_temp",
+			"name": "mkdtemp",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-dependency-replacement.uc",
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.fs_temp",
+			"name": "rmdirTree",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.fs_temp",
+			"name": "takePayload",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.fs_write",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "probably reached through `bm.api.fs`, which imports this module and whose own `attach` a probe does call; shipped callers: `bm.api.fs`"
+		},
+		{
+			"module": "bm.api.fs_write",
+			"name": "chmod",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-dependency-replacement.uc",
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.fs_write",
+			"name": "copy",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.fs_write",
+			"name": "mkdirp",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/api-state.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.fs_write",
+			"name": "rename",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.fs_write",
+			"name": "unlink",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.fs_write",
+			"name": "writeAtomic",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.fs_write",
+			"name": "writeJson",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-fs.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.guard",
+			"name": "policy",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/guard.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.logread",
+			"name": "tail",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-logread.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_metrics.uc",
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/loop.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/api/procd.uc",
+				"packages/ci/probes/api/selftest.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/pppoe/reload.uc",
+				"packages/ci/probes/runtime/agent_daemon.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "done",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/loop.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "guard",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/loop.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "init",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/loop.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "interval",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/loop.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "process",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/loop.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "rearming",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/loop.uc",
+				"packages/ci/probes/api/netifd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "run",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/loop.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "signal",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/loop.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "task",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/loop.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "timer",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/loop.uc",
+				"packages/ci/probes/api/procd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.loop",
+			"name": "usable",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_iface_store.uc",
+				"packages/ci/probes/agent/ctl_metrics.uc",
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/api/selftest.uc",
+				"packages/ci/probes/cli/bmctl.uc",
+				"packages/ci/probes/cli/bmpppoe.uc",
+				"packages/ci/probes/pool-scale.uc",
+				"packages/ci/probes/pppoe/ctl_action_refusal.uc",
+				"packages/ci/probes/pppoe/ctl_actions.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/pppoe/ctl_router.uc",
+				"packages/ci/probes/pppoe/ctl_sessions.uc",
+				"packages/ci/probes/pppoe/reload.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/view/pppoe_ubus.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "audit",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "busUsable",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "devices",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "down",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "dump",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "dumpAsync",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "dumpMax",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "normalise",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/wanbind/sticky_table_loss.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "reload",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "reloadAsync",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "resetStats",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_iface_store.uc",
+				"packages/ci/probes/agent/ctl_metrics.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "stats",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_iface_store.uc",
+				"packages/ci/probes/agent/ctl_metrics.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/pool-scale.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "status",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "subscribe",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.netifd",
+			"name": "up",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "cpuinfo",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "cpus",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "cpusOnline",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "links",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "loadavg",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "meminfo",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "modulesLoaded",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "netdev",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "osrelease",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "processRunning",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "selfRss",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc",
+			"name": "uid",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc_links",
+			"name": "linkSet",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.proc_links",
+			"name": "nativeLinkSet",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.procd",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_readiness.uc",
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/procd.uc",
+				"packages/ci/probes/api/selftest.uc",
+				"packages/ci/probes/cli/bmctl.uc",
+				"packages/ci/probes/cli/bmpppoe.uc",
+				"packages/ci/probes/pppoe/ctl_action_refusal.uc",
+				"packages/ci/probes/pppoe/ctl_actions.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/pppoe/ctl_router.uc",
+				"packages/ci/probes/pppoe/ctl_sessions.uc",
+				"packages/ci/probes/pppoe/reload.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/view/pppoe_ubus.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.procd",
+			"name": "busUsable",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/procd.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.procd",
+			"name": "coalescer",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/procd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.procd",
+			"name": "deferRestart",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/procd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.procd",
+			"name": "forgetHandlers",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/procd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.procd",
+			"name": "onServiceEvent",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/procd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.procd",
+			"name": "running",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/procd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.procd",
+			"name": "service",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/procd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.procd",
+			"name": "serviceAsync",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/procd.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "add",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "addDest",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "addrs4",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_links.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_sets.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "allRules",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "apply",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_errors.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_guard.uc",
+				"packages/ci/probes/agent/ctl_readiness.uc",
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_router.uc",
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-dependency-replacement.uc",
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_errors.uc",
+				"packages/ci/probes/api/rtnl_links.uc",
+				"packages/ci/probes/api/rtnl_listen.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_routes.uc",
+				"packages/ci/probes/api/rtnl_sets.uc",
+				"packages/ci/probes/api/rtnl_writes.uc",
+				"packages/ci/probes/api/selftest.uc",
+				"packages/ci/probes/cli/bmctl.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "backend",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_parity.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "destRules",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/wanbind-scale.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "dumpAddrs",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_links.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "dumpLinks",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_links.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "listen",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_listen.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "numbers",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/pppoe/ctl_live.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "remove",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "removeDest",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_writes.uc",
+				"packages/ci/probes/wanbind-scale.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "resetRuleDumps",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_errors.uc",
+				"packages/ci/probes/api/rtnl_parity.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "routeDestination",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_routes.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "routeRemove",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_routes.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "routeReplace",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_routes.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "routes",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-dependency-replacement.uc",
+				"packages/ci/probes/api/rtnl_routes.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "routes4",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_routes.uc",
+				"packages/ci/probes/api/rtnl_sets.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "ruleDumpsMade",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_errors.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "rules",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_errors.uc",
+				"packages/ci/probes/api/rtnl_writes.uc",
+				"packages/ci/probes/wanbind/sticky_gradual.uc",
+				"packages/ci/probes/wanbind/sticky_table_loss.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "rules4",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_sets.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "usable",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl",
+			"name": "verifyPresent",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_sets.uc",
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_links",
+			"name": "addrs4",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_links.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_sets.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.rtnl_links",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_links.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_links",
+			"name": "dumpAddrs",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_links.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.rtnl_links",
+			"name": "dumpLinks",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_links.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.rtnl_links",
+			"name": "moduleUsable",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_routes",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "probably reached through `bm.api.rtnl`, which imports this module and whose own `attach` a probe does call; shipped callers: `bm.api.rtnl`"
+		},
+		{
+			"module": "bm.api.rtnl_routes",
+			"name": "moduleUsable",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_routes",
+			"name": "routeDestination",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_routes.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.rtnl_routes",
+			"name": "routeRemove",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_routes.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.rtnl_routes",
+			"name": "routeReplace",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_routes.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.rtnl_routes",
+			"name": "routes",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-dependency-replacement.uc",
+				"packages/ci/probes/api/rtnl_routes.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.rtnl_routes",
+			"name": "routes4",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_routes.uc",
+				"packages/ci/probes/api/rtnl_sets.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "add",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "addDest",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "allRules",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "apply",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl_errors.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "destRules",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/wanbind-scale.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "dumpsMade",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "moduleUsable",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "remove",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "removeDest",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl_writes.uc",
+				"packages/ci/probes/wanbind-scale.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "resetDumps",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.api.rtnl`"
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "rules",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_errors.uc",
+				"packages/ci/probes/api/rtnl_writes.uc",
+				"packages/ci/probes/wanbind/sticky_gradual.uc",
+				"packages/ci/probes/wanbind/sticky_table_loss.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "rules4",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_sets.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "usable",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.rtnl_rules",
+			"name": "verifyPresent",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_sets.uc",
+				"packages/ci/probes/api/rtnl_writes.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.shell",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/capacity_legacy.uc",
+				"packages/ci/probes/agent/ctl_guard.uc",
+				"packages/ci/probes/agent/ctl_hardware.uc",
+				"packages/ci/probes/agent/ctl_install.uc",
+				"packages/ci/probes/agent/ctl_metrics.uc",
+				"packages/ci/probes/agent/ctl_readiness.uc",
+				"packages/ci/probes/agent/ctl_requirements.uc",
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_router.uc",
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/agent/ctl_snapshot.uc",
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/agent/ctl_tune.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api-board.uc",
+				"packages/ci/probes/api-fetch.uc",
+				"packages/ci/probes/api-logread.uc",
+				"packages/ci/probes/api-shell-capture.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/api-usign.uc",
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/native_stack.uc",
+				"packages/ci/probes/api/procd.uc",
+				"packages/ci/probes/api/selftest.uc",
+				"packages/ci/probes/cli/bmctl.uc",
+				"packages/ci/probes/cli/bmpppoe.uc",
+				"packages/ci/probes/cli/bmwan.uc",
+				"packages/ci/probes/cli/bmwan_offline.uc",
+				"packages/ci/probes/contract/baseline_2_5_0.uc",
+				"packages/ci/probes/contract/guard_off_2_5_0.uc",
+				"packages/ci/probes/pppoe/ctl_action_refusal.uc",
+				"packages/ci/probes/pppoe/ctl_actions.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/pppoe/ctl_router.uc",
+				"packages/ci/probes/pppoe/ctl_sessions.uc",
+				"packages/ci/probes/pppoe/reload.uc",
+				"packages/ci/probes/runtime/agent_daemon.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/runtime/wanbind_daemon.uc",
+				"packages/ci/probes/view/pppoe_ubus.uc",
+				"packages/ci/probes/view/wanbind_ubus.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell",
+			"name": "available",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell",
+			"name": "capture",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell-capture.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell",
+			"name": "quote",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell",
+			"name": "run",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell",
+			"name": "uciImportWrite",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "apk",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "apkArchitecture",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "apkListInstalled",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "bmctl",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "bmwan",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "builderName",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "capacityFacts",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.agent.ctl.hardware`"
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "commandV",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "deferredRestart",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "df",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api-shell-capture.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "fetch",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "idU",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell-capture.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "initd",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "logTail",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell-capture.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "nftTablesInet",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell-capture.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "uciExport",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell-capture.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "uciImport",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_argv",
+			"name": "usignVerify",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.shell_capture",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "probably reached through `bm.api.shell`, which imports this module and whose own `attach` a probe does call; shipped callers: `bm.api.shell`"
+		},
+		{
+			"module": "bm.api.shell_capture",
+			"name": "capture",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell-capture.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.state",
+			"name": "DIR",
+			"kind": "string",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-state.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.state",
+			"name": "ROOT",
+			"kind": "string",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-state.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.state",
+			"name": "ensure",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-state.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.state",
+			"name": "list",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-state.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.state",
+			"name": "read",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-state.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/runtime/agent_daemon.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.state",
+			"name": "remove",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-state.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/runtime/wanbind_daemon.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.state",
+			"name": "write",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-state.uc",
+				"packages/ci/probes/contract/baseline_2_5_0.uc",
+				"packages/ci/probes/contract/baseline_2_5_0_cli.uc",
+				"packages/ci/probes/runtime/agent_daemon.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/runtime/wanbind_daemon.uc",
+				"packages/ci/probes/view/agent_ubus.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.sysctl",
+			"name": "PERSIST_FILE",
+			"kind": "string",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/sysctl.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.sysctl",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_capacity.uc",
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/agent/ctl_tune.uc",
+				"packages/ci/probes/api/selftest.uc",
+				"packages/ci/probes/api/sysctl.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.sysctl",
+			"name": "conntrack",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/sysctl.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.sysctl",
+			"name": "get",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/sysctl.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.sysctl",
+			"name": "set",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/sysctl.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.sysctl",
+			"name": "tunables",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/tune_math.uc",
+				"packages/ci/probes/api/sysctl.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.sysfs",
+			"name": "moduleLoaded",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/sysfs.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.sysfs",
+			"name": "netDevices",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/sysfs.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "STATUS_CONNECTION_FAILED",
+			"kind": "int",
+			"callable": false,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "no imported mention detected in shipped files; local and dynamic uses are outside this scan"
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "STATUS_INVALID_ARGUMENT",
+			"kind": "int",
+			"callable": false,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped readers: `bm.api.netifd`"
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "STATUS_METHOD_NOT_FOUND",
+			"kind": "int",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "STATUS_NOT_FOUND",
+			"kind": "int",
+			"callable": false,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped readers: `bm.agent.ctl.restore`, `bm.api.netifd`"
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "STATUS_PERMISSION_DENIED",
+			"kind": "int",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "STATUS_TIMEOUT",
+			"kind": "int",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "STATUS_UNKNOWN_ERROR",
+			"kind": "int",
+			"callable": false,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "no imported mention detected in shipped files; local and dynamic uses are outside this scan"
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_capacity.uc",
+				"packages/ci/probes/agent/ctl_iface_store.uc",
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/agent/ctl_install.uc",
+				"packages/ci/probes/agent/ctl_metrics.uc",
+				"packages/ci/probes/agent/ctl_readiness.uc",
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_router.uc",
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-board.uc",
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/dnsmasq_multi.uc",
+				"packages/ci/probes/api/guard.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/api/procd.uc",
+				"packages/ci/probes/api/selftest.uc",
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/api/ubus_subscribe.uc",
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/cli/bmctl.uc",
+				"packages/ci/probes/cli/bmpppoe.uc",
+				"packages/ci/probes/contract/baseline_2_5_0_cli.uc",
+				"packages/ci/probes/pool-scale.uc",
+				"packages/ci/probes/pppoe/ctl_action_refusal.uc",
+				"packages/ci/probes/pppoe/ctl_actions.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/pppoe/ctl_router.uc",
+				"packages/ci/probes/pppoe/ctl_sessions.uc",
+				"packages/ci/probes/pppoe/reload.uc",
+				"packages/ci/probes/runtime/agent_daemon.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/runtime/wanbind_daemon.uc",
+				"packages/ci/probes/view/agent_ubus.uc",
+				"packages/ci/probes/view/pppoe_ubus.uc",
+				"packages/ci/probes/view/status.uc",
+				"packages/ci/probes/wanbind/ctl_router.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "call",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/api/procd.uc",
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/contract/absent_limit_2_5_0.uc",
+				"packages/ci/probes/contract/guard_off_2_5_0.uc",
+				"packages/ci/probes/runtime/agent_daemon.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/runtime/wanbind_daemon.uc",
+				"packages/ci/probes/view/agent_ubus.uc",
+				"packages/ci/probes/view/pppoe_ubus.uc",
+				"packages/ci/probes/view/wanbind_ubus.uc",
+				"packages/ci/probes/wanbind/flush_doors.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "callAsync",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "connect",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_iface_store.uc",
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/agent/ctl_install.uc",
+				"packages/ci/probes/agent/ctl_metrics.uc",
+				"packages/ci/probes/agent/ctl_router.uc",
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-board.uc",
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/dnsmasq_multi.uc",
+				"packages/ci/probes/api/guard.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/api/procd.uc",
+				"packages/ci/probes/api/selftest.uc",
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/api/ubus_subscribe.uc",
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/cli/bmpppoe.uc",
+				"packages/ci/probes/pool-scale.uc",
+				"packages/ci/probes/pppoe/ctl_action_refusal.uc",
+				"packages/ci/probes/pppoe/ctl_actions.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/pppoe/ctl_router.uc",
+				"packages/ci/probes/pppoe/ctl_sessions.uc",
+				"packages/ci/probes/pppoe/reload.uc",
+				"packages/ci/probes/runtime/agent_daemon.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/runtime/wanbind_daemon.uc",
+				"packages/ci/probes/view/agent_ubus.uc",
+				"packages/ci/probes/view/pppoe_ubus.uc",
+				"packages/ci/probes/view/status.uc",
+				"packages/ci/probes/wanbind/ctl_router.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "defer",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "error",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/guard.uc",
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "event",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/api/ubus_uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "guard",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "has",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "listen",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/api/ubus_uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "onLost",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "reply",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "replyBudget",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "resetStats",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/api/ubus.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "serve",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/cli/bmpppoe.uc",
+				"packages/ci/probes/cli/bmwan.uc",
+				"packages/ci/probes/contract/absent_limit_2_5_0.uc",
+				"packages/ci/probes/contract/guard_off_2_5_0.uc",
+				"packages/ci/probes/view/agent_ubus.uc",
+				"packages/ci/probes/view/pppoe_ubus.uc",
+				"packages/ci/probes/view/wanbind_ubus.uc",
+				"packages/ci/probes/wanbind/flush_doors.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "stats",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/api/procd.uc",
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "stripSession",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "subscribe",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/api/ubus_subscribe.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.ubus",
+			"name": "usable",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_capacity.uc",
+				"packages/ci/probes/agent/ctl_guard.uc",
+				"packages/ci/probes/agent/ctl_iface_store.uc",
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/agent/ctl_metrics.uc",
+				"packages/ci/probes/agent/ctl_readiness.uc",
+				"packages/ci/probes/agent/ctl_requirements.uc",
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_router.uc",
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/agent/ctl_tune.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-dependency-replacement.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/dnsmasq_multi.uc",
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/guard.uc",
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/selftest.uc",
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/cli/bmctl.uc",
+				"packages/ci/probes/cli/bmpppoe.uc",
+				"packages/ci/probes/cli/bmwan.uc",
+				"packages/ci/probes/cli/bmwan_offline.uc",
+				"packages/ci/probes/contract/guard_off_2_5_0.uc",
+				"packages/ci/probes/pppoe/ctl_action_refusal.uc",
+				"packages/ci/probes/pppoe/ctl_actions.uc",
+				"packages/ci/probes/pppoe/ctl_gates.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/pppoe/ctl_router.uc",
+				"packages/ci/probes/pppoe/ctl_sessions.uc",
+				"packages/ci/probes/pppoe/reload.uc",
+				"packages/ci/probes/runtime/agent_daemon.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/runtime/wanbind_daemon.uc",
+				"packages/ci/probes/view/pppoe_ubus.uc",
+				"packages/ci/probes/view/wanbind_ubus.uc",
+				"packages/ci/probes/wanbind/ctl_prepare.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "boolean",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "changes",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "commit",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "del",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "ensureSection",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "get",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "getAll",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "invalidate",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_iface_store.uc",
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc",
+				"packages/ci/probes/wanbind/ctl_wans.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "listSet",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "onChange",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "open",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "readBack",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "rename",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "reorder",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "resetStats",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "restoreInPlace",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "revert",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "sectionsOf",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "sectionsOfType",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "snapshot",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-dependency-replacement.uc",
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/wanbind/sticky_table_loss.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "stats",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci",
+			"name": "writeOptions",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_commit",
+			"name": "changes",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_commit",
+			"name": "commit",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_commit",
+			"name": "revert",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "CONFIG_DIR",
+			"kind": "string",
+			"callable": false,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "no imported mention detected in shipped files; local and dynamic uses are outside this scan"
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "OVERRIDE_DIR",
+			"kind": "string",
+			"callable": false,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "no imported mention detected in shipped files; local and dynamic uses are outside this scan"
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "probably reached through `bm.api.uci`, which imports this module and whose own `attach` a probe does call; shipped callers: `bm.api.uci`"
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "byIndex",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "nameOk",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "open",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "pathOf",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "readOption",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "readPackage",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.api.uci`"
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "readSection",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "sectionOf",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "sectionsOf",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "sectionsOfType",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "usable",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_cursor",
+			"name": "walk",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "no imported call detected in shipped files; local and dynamic uses are outside this scan"
+		},
+		{
+			"module": "bm.api.uci_edit",
+			"name": "del",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_edit",
+			"name": "ensureSection",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_edit",
+			"name": "listSet",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_edit",
+			"name": "loadInto",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.api.uci_commit`"
+		},
+		{
+			"module": "bm.api.uci_edit",
+			"name": "refuse",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_edit",
+			"name": "rename",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_edit",
+			"name": "reorder",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_edit",
+			"name": "withCursor",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.api.uci_restore`"
+		},
+		{
+			"module": "bm.api.uci_edit",
+			"name": "writeOptions",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_events",
+			"name": "attachBus",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.api.uci`"
+		},
+		{
+			"module": "bm.api.uci_events",
+			"name": "attached",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_events",
+			"name": "busUsable",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_events",
+			"name": "forgetHandlers",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_events",
+			"name": "onChange",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_render",
+			"name": "bookkeeping",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_render",
+			"name": "renderValue",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": true,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_render",
+			"name": "same",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_render",
+			"name": "scalar",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_restore",
+			"name": "restoreInPlace",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_state",
+			"name": "MTIME_FLOOR",
+			"kind": "int",
+			"callable": false,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "no imported mention detected in shipped files; local and dynamic uses are outside this scan"
+		},
+		{
+			"module": "bm.api.uci_state",
+			"name": "TTL",
+			"kind": "int",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_state",
+			"name": "bump",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.api.uci_commit`, `bm.api.uci_edit`"
+		},
+		{
+			"module": "bm.api.uci_state",
+			"name": "clear",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_state",
+			"name": "current",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_state",
+			"name": "invalidate",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_iface_store.uc",
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc",
+				"packages/ci/probes/wanbind/ctl_wans.uc"
+			],
+			"how": "facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": true
+		},
+		{
+			"module": "bm.api.uci_state",
+			"name": "remember",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_state",
+			"name": "resetStats",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus_uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_state",
+			"name": "serve",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/api/uci.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_state",
+			"name": "settled",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_state",
+			"name": "stats",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_text",
+			"name": "exportPackage",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-uci-text.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_text",
+			"name": "importPackage",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-uci-text.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_text",
+			"name": "known",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_snapshot.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/lib-packages.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.uci_text",
+			"name": "packages",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/lib-packages.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.api.usign",
+			"name": "verify",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-usign.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.clock",
+			"name": "attach",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_metrics.uc",
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/lib-errors.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/pppoe/reload.uc",
+				"packages/ci/probes/wanbind/ctl_pass.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.clock",
+			"name": "millis",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-logread.uc",
+				"packages/ci/probes/lib-errors.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.clock",
+			"name": "now",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/lib-errors.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.errors",
+			"name": "internal",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-errors.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.errors",
+			"name": "isOk",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_snapshot.uc",
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/lib-errors.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.errors",
+			"name": "isRefusal",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_features_meta.uc",
+				"packages/ci/probes/agent/ctl_guard.uc",
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/agent/ctl_migrate.uc",
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_snapshot.uc",
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/agent/manifest.uc",
+				"packages/ci/probes/agent/migration.uc",
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api-bm-tree.uc",
+				"packages/ci/probes/api-board.uc",
+				"packages/ci/probes/api-fetch.uc",
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/api-logread.uc",
+				"packages/ci/probes/api-shell-capture.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/api-state.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/api/rtnl_links.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/sysctl.uc",
+				"packages/ci/probes/api/sysfs.uc",
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/contract/absent_limit_2_5_0.uc",
+				"packages/ci/probes/lib-errors.uc",
+				"packages/ci/probes/model/findings.uc",
+				"packages/ci/probes/model/paging.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/wanbind/ctl_paging.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.errors",
+			"name": "ok",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-errors.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.errors",
+			"name": "reasonOf",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_features_meta.uc",
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_snapshot.uc",
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/agent/manifest.uc",
+				"packages/ci/probes/agent/migration.uc",
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api-bm-tree.uc",
+				"packages/ci/probes/api-fetch.uc",
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/api-logread.uc",
+				"packages/ci/probes/api-shell-capture.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/api-state.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/api/rtnl_links.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/sysctl.uc",
+				"packages/ci/probes/api/sysfs.uc",
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/lib-errors.uc",
+				"packages/ci/probes/model/findings.uc",
+				"packages/ci/probes/model/paging.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/view/status.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.errors",
+			"name": "refusal",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-errors.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.ipv4",
+			"name": "bindableIp",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-ipv4.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.ipv4",
+			"name": "contains",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-ipv4.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/wanbind/monitor_model.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.ipv4",
+			"name": "hostAddress",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-ipv4.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.ipv4",
+			"name": "inRange",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-ipv4.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.ipv4",
+			"name": "intToIp",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-ipv4.uc",
+				"packages/ci/probes/model_support.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/wanbind/monitor_model.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.ipv4",
+			"name": "ipToInt",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-ipv4.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.ipv4",
+			"name": "network",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-ipv4.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/wanbind/monitor_model.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.ipv4",
+			"name": "prefixOf",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-ipv4.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.ipv4",
+			"name": "rangeCidrs",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-ipv4.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.ipv4",
+			"name": "validIp",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-ipv4.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.log",
+			"name": "capture",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_capacity.uc",
+				"packages/ci/probes/agent/ctl_features_meta.uc",
+				"packages/ci/probes/agent/ctl_guard.uc",
+				"packages/ci/probes/agent/ctl_iface_store.uc",
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/agent/ctl_install.uc",
+				"packages/ci/probes/agent/ctl_metrics.uc",
+				"packages/ci/probes/agent/ctl_migrate.uc",
+				"packages/ci/probes/agent/ctl_readiness.uc",
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_router.uc",
+				"packages/ci/probes/agent/ctl_snapshot.uc",
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/agent/ctl_tune.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api-bm-tree.uc",
+				"packages/ci/probes/api-board.uc",
+				"packages/ci/probes/api-dependency-replacement.uc",
+				"packages/ci/probes/api-fetch.uc",
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/api-logread.uc",
+				"packages/ci/probes/api-shell-capture.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/api-state.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/api-usign.uc",
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/guard.uc",
+				"packages/ci/probes/api/loop.uc",
+				"packages/ci/probes/api/native_selection.uc",
+				"packages/ci/probes/api/native_stack.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/api/procd.uc",
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_errors.uc",
+				"packages/ci/probes/api/rtnl_links.uc",
+				"packages/ci/probes/api/rtnl_listen.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/rtnl_routes.uc",
+				"packages/ci/probes/api/rtnl_sets.uc",
+				"packages/ci/probes/api/rtnl_writes.uc",
+				"packages/ci/probes/api/sysctl.uc",
+				"packages/ci/probes/api/sysfs.uc",
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/api/ubus_uci.uc",
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/cli/bmctl.uc",
+				"packages/ci/probes/cli/bmpppoe.uc",
+				"packages/ci/probes/cli/bmwan.uc",
+				"packages/ci/probes/cli/bmwan_offline.uc",
+				"packages/ci/probes/contract/guard_off_2_5_0.uc",
+				"packages/ci/probes/lib-log.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/pppoe/ctl_action_refusal.uc",
+				"packages/ci/probes/pppoe/ctl_actions.uc",
+				"packages/ci/probes/pppoe/ctl_gates.uc",
+				"packages/ci/probes/pppoe/ctl_live.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/pppoe/ctl_router.uc",
+				"packages/ci/probes/pppoe/ctl_sessions.uc",
+				"packages/ci/probes/pppoe/reload.uc",
+				"packages/ci/probes/runtime/agent_daemon.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/runtime/wanbind_daemon.uc",
+				"packages/ci/probes/view/agent_ubus.uc",
+				"packages/ci/probes/view/pppoe_ubus.uc",
+				"packages/ci/probes/view/status.uc",
+				"packages/ci/probes/view/wanbind_ubus.uc",
+				"packages/ci/probes/wanbind/ctl_prepare.uc",
+				"packages/ci/probes/wanbind/ctl_router.uc",
+				"packages/ci/probes/wanbind/ctl_tables.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.log",
+			"name": "captured",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/lib-log.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.log",
+			"name": "count",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_features_meta.uc",
+				"packages/ci/probes/agent/ctl_guard.uc",
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/agent/ctl_migrate.uc",
+				"packages/ci/probes/agent/ctl_snapshot.uc",
+				"packages/ci/probes/api-bm-tree.uc",
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/api-logread.uc",
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/guard.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/lib-log.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/pppoe/ctl_gates.uc",
+				"packages/ci/probes/pppoe/ctl_router.uc",
+				"packages/ci/probes/runtime/agent_daemon.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/runtime/wanbind_daemon.uc",
+				"packages/ci/probes/wanbind/ctl_prepare.uc",
+				"packages/ci/probes/wanbind/ctl_router.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.log",
+			"name": "debug",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/capacity_legacy.uc",
+				"packages/ci/probes/harness/logcap.uc",
+				"packages/ci/probes/lib-log.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.log",
+			"name": "err",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/harness/logcap.uc",
+				"packages/ci/probes/lib-log.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.log",
+			"name": "find",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_capacity.uc",
+				"packages/ci/probes/agent/ctl_features_meta.uc",
+				"packages/ci/probes/agent/ctl_guard.uc",
+				"packages/ci/probes/agent/ctl_iface_store.uc",
+				"packages/ci/probes/agent/ctl_info.uc",
+				"packages/ci/probes/agent/ctl_install.uc",
+				"packages/ci/probes/agent/ctl_migrate.uc",
+				"packages/ci/probes/agent/ctl_restore.uc",
+				"packages/ci/probes/agent/ctl_router.uc",
+				"packages/ci/probes/agent/ctl_snapshot.uc",
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/agent/ctl_tune.uc",
+				"packages/ci/probes/agent/ctl_update.uc",
+				"packages/ci/probes/api-apk.uc",
+				"packages/ci/probes/api-bm-tree.uc",
+				"packages/ci/probes/api-board.uc",
+				"packages/ci/probes/api-fetch.uc",
+				"packages/ci/probes/api-fs.uc",
+				"packages/ci/probes/api-logread.uc",
+				"packages/ci/probes/api-shell-capture.uc",
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/api-state.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/api-usign.uc",
+				"packages/ci/probes/api/dnsmasq.uc",
+				"packages/ci/probes/api/firewall.uc",
+				"packages/ci/probes/api/guard.uc",
+				"packages/ci/probes/api/loop.uc",
+				"packages/ci/probes/api/netifd.uc",
+				"packages/ci/probes/api/proc.uc",
+				"packages/ci/probes/api/procd.uc",
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/api/rtnl_links.uc",
+				"packages/ci/probes/api/rtnl_listen.uc",
+				"packages/ci/probes/api/rtnl_parity.uc",
+				"packages/ci/probes/api/sysctl.uc",
+				"packages/ci/probes/api/sysfs.uc",
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/lib-log.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/pppoe/ctl_gates.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"packages/ci/probes/runtime/wanbind_daemon.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.log",
+			"name": "notice",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/harness-streams.uc",
+				"packages/ci/probes/harness/logcap.uc",
+				"packages/ci/probes/lib-log.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.log",
+			"name": "prefix",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/harness-streams.uc",
+				"packages/ci/probes/lib-log.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.log",
+			"name": "release",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/lib-log.uc",
+				"packages/ci/probes/name-resolution.uc",
+				"packages/ci/probes/pppoe/ctl_gates.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.mac",
+			"name": "bindableMac",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-mac.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.mac",
+			"name": "fnv1a",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-mac.uc",
+				"packages/ci/probes/model/pool_naming.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.mac",
+			"name": "normalizeMac",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-mac.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.native_policy",
+			"name": "assess",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_stack.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.native_policy",
+			"name": "firmwareMatches",
+			"kind": "function",
+			"callable": true,
+			"covered": false,
+			"probes": [],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false,
+			"reason": "shipped callers: `bm.api.fast_stack`"
+		},
+		{
+			"module": "bm.lib.native_policy",
+			"name": "mappedCurrent",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_stack.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.native_policy",
+			"name": "releaseOf",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/native_stack.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.pass_totals",
+			"name": "BUDGET_MS",
+			"kind": "int",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/pass_totals.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.pass_totals",
+			"name": "create",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/pass_totals.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.pass_totals",
+			"name": "record",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/pass_totals.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.pass_totals",
+			"name": "snapshot",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/pass_totals.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.selftest_list",
+			"name": "READS",
+			"kind": "array",
+			"callable": false,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_selftest.uc",
+				"packages/ci/probes/api/selftest.uc"
+			],
+			"how": "",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.shell_quote",
+			"name": "quote",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-shell.uc",
+				"packages/ci/probes/lib-quote.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, facade, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.size",
+			"name": "bytes",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/dashboard.uc",
+				"packages/ci/probes/api/ubus.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "facade, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_packages",
+			"name": "count",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-packages.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_packages",
+			"name": "known",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_snapshot.uc",
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/lib-packages.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_packages",
+			"name": "packages",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api-uci-text.uc",
+				"packages/ci/probes/lib-packages.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, facade",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_values",
+			"name": "arrayOr",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-values.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_values",
+			"name": "flag",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-values.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_values",
+			"name": "intOr",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-values.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_values",
+			"name": "listOf",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-values.uc"
+			],
+			"how": "named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_values",
+			"name": "number",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-values.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_values",
+			"name": "objectOr",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-values.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_values",
+			"name": "text",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-values.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_values",
+			"name": "uciBoolean",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/api/uci.uc",
+				"packages/ci/probes/lib-values.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, facade, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_values",
+			"name": "uciName",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-values.uc",
+				"packages/ci/probes/name-resolution.uc"
+			],
+			"how": "binding, named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.uci_values",
+			"name": "wordsOf",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-values.uc"
+			],
+			"how": "named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		}
+	]
+}

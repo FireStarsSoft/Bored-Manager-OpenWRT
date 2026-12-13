@@ -1,0 +1,42 @@
+[
+	{
+		"label": "the reconciler no longer managing `password`, so a credential edit never reaches the router - reds pool-lifecycle",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc",
+		"find": "\t'proto', 'device', 'username', 'password', 'ipv6', 'peerdns', 'dns',",
+		"replace": "\t'proto', 'device', 'username', 'ipv6', 'peerdns', 'dns',",
+		"probe": "packages/ci/probes/pool-lifecycle.uc",
+		"expect": "interface password"
+	},
+	{
+		"label": "the reconciler never taking a dropped member's section off the router - reds pool-lifecycle",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc",
+		"find": "\t\t\tif (exists(interfaces, name)) {\n\t\t\t\tcur.delete(NETWORK, name);\n\t\t\t\tpush(removed, member.vlan);\n\t\t\t}",
+		"replace": "\t\t\tif (false) {\n\t\t\t\tcur.delete(NETWORK, name);\n\t\t\t\tpush(removed, member.vlan);\n\t\t\t}",
+		"probe": "packages/ci/probes/pool-lifecycle.uc",
+		"expect": "member edit removed 0 and 102"
+	},
+	{
+		"label": "the counter_interval floor widened in the model, so 0 is accepted and clamped behind the caller's back - reds pppoe-ctl-actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/settings.uc",
+		"find": "\tcounter_interval: { key: 'counterInterval', min: 1, max: 300,",
+		"replace": "\tcounter_interval: { key: 'counterInterval', min: 0, max: 300,",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "an interval below the floor is refused"
+	},
+	{
+		"label": "the redial_batch ceiling widened in the model, which the write road would then clamp back - reds pppoe-ctl-actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/settings.uc",
+		"find": "\tredial_batch: { key: 'redialBatch', min: 1, max: 500,",
+		"replace": "\tredial_batch: { key: 'redialBatch', min: 1, max: 5000,",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "a batch above the ceiling is refused"
+	},
+	{
+		"label": "same() answering false for every option, so a reconcile rewrites every section it keeps - an edit that changes a label re-sets all five hundred of a pool’s live sessions and netifd bounces them; the uci state afterwards is identical, so nothing but the rewritten count can see it - reds pool-lifecycle",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc",
+		"find": "\treturn text(current) == text(wanted);",
+		"replace": "\treturn false;",
+		"probe": "packages/ci/probes/pool-lifecycle.uc",
+		"expect": "and rewrote none of the members it kept"
+	}
+]

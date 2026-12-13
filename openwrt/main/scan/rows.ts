@@ -262,7 +262,10 @@ function lowestManaged(bands: WanbindRulesReply['bands']): number {
  */
 function ownerTone(kind: ScanOwnerKind): string | undefined {
   if (ROUTER_OWNERS.has(kind)) return undefined
-  if (kind === 'manual' || kind === 'client') return BADGE.good
+  // `local` is green with the two placed kinds rather than amber with the
+  // catch-all: an escape is not a sign anything went short, it is the rule
+  // that lets a bound machine reach its own LAN.
+  if (kind === 'manual' || kind === 'client' || kind === 'local') return BADGE.good
   // Amber is also where an owner this build has never met lands. A reply is
   // data rather than a promise: `hasBindingDaemon` accepts any daemon speaking
   // this contract or a later one, so a seventh owner can arrive here, and an
@@ -361,7 +364,14 @@ export function buildScanRows(reply: WanbindRulesReply): ScanRowsResult {
     const parked = rule.table > 0 && !!table?.unreachable
     const unreachable = rule.table > 0 && !!table && !table.hasDefault && !table.unreachable
     const sourceRouted = rule.cidr !== ''
-    const outranksModule = daemonWrites && rule.pref < low && couldReachManaged(rule, managed)
+    // Whose the rule is, asked before whether it wins. Without this the whole
+    // LAN-local band earns the red chip the moment it is labelled: those rules
+    // sit below the bands by design, carry no source, and are therefore exactly
+    // the shape a preference-and-selector test accuses - and this module's own
+    // daemon wrote every one of them.
+    const competitor = !MANAGED_OWNERS.has(rule.owner) && !ROUTER_OWNERS.has(rule.owner)
+    const outranksModule = rule.outranksModule ??
+      (competitor && daemonWrites && rule.pref < low && couldReachManaged(rule, managed))
     const lines = tableLines(facts, rule.table)
 
     const base = `${rule.pref}|${rule.cidr || rule.selector}|${rule.table}`
@@ -409,7 +419,7 @@ export function buildScanRows(reply: WanbindRulesReply): ScanRowsResult {
     // the router routing itself, three per interface with a table of its own,
     // and the tile this feeds is the one that says how many rules somebody
     // should go and look at.
-    if (!MANAGED_OWNERS.has(rule.owner) && !ROUTER_OWNERS.has(rule.owner)) summary.foreign += 1
+    if (competitor) summary.foreign += 1
     // `stands`, like `total` and `byOwner` above. These tiles sit under one
     // heading and were counting different things: a collapsed netifd row is
     // three rules everywhere else on the page and was one here.

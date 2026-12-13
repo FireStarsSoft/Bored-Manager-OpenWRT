@@ -15,9 +15,18 @@
  * daemon reads and unlinks it before it validates anything, so a password is
  * never an argument to any process on either side, and a check that fails
  * leaves nothing readable in /tmp.
+ *
+ * The type half of this file is aliases from T70 on: every reply and record
+ * `bm.pppoe` answers with lives in `openwrt/main/agent/contract/`, generated
+ * from `packages/contract/bm.pppoe.json` (`packages/contract/README.md`
+ * "records", "`reply`"). `PoolSpec`/`PoolSpecMember` stay hand-written because
+ * they are this module's own INPUT shape - what a form composes before
+ * `pool_check`/`pool_create`/`pool_set` ever see it - not a shape the daemon
+ * answers with.
  */
 import { shQuote } from '@shared/shell'
 import { objectCall, PPPOE_OBJECT, unwrap, type AgentCallResult, type AgentDeps } from './client'
+import type { Answer, PoolAction, PppoeRecords, PppoeReplies, SessionStatus } from './contract'
 
 /** Reconciling 500 members and reloading netifd is seconds; leave slack. */
 const MUTATE_TIMEOUT_MS = 300_000
@@ -66,122 +75,33 @@ export interface PoolSpec {
 }
 
 /** A finding, exactly as the daemon words it. Same levels as ModuleCheckFinding. */
-export interface PoolFinding {
-  level: 'error' | 'warning' | 'info' | 'pass'
-  label: string
-  detail?: string
-}
+export type PoolFinding = PppoeRecords.Finding
 
-export interface PoolCheckReply {
-  ok: boolean
-  findings?: PoolFinding[]
-  reason?: string
-}
+export type PoolCheckReply = Answer<PppoeReplies.PoolCheckReply, 'ok'>
 
-export interface PoolMemberInfo {
-  vlan: number
-  username: string
-}
+export type PoolMemberInfo = PppoeRecords.PoolMemberInfo
 
 /** One pool as `info` reports it: the flat spec minus passwords, plus counts. */
-export interface PoolInfoEntry {
-  id: string
-  mode: 'multi' | 'single'
-  label: string
-  prefix: string
-  carrier: string
-  carrier_mode?: 'vlan' | 'direct'
-  mac_mode: 'auto' | 'inherit'
-  username: string
-  hasPassword: boolean
-  table_base: number
-  service: string
-  ac: string
-  ac_mac: string
-  mtu: number
-  keepalive: string
-  ipv6: string
-  peerdns: boolean
-  dns: string[]
-  defaultroute: boolean
-  host_uniq: string
-  demand: number
-  padi_attempts: number
-  padi_timeout: number
-  pppd_options: string
-  zone: string
-  masq: boolean
-  mtu_fix: boolean
-  lan_forward: boolean
-  memberList: PoolMemberInfo[]
-  members: number
-  up: number
-  dialing: number
-  down: number
-  error: number
-  stopped: number
-  unwritten: number
-  createdAt: number
-  rate: { rxBps: number; txBps: number }
-}
+export type PoolInfoEntry = PppoeRecords.PoolInfoEntry
 
 /** A pool from the old model: listed so it can be deleted, nothing else. */
-export interface PoolLegacyEntry {
-  id: string
-  prefix: string
-  carrier: string
-  seqFrom: number
-  seqTo: number
-  count: number
-  tableBase: number
-}
+export type PoolLegacyEntry = PppoeRecords.PoolLegacyEntry
 
-export interface PoolSettings {
-  enabled: boolean
-  counter_interval: number
-  redial_after: number
-  redial_batch: number
-}
+export type PoolSettings = PppoeRecords.PoolSettings
 
-export interface PoolInfo {
-  name: string
-  release: string
-  apiVersion: number
-  settings: PoolSettings
-  started: number
-  uptime: number
-  pools: PoolInfoEntry[]
-  legacy: PoolLegacyEntry[]
-}
+export type PoolInfo = Answer<
+  PppoeReplies.InfoReply,
+  'name' | 'release' | 'apiVersion' | 'settings' | 'started' | 'uptime' | 'pools' | 'legacy'
+>
 
-export type PoolRowStatus = 'up' | 'dialing' | 'down' | 'error' | 'stopped' | 'unwritten'
+export type PoolRowStatus = SessionStatus
 
 /** One member row, always present whatever the router is doing. */
-export interface PoolRow {
-  pool: string
-  section: string
-  vlan: number
-  device: string
-  username: string
-  mac: string
-  status: PoolRowStatus
-  autostart: boolean
-  uptime: number
-  ip: string
-  table: number
-  errorCode: string
-  rxBps: number
-  txBps: number
-  redials: number
-}
+export type PoolRow = PppoeRecords.SessionRow
 
-export type PoolActionName = 'up' | 'down' | 'redial' | 'enable' | 'disable'
+export type PoolActionName = PoolAction
 
-export interface PoolCarrier {
-  name: string
-  up: boolean
-  macaddr: string
-}
+export type PoolCarrier = PppoeRecords.Carrier
 
 function call<T>(
   deps: AgentDeps,
@@ -201,40 +121,7 @@ export function poolStats(deps: AgentDeps): Promise<AgentCallResult> {
 }
 
 /** Member rows, from the record, so a table never loses a row. */
-export interface PoolSessionsReply {
-  sessions: PoolRow[]
-  limit: number
-  /** Where this page started, and how many rows there are in all. */
-  offset?: number
-  total?: number
-  /** Whether rows were left out of this page. */
-  truncated?: boolean
-  /** Set while netifd is not answering the router's interface dump. */
-  blind?: { since: number; failures: number } | null
-}
-
-/**
- * Member rows, from the record, so a table never loses a row.
- *
- * `offset` because the cap is per call and not per router: two pools of five
- * hundred are a thousand rows, and a reply that stopped at five hundred used to
- * leave the second pool out entirely without saying which.
- */
-export function poolSessions(
-  deps: AgentDeps,
-  id = '',
-  scope: 'attention' | 'up' | 'down' | 'all' = 'all',
-  offset = 0
-): Promise<AgentCallResult<PoolSessionsReply>> {
-  return call<PoolSessionsReply>(deps, 'sessions', { id, scope, offset: Math.trunc(offset) })
-}
-
-/** The devices a pool could dial over, as the router lists them. */
-export async function poolCarriers(
-  deps: AgentDeps
-): Promise<AgentCallResult<{ carriers: PoolCarrier[] }>> {
-  return unwrap(await call<{ carriers: PoolCarrier[] }>(deps, 'carriers'))
-}
+export type PoolSessionsReply = Answer<PppoeReplies.SessionsReply, 'sessions' | 'limit'>
 
 /**
  * Make a `0600` file on the router and put the payload in it.
@@ -283,14 +170,26 @@ async function specCall<T>(
   method: 'pool_check' | 'pool_create' | 'pool_set',
   id: string,
   spec: PoolSpec,
-  timeoutMs: number
+  timeoutMs: number,
+  /**
+   * `pool_set` only: go ahead with an edit that drops a member a one-to-one
+   * binding leaves by. Sent in the ubus arguments rather than in the spec file,
+   * because the file is the pool's own record and this is an instruction about
+   * how to apply it.
+   */
+  force = false
 ): Promise<AgentCallResult<T>> {
   const pushed = await pushPayload(deps, JSON.stringify(spec))
   if (!pushed.path) {
     return { ok: false, data: null, error: pushed.error }
   }
 
-  const result = await call<T>(deps, method, { id, source: pushed.path }, timeoutMs)
+  const result = await call<T>(
+    deps,
+    method,
+    force ? { id, source: pushed.path, force: true } : { id, source: pushed.path },
+    timeoutMs
+  )
 
   if (!result.ok) {
     await deps.ctx.exec(`rm -f ${shQuote(pushed.path)}`, { timeoutMs: 15_000 })
@@ -322,19 +221,23 @@ export async function poolCreate(
   )
 }
 
-export interface PoolSetChange {
-  added: number[]
-  removed: number[]
-  rewritten: number
-}
+export type PoolSetChange = PppoeRecords.PoolSetChange
 
 export async function poolSet(
   deps: AgentDeps,
   id: string,
-  spec: PoolSpec
+  spec: PoolSpec,
+  force = false
 ): Promise<AgentCallResult<{ id: string; changed: PoolSetChange }>> {
   return unwrap(
-    await specCall<{ id: string; changed: PoolSetChange }>(deps, 'pool_set', id, spec, MUTATE_TIMEOUT_MS)
+    await specCall<{ id: string; changed: PoolSetChange }>(
+      deps,
+      'pool_set',
+      id,
+      spec,
+      MUTATE_TIMEOUT_MS,
+      force
+    )
   )
 }
 

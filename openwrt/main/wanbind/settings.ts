@@ -22,21 +22,28 @@ import {
 } from '@shared/check'
 import type { OkResult } from '@shared/types'
 import { wanbindSettingsSet, type WanbindSettings } from '../agent'
-import { DIRECT_PREF_SPAN } from '../records'
+import {
+  DEFAULT_LOCAL_PREF_BASE,
+  DEFAULT_WAN_TABLE_BASE,
+  DIRECT_PREF_SPAN,
+  LOCAL_PREF_SPAN
+} from '../records'
 import { isRecord, textField } from '../util'
 import { agentDeps, daemonProblem, daemonReady, recordEvent } from './runtime'
 import type { BindingRuntime } from './types'
 
-/** Every field of the section except the switch; see `settingsCheck`. */
 /**
  * Every numeric field of the section.
  *
  * The two switches are excluded rather than handled here: `enabled` has its own
  * button, and `lan_local` is a checkbox read below - a boolean through a
  * numeric reader would be a silently ignored field, which is what happened to
- * both of them when they were added to the daemon.
+ * both of them when they were added to the daemon. `band` and `local` are
+ * excluded too - they are the router's own verdict on the numbers above, not a
+ * setting of their own, and `info.settings` only started carrying them
+ * alongside the flat numbers this form has always read.
  */
-type SettingKey = Exclude<keyof WanbindSettings, 'enabled' | 'lan_local'>
+type SettingKey = Exclude<keyof WanbindSettings, 'enabled' | 'lan_local' | 'band' | 'local'>
 
 interface Bound {
   key: SettingKey
@@ -84,9 +91,6 @@ const BOUNDS: readonly Bound[] = [
   { key: 'local_pref_base', label: 'LAN-local rule priority base', min: 1_000, max: 27_999 }
 ]
 
-/** How many priorities the LAN-local band takes, one per LAN. */
-const LOCAL_PREF_SPAN = 64
-
 /**
  * What the daemon runs on when nothing is in the file.
  *
@@ -95,6 +99,12 @@ const LOCAL_PREF_SPAN = 64
  * windows above - `catch_all_pref_base` at 30000 and `catch_all_table` at 253 -
  * which is not a mistake in either place and is exactly why an unchanged value
  * is never judged below.
+ *
+ * `band` and `local` are the router's own verdict on the numbers above - not
+ * settings this form reads (see `SettingKey`) - so before the first `info` has
+ * landed there is no verdict to show yet; `usable: true` and a null `reason`
+ * is the same "nothing to report" shape the daemon itself sends for a band it
+ * has not found a problem with.
  */
 const DAEMON_DEFAULTS: WanbindSettings = {
   enabled: true,
@@ -103,12 +113,28 @@ const DAEMON_DEFAULTS: WanbindSettings = {
   rule_pref_base: 20_000,
   catch_all_pref_base: 30_000,
   catch_all_table: 253,
-  wan_table_base: 10_000,
+  wan_table_base: DEFAULT_WAN_TABLE_BASE,
   wan_warn_uptime: 5,
   wan_error_grace: 20,
   release_grace: 120,
+  band: {
+    base: 19_000,
+    span: DIRECT_PREF_SPAN,
+    top: 19_000 + DIRECT_PREF_SPAN - 1,
+    reason: null,
+    usable: true,
+    fallbackReason: null
+  },
   lan_local: true,
-  local_pref_base: 18_000
+  local_pref_base: DEFAULT_LOCAL_PREF_BASE,
+  local: {
+    enabled: true,
+    base: DEFAULT_LOCAL_PREF_BASE,
+    span: LOCAL_PREF_SPAN,
+    top: DEFAULT_LOCAL_PREF_BASE + LOCAL_PREF_SPAN - 1,
+    reason: null,
+    usable: true
+  }
 }
 
 /**
@@ -317,5 +343,10 @@ export async function settingsApply(runtime: BindingRuntime, raw: unknown): Prom
       ? `daemon settings changed on the router: ${changed.join(', ')}`
       : 'daemon settings were re-applied on the router unchanged'
   )
+  // The change landed under the router's own guard and the confirm did not, so
+  // the router is going to put it back. `client.ts` says it once in the log;
+  // this is the trail a person reads, and a saved setting that is about to
+  // un-save itself is exactly the line they will be looking for.
+  if (result.warning) recordEvent(runtime, 'settings', result.warning)
   return { ok: true, data: `${changed.length} setting(s) applied` }
 }

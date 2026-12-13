@@ -1,0 +1,387 @@
+// DIAGNOSTIC VARIANT ONLY. Never installed by the offline builder.
+// Policy clocks remain untouched; cached model inputs only, no RPC/netlink.
+import * as fs from 'fs';
+import * as loop from 'uloop';
+import * as model from 'bm.wanbind.model.wans';
+import * as pool from 'bm.wanbind.model.engine_pool';
+
+const PINS = { base: '@BASE_SHA@', patch: '@PATCH_SHA@', template: '@TEMPLATE_SHA@' };
+const LIMITS = { records: 8192, bytes: 8388608, recordBytes: 65536, seconds: 1800,
+ holders: 128, textBytes: 128, snapshotWans: 4, clients: 1000, wanTimers: 1000, metadataBytes: 16384 };
+let sink = null, attempted = false, calls = {}, causes = {}, timer = null;
+let saved = {}, sources = {}, adoption = null;
+
+function atom(value) {
+ if (type(value) == 'string') return substr(value, 0, 128);
+ return type(value) in [ 'int', 'double', 'bool' ] ? value : null;
+}
+
+// A conservative JSON byte upper bound, before allocating the JSON string.
+// Walk at most 4096 nodes/6 levels; stop immediately on a structural breach.
+function jsonBound(value, cap) {
+ let nodes = 0, bytes = 0;
+ function walk(one, depth) {
+  if (++nodes > 4096 || depth > 6 || bytes > cap) return false;
+  if (type(one) == 'string') {
+   if (length(one) > 128) return false;
+   bytes += 2 + length(one) * (match(one, /^[0-9a-zA-Z:._\/ ]*$/) ? 1 : 6);
+  } else if (type(one) in [ 'array', 'object' ]) {
+   bytes += 2;
+   for (let k, v in one) {
+    bytes++;
+    if (type(one) == 'object') { if (!walk(k, depth + 1)) return false; bytes++; }
+    if (!walk(v, depth + 1)) return false;
+   }
+  } else if (one === null || type(one) in [ 'int', 'double', 'bool' ]) bytes += 64;
+  else return false;
+  return bytes <= cap;
+ }
+ return walk(value, 0);
+}
+
+function identity(path, kind, mode, old) {
+ let st = fs.lstat(path);
+ if (!st || st.type != kind || st.uid != 0 || st.mode != mode ||
+     (kind == 'file' && st.nlink != 1)) return null;
+ if (old && (old.inode != st.inode || sprintf('%J', old.dev) != sprintf('%J', st.dev))) return null;
+ return st;
+}
+
+// No shell; all reads are individually bounded, once per daemon generation.
+export function openOwned() {
+ if (trim(fs.readfile('/proc/sys/kernel/hostname', 128) || '') != 'bm-scale-s500') return null;
+ let argv = split(fs.readfile('/proc/self/cmdline', 512) || '', '\x00');
+ if (sprintf('%J', argv) != sprintf('%J', [ '/usr/bin/ucode', '-R', '-S', '/usr/share/bm/wanbindd.uc', '' ])) return null;
+ let boot = trim(fs.readfile('/proc/sys/kernel/random/boot_id', 64) || '');
+ let status = fs.readfile('/proc/self/status', 8192) || '';
+ let raw = fs.readfile('/proc/self/stat', 8192) || '';
+ let cut = rindex(raw, ') '), pid = int(split(raw, ' ')[0]);
+ let fields = cut >= 0 ? split(substr(raw, cut + 2), ' ') : [];
+ let start = fields[19];
+ if (!match(boot, /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/) ||
+     !match(status, /\nUid:\s+0\s+0\s+0\s+0\n/) || pid < 1 || !match(start || '', /^[0-9]+$/)) die('trace identity');
+ let tmp = fs.lstat('/tmp');
+ if (!tmp || tmp.type != 'directory' || tmp.uid != 0) die('trace tmp ownership');
+ let dir = '/tmp/bm-rig-decision-' + boot + '-' + pid + '-' + start;
+ if (fs.lstat(dir) || !fs.mkdir(dir, 0o700)) die('trace generation collision');
+ let pinnedDir = identity(dir, 'directory', 0o700, null), data = dir + '/records.jsonl';
+ if (!pinnedDir || fs.lstat(data)) die('trace directory identity');
+ let fd = fs.open(data, 'wx', 0o600);
+ let pinnedData = identity(data, 'file', 0o600, null), pinnedMeta = null;
+ if (!fd || !pinnedData) { if (fd) fd.close(); die('trace data open'); }
+ function guard() {
+  if (!identity(dir, 'directory', 0o700, pinnedDir) || !identity(data, 'file', 0o600, pinnedData)) die('trace path replaced');
+ }
+ return {
+  generation: { bootId: boot, pid: pid, startTicks: start, directory: dir, sourceClass: 'diagnostic-variant' },
+  clock: () => clock(true), wall: () => time(),
+  write: function(line) { guard(); return fd.write(line) == length(line) && fd.flush() === true; },
+  status: function(value) {
+   guard(); let meta = dir + '/status.json', temp = dir + '/status.tmp';
+   if (pinnedMeta && !identity(meta, 'file', 0o600, pinnedMeta)) die('trace metadata replaced');
+   if (!pinnedMeta && fs.lstat(meta)) die('trace metadata collision');
+   if (fs.lstat(temp)) die('trace temporary collision');
+   let bytes = sprintf('%J\n', value);
+   if (length(bytes) > LIMITS.metadataBytes) die('trace metadata cap');
+   let out = fs.open(temp, 'wx', 0o600);
+   if (!out) die('trace metadata open');
+   let ok = out.write(bytes) == length(bytes) && out.flush() === true;
+   let closed = out.close();
+   if (!ok || closed !== true || !identity(temp, 'file', 0o600, null) || !fs.rename(temp, meta)) die('trace metadata write');
+   pinnedMeta = identity(meta, 'file', 0o600, null);
+   return pinnedMeta !== null;
+  },
+  stopRequested: function() {
+   guard(); let request = dir + '/stop';
+   if (!fs.lstat(request)) return false;
+   if (!identity(request, 'file', 0o600, null) || fs.readfile(request, 128) != boot + ':' + pid + ':' + start + '\n') die('trace stop identity');
+   return true;
+  },
+  close: function() { return fd.close() === true; }
+ };
+};
+
+// Pure bounded sink also used by real-interpreter fixtures with synthetic I/O.
+export function make(io, given) {
+ let limits = { ...LIMITS };
+ for (let key in (given || {})) {
+  if (!(key in limits) || type(given[key]) != 'int' || given[key] < 1 || given[key] > limits[key]) die('trace limits');
+  limits[key] = given[key];
+ }
+ let began = io.clock(), meta = { schema: 1, diagnostic: true, acceptance: false, pins: PINS,
+  clock: 'CLOCK_MONOTONIC', policyClock: 'caller ctx.now (wall seconds)',
+  generation: { bootId: atom(io.generation.bootId), pid: atom(io.generation.pid),
+   startTicks: atom(io.generation.startTicks), directory: atom(io.generation.directory), sourceClass: atom(io.generation.sourceClass) },
+  limits: limits, state: 'active', complete: false,
+  beganMono: began, beganWall: io.wall(), endedMono: null, endedWall: null,
+  attempted: 0, stored: 0, bytes: 0, dropped: 0, snapshotIncomplete: 0,
+  oversize: 0, writeErrors: 0, metadataErrors: 0, cleanupErrors: 0, lastError: null };
+ function publish() {
+  try { if (io.status(meta) !== true) die('trace status sink refused'); }
+  catch (e) { meta.metadataErrors++; meta.lastError = atom('metadata: ' + e); return false; }
+  return true;
+ }
+ function stop(reason) {
+  if (meta.state != 'active') return;
+  meta.state = reason;
+  try { meta.endedMono = io.clock(); meta.endedWall = io.wall(); }
+  catch (e) { meta.writeErrors++; meta.lastError = atom('clock: ' + e); }
+  try { if (io.close() !== true) die('trace close refused'); }
+  catch (e) { meta.cleanupErrors++; meta.lastError = atom('close: ' + e); }
+  meta.complete = reason == 'sealed' && meta.dropped == 0 && meta.snapshotIncomplete == 0 &&
+   meta.writeErrors == 0 && meta.metadataErrors == 0 && meta.cleanupErrors == 0;
+  if (!publish()) meta.complete = false;
+ }
+ function poll() {
+  if (meta.state != 'active') return;
+  try {
+   let now = io.clock();
+   if (now[0] - began[0] >= limits.seconds) stop('time-cap');
+   else if (io.stopRequested && io.stopRequested()) stop('sealed');
+  } catch (e) { meta.lastError = atom('poll: ' + e); meta.writeErrors++; stop('error'); }
+ }
+ function emit(value) {
+  poll();
+  if (meta.state != 'active') return null;
+  meta.attempted++;
+  value.schema = 1; value.sequence = meta.attempted;
+  value.generation = io.generation.bootId + ':' + io.generation.pid + ':' + io.generation.startTicks;
+  value.mono = io.clock(); value.wall = io.wall();
+  if (value.snapshotIncomplete) meta.snapshotIncomplete++;
+  if (!jsonBound(value, limits.recordBytes)) { meta.oversize++; meta.dropped++; stop('record-cap'); return null; }
+  let line = sprintf('%J\n', value);
+  if (length(line) > limits.recordBytes) { meta.oversize++; meta.dropped++; stop('record-cap'); return null; }
+  if (meta.stored >= limits.records || meta.bytes + length(line) > limits.bytes) { meta.dropped++; stop('capacity'); return null; }
+  try { if (io.write(line) !== true) die('trace record write refused'); }
+  catch (e) { meta.writeErrors++; meta.dropped++; meta.lastError = atom('write: ' + e); stop('error'); return null; }
+  meta.stored++; meta.bytes += length(line);
+  if (!publish()) stop('metadata-error');
+  return value.sequence;
+ }
+ if (!publish()) stop('metadata-error');
+ return { emit: emit, poll: poll, stop: stop, status: () => ({ ...meta }) };
+};
+
+function active() {
+ if (!attempted) {
+  attempted = true;
+  try {
+   let io = openOwned(); if (!io) return null;
+   sink = make(io);
+   timer = loop.timer(1000, function() {
+    sink.poll(); if (sink.status().state == 'active') timer.set(1000);
+   });
+   if (!timer) sink.stop('timer-error');
+  } catch (e) { sink = null; warn('bm-rig-decision activation error: ' + atom('' + e) + '\n'); }
+ }
+ return sink && sink.status().state == 'active' ? sink : null;
+}
+
+// Explicit offline probe seam; never referenced by installed controllers.
+export function useProbe(io, limits) { attempted = true; sink = make(io, limits); calls = {}; causes = {}; saved = {}; sources = {}; adoption = null; return sink; };
+
+function fail(reason) { try { if (sink) sink.stop(reason); } catch (e) { warn('bm-rig-decision terminal error\n'); } }
+
+function key(st, mac) { return substr(st.instance.id, 0, 64) + '/' + substr(mac || '', 0, 17); }
+function source(st, mac, value) {
+ let k = key(st, mac);
+ if (length(sources) >= LIMITS.clients && !sources[k]) { fail('source-client-cap'); return; }
+ sources[k] = value;
+}
+function capture(st, mac, names, now, kind) {
+ let record = { kind: kind, policyNow: atom(now), grace: atom(st.instance.wanErrorGrace),
+  instance: atom(st.instance.id), mac: atom(mac), ip: atom(st.devices[mac]?.ip),
+  boundBefore: atom(st.devices[mac]?.wan), stickyBefore: atom(st.sticky[mac]), held: atom(st.held[mac]),
+  stickySource: sources[key(st, mac)] || (saved[key(st, mac)] === st.sticky[mac] && st.sticky[mac] ? 'saved-state' : 'unclassified'),
+  stickyEnabled: atom(st.instance.sticky), remapEnabled: atom(st.instance.remap),
+  facts: { read: type(st.facts) == 'object', complete: atom(st.facts?.complete),
+   auditing: type(st.facts?.auditing) == 'object' ? { done: atom(st.facts.auditing.done), total: atom(st.facts.auditing.total) } : atom(st.facts?.auditing),
+   source: atom(st.facts?.source), blind: type(st.facts?.blind) == 'object' ?
+    { where: atom(st.facts.blind.where), since: atom(st.facts.blind.since), failures: atom(st.facts.blind.failures) } : atom(st.facts?.blind) },
+  freeCount: atom(length(st.freeWans)), limit: atom(st.instance.clientsPerWan),
+  wans: [], snapshotIncomplete: false };
+ let seen = {};
+ for (let name in names) {
+  if (type(name) != 'string' || !length(name) || seen[name]) continue;
+  seen[name] = true;
+  if (length(record.wans) >= LIMITS.snapshotWans) { record.snapshotIncomplete = true; break; }
+  let one = model.entry(st.facts, name), owners = st.wanOwners[name], holders = [];
+  if (type(owners) == 'object') for (let owner in owners) {
+   if (length(holders) >= LIMITS.holders) { record.snapshotIncomplete = true; break; }
+   if (match(owner, /^[0-9a-fA-F:]{17}$/)) push(holders, owner);
+   else { push(holders, null); record.snapshotIncomplete = true; }
+  }
+  let wan = { name: atom(name), present: one ? true : (st.facts?.complete === true ? false : null), up: atom(one?.up), pending: atom(one?.pending),
+   errorCode: atom(one?.errorCode), ipv4: atom(one?.ipv4?.addr), table: atom(one?.table),
+   uptime: atom(one?.uptime), warn: atom(st.instance.wanWarnUptime),
+   state: one ? model.state(one, st.instance.wanWarnUptime) : null,
+   usable: one ? model.usable(one, st.instance.wanWarnUptime, st.facts) : null,
+   member: one ? model.poolMember(one, st.instance, st.reservedWans) : null,
+   cachedUsable: atom(st.usableWans[name]), freePosition: atom(st.freePos[name]),
+   load: pool.wanLoad(st, name), room: pool.wanRoom(st, name),
+   holders: holders, holderCount: type(owners) == 'object' ? length(owners) : null,
+   reserved: atom(st.reservedWans?.[name]), errorSince: atom(st.wanErrorSince[name]) };
+  for (let field in [ name, one?.errorCode, one?.ipv4?.addr, st.instance.id, mac, st.devices[mac]?.ip ])
+   if (type(field) == 'string' && length(field) > LIMITS.textBytes) record.snapshotIncomplete = true;
+  push(record.wans, wan);
+ }
+ return record;
+}
+
+export function begin(st, mac, opts, origin) {
+ try {
+  if (!active()) return;
+  if (length(calls) >= LIMITS.clients && !calls[key(st, mac)]) { sink.stop('context-cap'); return; }
+  let record = capture(st, mac, [ st.sticky[mac], opts?.prefer, opts?.avoid ], opts?.now, 'bind');
+  record.origin = atom(origin || 'unclassified'); record.prefer = atom(opts?.prefer); record.avoid = atom(opts?.avoid);
+  record.branch = !st.devices[mac] || !length(st.devices[mac].ip) ? 'no-address' :
+   st.devices[mac].wan ? 'already-bound' : type(st.facts) == 'object' && st.facts.complete !== true ? 'facts-unread' : 'pre-selection';
+  record.decisionMono = clock(true); record.causeSequence = causes[key(st, mac)] || null;
+  calls[key(st, mac)] = record;
+ } catch (e) { fail('snapshot-error'); }
+};
+
+export function chosen(st, mac, wan, branch) {
+ try {
+  let record = calls[key(st, mac)]; if (!record || !active()) return;
+  record.branch = branch; record.selected = atom(wan); record.selectionMono = clock(true);
+  record.selectionPhase = branch == 'fallback' ? 'after-pick-before-fallback-refresh' : 'after-named-refresh-and-pick';
+  if (wan) {
+   let selected = capture(st, mac, [ wan ], record.policyNow, 'selection');
+   record.selectedInput = selected.wans[0];
+   record.snapshotIncomplete = record.snapshotIncomplete || selected.snapshotIncomplete;
+  }
+ } catch (e) { fail('snapshot-error'); }
+};
+
+export function finish(st, mac, result) {
+ try {
+  let k = key(st, mac), record = calls[k]; delete calls[k];
+  if (!record || !active()) return;
+  record.result = atom(result); record.reason = atom(st.lastReason); record.refresh = atom(st.allocationRefresh);
+  record.boundAfter = atom(st.devices[mac]?.wan); record.stickyAfter = atom(st.sticky[mac]);
+  record.rule = { pref: atom(st.devices[mac]?.pref), table: atom(st.devices[mac]?.table) };
+  record.decisionClass = record.causeSequence ? 'bound-error-remap-followup' : record.avoid ? 'avoid-unclassified' :
+   record.branch == 'fallback' && record.stickySource == 'saved-state' ? 'initial-saved-choice-fallback' : record.branch;
+  sink.emit(record); if (result) { delete causes[k]; source(st, mac, 'bind'); }
+ } catch (e) { fail('snapshot-error'); }
+};
+
+export function decision(st, mac, wan, now, kind, extra) {
+ try {
+  if (!active()) return;
+  let record = capture(st, mac, [ st.sticky[mac], wan ], now, kind);
+  record.selected = atom(wan); record.decisionMono = clock(true);
+  record.rule = { pref: atom(extra?.pref), table: atom(extra?.table), cidr: atom(extra?.cidr || (extra?.ip ? extra.ip + '/32' : null)) };
+  record.ruleSource = kind == 'bound-error-remap' ? 'cached-adopted-device' : 'pass-scoped-rule';
+  let seq = sink.emit(record);
+  if (kind == 'kernel-sticky-adopt') source(st, mac, 'kernel-adopt');
+  if (kind == 'bound-error-remap' && seq) {
+   if (length(causes) >= LIMITS.clients && !causes[key(st, mac)]) sink.stop('cause-cap');
+   else causes[key(st, mac)] = seq;
+  }
+ } catch (e) { fail('snapshot-error'); }
+};
+
+// Issue-only adoption observations. Copy cached holders before the product
+// rebuilds them; consume the same scoped rule input, never reread the kernel.
+// No record for an unchanged successful adoption on every reconciliation pass.
+export function adoptionBegin(st, now) {
+ try {
+  adoption = null;
+  if (!active()) return;
+  let previous = {};
+  for (let mac in st.devices) {
+   let device = st.devices[mac]; if (!device.wan) continue;
+   if (length(previous) >= LIMITS.clients) { fail('adoption-client-cap'); return; }
+   previous[mac] = { wan: atom(device.wan), ip: atom(device.ip), pref: atom(device.pref), table: atom(device.table) };
+  }
+  adoption = { instance: st.instance.id, previous: previous, rejected: {}, rejectedCount: 0, covered: {} };
+ } catch (e) { adoption = null; fail('snapshot-error'); }
+};
+
+function ruleKey(one) { return sprintf('%s:%s:%s', one.pref, one.cidr, one.table); }
+function copiedRule(one) { return { pref: atom(one?.pref), cidr: atom(one?.cidr), table: atom(one?.table) }; }
+
+export function adoptionReject(st, mac, wan, now, one, reason) {
+ try {
+  if (!active() || adoption?.instance != st.instance.id) return;
+  if (adoption.rejectedCount >= LIMITS.clients) { fail('adoption-rule-cap'); return; }
+  let previous = adoption.previous[mac];
+  let record = capture(st, mac, [ st.sticky[mac], wan, previous?.wan ], now, 'kernel-rule-stray');
+  record.rule = copiedRule(one); record.ruleSource = 'pass-scoped-rule';
+  record.resolvedWan = atom(wan); record.rejectReason = atom(reason);
+  record.previousRule = previous ? copiedRule({ pref: previous.pref, cidr: previous.ip + '/32', table: previous.table }) : null;
+  record.boundBefore = previous ? previous.wan : record.boundBefore;
+  record.ownedRuleObserved = true; record.decisionMono = clock(true);
+  let k = ruleKey(one);
+  if (adoption.rejected[k] === null) adoption.rejected[k] = [];
+  push(adoption.rejected[k], record); adoption.rejectedCount++;
+ } catch (e) { fail('snapshot-error'); }
+};
+
+export function adoptionStray(st, one, now, removal) {
+ try {
+  if (!active() || adoption?.instance != st.instance.id) return;
+  let k = ruleKey(one), pending = adoption.rejected[k];
+  let record = type(pending) == 'array' ? shift(pending) : null;
+  if (!length(pending)) delete adoption.rejected[k];
+  if (!record) { fail('adoption-context-missing'); return; }
+  adoption.rejectedCount--;
+  record.removeAttempted = true; record.removeResult = atom(removal);
+  record.boundAfter = atom(st.devices[record.mac]?.wan);
+  sink.emit(record);
+  if (record.mac) adoption.covered[record.mac] = true;
+ } catch (e) { fail('snapshot-error'); }
+};
+
+export function adoptionEnd(st, owned, byTable, now) {
+ let context = adoption; adoption = null;
+ try {
+  if (!active() || context?.instance != st.instance.id) return;
+  if (context.rejectedCount) { fail('adoption-context-unfinished'); return; }
+  let byIp = {}, count = 0;
+  for (let one in owned) {
+   if (++count > LIMITS.clients) { fail('adoption-rule-cap'); return; }
+   let ip = split(one.cidr, '/')[0]; if (byIp[ip] === null) byIp[ip] = copiedRule(one);
+  }
+  for (let mac in context.previous) {
+   if (st.devices[mac]?.wan || context.covered[mac]) continue;
+   let previous = context.previous[mac], one = byIp[previous.ip];
+   let record = capture(st, mac, [ previous.wan, st.sticky[mac] ], now, 'kernel-ownership-loss');
+   record.boundBefore = previous.wan; record.boundAfter = atom(st.devices[mac]?.wan);
+   record.previousRule = copiedRule({ pref: previous.pref, cidr: previous.ip + '/32', table: previous.table });
+   record.rule = one; record.ruleSource = 'pass-scoped-rule'; record.ownedRuleObserved = one ? true : false;
+   record.resolvedWan = one ? atom(byTable[sprintf('%d', one.table)]) : null;
+   record.rejectReason = one ? 'scoped-rule-not-adopted' : 'no-scoped-rule-in-pass';
+   record.removeAttempted = false; record.removeResult = null; record.decisionMono = clock(true);
+   sink.emit(record);
+  }
+ } catch (e) { fail('snapshot-error'); }
+};
+
+export function timers(st, next, now) {
+ try {
+  if (!active()) return;
+  let seen = {}, count = 0;
+  for (let values in [ st.wanErrorSince, next ]) for (let name in values) {
+   if (seen[name]) continue; seen[name] = true;
+   if (++count > LIMITS.wanTimers) { sink.stop('timer-row-cap'); return; }
+   if (st.wanErrorSince[name] === next[name]) continue;
+   let record = capture(st, '', [ name ], now, 'error-timer');
+   record.errorSinceBefore = atom(st.wanErrorSince[name]); record.errorSinceAfter = atom(next[name]);
+   sink.emit(record);
+  }
+ } catch (e) { fail('snapshot-error'); }
+};
+
+export function remembered(st) {
+ try {
+  if (!active()) return;
+  for (let mac in st.sticky) {
+   if (length(saved) >= LIMITS.clients && !saved[key(st, mac)]) { fail('saved-client-cap'); return; }
+   saved[key(st, mac)] = atom(st.sticky[mac]);
+  }
+  sink.emit({ kind: 'state-loaded', instance: atom(st.instance.id), stickyCount: length(st.sticky), heldCount: length(st.held) });
+ } catch (e) { fail('snapshot-error'); }
+};

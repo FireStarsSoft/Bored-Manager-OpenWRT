@@ -1,0 +1,186 @@
+[
+	{
+		"label": "action running every name it was handed rather than the ones a pool owns - a ubus call naming `wan` takes this router-s own WAN down - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"find": "\t\tif (!live.ownerOf(name))\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "AND NETIFD WAS NEVER ASKED TO TAKE IT DOWN"
+	},
+	{
+		"label": "action keeping every name a caller sent beside a pool id - what did not belong is acted on where it can be, and never reported, so the answer is silently partial in the other direction - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"find": "\t\tif (exists(st.written, name))\n\t\t\tpush(kept, name);\n\t\telse\n\t\t\tpush(skipped, name);",
+		"replace": "\t\tpush(kept, name);",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "and says what it would not touch"
+	},
+	{
+		"label": "action accepting any word as an action - a typo falls through the five and reaches the up/down branch by not being either - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"find": "\tif (!(what in ACTIONS))",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "an action nobody defined is refused"
+	},
+	{
+		"label": "action losing its per-call ceiling - five hundred and one section names in one ubus call, each one a netifd round trip inside a request nothing is time-boxing - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"find": "\tif (length(names) > SECTION_MAX)",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "by the number that is also the member ceiling, and not by the ownership filter behind it"
+	},
+	{
+		"label": "action answering ok to a call that named nothing at all - a stuck script-s empty call reads as a success and nobody looks again - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"find": "\t\treturn { ok: false, reason: 'name at least one section, or a pool' };",
+		"replace": "\t\treturn { ok: true, action: what, pool: poolId, sections: [], skipped: skipped };",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "no pool and no sections is refused"
+	},
+	{
+		"label": "disable writing option auto and never taking the session down - the member keeps dialling until the next reload, and a page says it is disabled while it is up - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"find": "\t\t\tlet accepted = what == 'enable' ? netifdUp(name) : netifdDown(name);",
+		"replace": "\t\t\tlet accepted = what == 'enable' ? netifdUp(name) : true;",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "it took the session down now rather than at the reload"
+	},
+	{
+		"label": "enable and disable not re-reading what they just wrote - the row a page draws says the member still starts on boot until the next config pass notices, up to a minute later - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"find": "\t\tpools.reloadSoon();\n\t\tlive.rescanWritten();",
+		"replace": "\t\tpools.reloadSoon();",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "and the row a page draws says so at once, without waiting for a pass"
+	},
+	{
+		"label": "redial only dialling - the session is never taken down first, so a member stuck up with no traffic is asked to do what it is already doing - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"find": "\t\tif (what == 'down' || what == 'redial') {",
+		"replace": "\t\tif (what == 'down') {",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "so netifd saw three more downs"
+	},
+	{
+		"label": "action arming a guard - §5.2-s list is closed and this is not on it, and a countdown that rolled `disable` back would re-dial sessions somebody is standing in front of - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"find": "export function run(args) {\n\tlet what = text(args.action);",
+		"replace": "export function run(args) {\n\tpools.set({ id: text(args.id) }, (value) => value);\n\tlet what = text(args.action);",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "AND NOT ONE guard_arm REACHED bm.agent, on a router whose policy is auto"
+	},
+	{
+		"label": "settings_set outside the guard - the fifth verb on §5.2-s closed list runs with no countdown behind it, so switching the daemon off on a router nobody can reach again is a change nothing rolls back - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/settings.uc",
+		"find": "\treturn withGuardAsync(args.guard, 'settings_set', () => setSettings(args), caller, done);",
+		"replace": "\treturn done(setSettings(args));",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "a settings_set with no guard argument ARMS, because the policy is auto"
+	},
+	{
+		"label": "settings_set naming all four options as managed - api/uci.writeOptions deletes every managed option the caller did not send, so writing one setting resets the other three to their defaults - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/settings.uc",
+		"find": "\tlet written = writeOptions(PACKAGE, SECTION, wanted, keys(wanted));",
+		"replace": "\tlet written = writeOptions(PACKAGE, SECTION, wanted, [ 'enabled', 'counter_interval', 'redial_after', 'redial_batch' ]);",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "and the keys this call did not name are untouched"
+	},
+	{
+		"label": "settings_set skipping the range check - counter_interval 0 reaches the file, `config.main()` reads it back as the default, and the daemon runs on a number nobody asked for while the reply said yes - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/settings.uc",
+		"find": "\tlet refused = settingsModel.refusal(args);\n\n\tif (refused)",
+		"replace": "\tlet refused = null;\n\n\tif (refused)",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "an interval below the floor is refused"
+	},
+	{
+		"label": "settings_set writing the file and never applying it - the pass timer keeps the old interval until something restarts the daemon, which is what \"applied now, not at the next restart\" says it does not do - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/settings.uc",
+		"find": "\tlive.applySettings();\n\n\treturn { ok: true, settings: get() };",
+		"replace": "\treturn { ok: true, settings: get() };",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "the new interval is the one the loop is running on - five passes in a hundred seconds at twenty"
+	},
+	{
+		"label": "settings_get answering the shipped defaults instead of the record the loops are on - a reply describes a router that is not this one, and the watchdog budget a caller just wrote reads back as twenty - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/settings.uc",
+		"find": "\tlet main = live.settings();",
+		"replace": "\tlet main = { enabled: true, counterInterval: 5, redialAfter: 120, redialBatch: 20 };",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "a budget of one was written"
+	},
+	{
+		"label": "settings_set applying the settings only when the interval was among them - a caller that changed the redial budget alone keeps spending the old one until something restarts the daemon - reds pppoe/ctl/actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/settings.uc",
+		"find": "\tlive.applySettings();\n\n\treturn { ok: true, settings: get() };",
+		"replace": "\tif (exists(args, 'counter_interval'))\n\t\tlive.applySettings();\n\n\treturn { ok: true, settings: get() };",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "AND THE VERY NEXT PASS SPENDS EXACTLY THAT, not the twenty it was running on"
+	},
+	{
+		"label": "the settings refusal sent back through the guard, as it went before T52 - a value the range check was always going to refuse costs bm.agent a snapshot and a live countdown first, and the corrected command a second later is refused because a guard is already armed - reds pppoe/ctl_actions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/settings.uc",
+		"find": "\t\treturn refusedBeforeGuard(refused, null, done);",
+		"replace": "\t\treturn withGuardAsync(args.guard, 'settings_set', () => ({ ok: false, reason: refused }), caller, done);",
+		"probe": "packages/ci/probes/pppoe/ctl_actions.uc",
+		"expect": "NEITHER REFUSED WRITE ARMED - the pure check runs before the wrapper (O102, fixed at T52)"
+	},
+	{
+		"label": "An unacknowledged owned action must not become success",
+		"find": "ok: !length(failed)",
+		"replace": "ok: true",
+		"expect": "up does not report success without a netifd acknowledgement",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"probe": "packages/ci/probes/pppoe/ctl_action_refusal.uc"
+	},
+	{
+		"label": "Redial must not dial after its down was unacknowledged",
+		"find": "\t\t\t\tpush(failed, name + ' (down)');\n\t\t\t\tcontinue;",
+		"replace": "\t\t\t\tpush(failed, name + ' (down)');",
+		"expect": "redial does not issue up after an unacknowledged down",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"probe": "packages/ci/probes/pppoe/ctl_action_refusal.uc"
+	},
+	{
+		"label": "Enable and disable must report a failed immediate request despite a persisted setting",
+		"find": "\t\t\tif (!accepted)",
+		"replace": "\t\t\tif (false)",
+		"expect": "enable does not report success without a netifd acknowledgement",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"probe": "packages/ci/probes/pppoe/ctl_action_refusal.uc"
+	},
+	{
+		"label": "An unacknowledged up must make a redial incomplete after down was accepted",
+		"find": "\t\tif ((what == 'up' || what == 'redial') && !netifdUp(name))\n\t\t\tpush(failed, name + ' (up)');",
+		"replace": "\t\tif (what == 'up' || what == 'redial')\n\t\t\tnetifdUp(name);",
+		"expect": "redial reports an unacknowledged up after acknowledged down",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"probe": "packages/ci/probes/pppoe/ctl_action_refusal.uc"
+	},
+	{
+		"label": "A failed member must not prevent independent selected members from being attempted",
+		"find": "\t\tif ((what == 'up' || what == 'redial') && !netifdUp(name))\n\t\t\tpush(failed, name + ' (up)');",
+		"replace": "\t\tif ((what == 'up' || what == 'redial') && !netifdUp(name)) {\n\t\t\tpush(failed, name + ' (up)');\n\t\t\treturn answer(what, poolId, done, skipped, failed, false);\n\t\t}",
+		"expect": "an independent owned member is still attempted",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"probe": "packages/ci/probes/pppoe/ctl_action_refusal.uc"
+	},
+	{
+		"label": "A persisted auto change must be disclosed when its immediate request is unacknowledged",
+		"find": "(persisted ? 'configuration was saved and a network reload was requested. ' : '')",
+		"replace": "''",
+		"expect": "disable reports the persistent write despite the RPC failure",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"probe": "packages/ci/probes/pppoe/ctl_action_refusal.uc"
+	},
+	{
+		"label": "A refused enable still refreshes its persisted policy in session rows",
+		"find": "\t\tlive.rescanWritten();",
+		"replace": "\t\tif (!length(failed)) live.rescanWritten();",
+		"expect": "disable refreshes the stored autostart state immediately",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc",
+		"probe": "packages/ci/probes/pppoe/ctl_action_refusal.uc"
+	}
+]

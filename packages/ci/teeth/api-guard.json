@@ -1,0 +1,258 @@
+[
+	{
+		"label": "the code default flipped back to off - a router with no option guard stops arming and a write that cuts the link has no net - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/guard.uc",
+		"find": "? 'off' : 'auto';",
+		"replace": "? 'off' : 'off';",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "with no option guard at all the policy is auto"
+	},
+	{
+		"label": "the already-armed sentence no longer recognised - a second change layers on an unconfirmed one - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\tif (said.reason == ALREADY)",
+		"replace": "\t\tif (said.reason == 'a sentence bm-agent never says')",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "row 3: AND THE OPERATION DID NOT RUN"
+	},
+	{
+		"label": "the join stops checking WHICH snapshot is armed - any live guard is joined - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tif (said.armed !== true || said.snapshot !== want)",
+		"replace": "\tif (said.armed !== true)",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "row 5: as a mismatch"
+	},
+	{
+		"label": "the join stops saying it joined - a surface cannot tell an armed guard from a borrowed one - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\treturn { guard: { armed: true, joined: true, snapshot: said.snapshot, deadline: said.deadline } };",
+		"replace": "\treturn { guard: { armed: true, snapshot: said.snapshot, deadline: said.deadline } };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "row 4: SAID SO - the one join there is"
+	},
+	{
+		"label": "an agent that cannot arm refuses the write instead of letting it land - test 39's stopped router loses LuCI - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\treturn { guard: loose('bm.agent could not arm a guard: ' + sentenceOf(said)) };",
+		"replace": "\t\treturn { refuse: sentenceOf(said) };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "row 9: an agent that answers but cannot arm still lets the write land"
+	},
+	{
+		"label": "the unguarded reason dropped - a surface has nothing to warn with - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\treturn (why == null) ? { armed: false } : { armed: false, reason: why };",
+		"replace": "\treturn { armed: false };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "row 9: WITH A REASON, which is what a surface shows as a warning"
+	},
+	{
+		"label": "an explicit off reaches the join branch - bmctl --no-guard asks a stopped agent about a snapshot called off - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tif (word == 'off')",
+		"replace": "\tif (word == 'a word no caller sends')",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "row 6: AND THE AGENT WAS NEVER ASKED"
+	},
+	{
+		"label": "the auto policy stops arming for a caller that said nothing - 3.0.0's default becomes a no-op - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\treturn { mode: (policy() == 'auto') ? 'arm' : 'off' };",
+		"replace": "\t\treturn { mode: 'off' };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "row 7: under auto a caller that said nothing arms"
+	},
+	{
+		"label": "an empty reason sent through - bm-agent takes a snapshot called guard- - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\treturn length(said) ? said : DEFAULT_REASON;",
+		"replace": "\treturn said;",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "an empty reason is never sent - it would make a snapshot called guard-"
+	},
+	{
+		"label": "the reply written over the controller's own object instead of copied - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tlet reply = {};\n\n\tfor (let key in out)\n\t\treply[key] = out[key];",
+		"replace": "\tlet reply = out;",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "THE CALLER OBJECT IS NOT EDITED - the reply is a copy"
+	},
+	{
+		"label": "a raising controller reported as something else - the sentence names nothing to look for - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\tout = refusal('the guarded call raised: ' + e, null);",
+		"replace": "\t\tout = refusal('the guarded call answered', null);",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "it is reported as a refusal"
+	},
+	{
+		"label": "the operation run before the arm answer arrives - the reply goes out on one of the two, not both - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\tsent = ask(OBJECT, method, args, once);",
+		"replace": "\t\tonce({ ok: true, data: { ok: true, snapshot: 'guard-early', deadline: 1 } });\n\t\tsent = ask(OBJECT, method, args, once);",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "AND THE OPERATION HAS NOT RUN while the arm answer is outstanding"
+	},
+	{
+		"label": "the reply latch removed - a caller that answers twice runs the operation twice and replies twice - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\tif (landed)",
+		"replace": "\t\tif (false)",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "a caller that answers twice is answered once - a deferred request replies once"
+	},
+	{
+		"label": "the deferred door stops reading the bus's return value - a stopped bm-agent leaves every daemon write unanswered until it times out - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tif (!landed && type(sent) == 'object' && sent.ok !== true)\n\t\tonce(sent);",
+		"replace": "\tif (false)\n\t\tonce(sent);",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "AND THE DEFERRED REQUEST IS REPLIED TO, which is the whole of O35"
+	},
+	{
+		"label": "guard true coerced away again - bm.agent's own update_apply runs unguarded under the off default - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tif (type(guardArg) == 'bool')\n\t\treturn { mode: guardArg ? 'arm' : 'off' };",
+		"replace": "\tif (type(guardArg) == 'bool' && false)\n\t\treturn { mode: guardArg ? 'arm' : 'off' };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "guard true is the arm row, whatever the policy says"
+	},
+	{
+		"label": "guard false mapped to the arm row - a caller that asked for no guard arms one under auto - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\treturn { mode: guardArg ? 'arm' : 'off' };",
+		"replace": "\t\treturn { mode: guardArg ? 'arm' : 'arm' };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "guard false is the off row, EVEN UNDER AUTO - a caller that said no is not overruled"
+	},
+	{
+		"label": "the arm window never leaves this file - a five-minute update gets a two-minute guard and is undone mid-job - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tif (type(timeout) == 'int' && timeout > 0)\n\t\tout.timeout = timeout;",
+		"replace": "\tif (false)\n\t\tout.timeout = timeout;",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "a caller that names an arm window sends it to bm.agent"
+	},
+	{
+		"label": "a window sent where the caller named none - bm.agent's own default is overruled by this file - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tlet out = { reason: reasonOf(reason) };",
+		"replace": "\tlet out = { reason: reasonOf(reason), timeout: 120 };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "a window of zero is left out - bm.agent own default is what it means"
+	},
+	{
+		"label": "a refusal carries the refusal in its guard record again - a surface warns about a change that never happened - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\t? refusal(step.refuse, { guard: loose(null) })",
+		"replace": "\t\t? refusal(step.refuse, { guard: loose(step.refuse) })",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "and its guard record carries NO reason - it never ran, it did not run loose"
+	},
+	{
+		"label": "the snapshot compare goes loose again - a string id joins a guard the agent named with an int [D40] - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tif (said.armed !== true || said.snapshot !== want)",
+		"replace": "\tif (said.armed !== true || said.snapshot != want)",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "and the string 0 does not join a snapshot that is the int 0"
+	},
+	{
+		"label": "armed read loosely - a truthy int from bm-agent becomes a live guard to join [D40] - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tif (said.armed !== true || said.snapshot !== want)\n\t\treturn { refuse: MISMATCH };",
+		"replace": "\tif (!said.armed || said.snapshot !== want)\n\t\treturn { refuse: MISMATCH };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "an armed of int 1 does not become a guard to join"
+	},
+	{
+		"label": "the keywords stop folding case - guard OFF is read as a snapshot id and the write is refused - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tlet word = lc(sent);",
+		"replace": "\tlet word = sent;",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "a shouted off is still off, not a snapshot called OFF"
+	},
+	{
+		"label": "a stopped agent refuses a caller that named a snapshot - the arm-work-confirm job cannot write at all - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\treturn { guard: loose('bm.agent did not answer guard_status: ' + sentenceOf(answer)) };",
+		"replace": "\t\treturn { refuse: MISMATCH };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "row 9, join: THE WRITE STILL LANDS"
+	},
+	{
+		"label": "an arm answer with no record reported as an armed guard - a surface counts down a guard that does not exist - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\treturn { guard: loose('bm.agent answered guard_arm with no record') };",
+		"replace": "\t\treturn { guard: { armed: true } };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "an arm answer that is not a record is not an armed guard"
+	},
+	{
+		"label": "a status answer with no record reported as a joined guard - the same countdown, on the join door - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\treturn { guard: loose('bm.agent answered guard_status with no record') };",
+		"replace": "\t\treturn { guard: { armed: true, joined: true } };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "a status answer that is not a record is not a joined guard"
+	},
+	{
+		"label": "the bus verdict read loosely - a status of int 1 is taken for a delivered call [D40] - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tif (type(answer) != 'object' || answer.ok !== true)\n\t\treturn { guard: loose('bm.agent did not answer guard_arm: ' + sentenceOf(answer)) };",
+		"replace": "\tif (type(answer) != 'object' || !answer.ok)\n\t\treturn { guard: loose('bm.agent did not answer guard_arm: ' + sentenceOf(answer)) };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "a bus status of int 1 is not the boolean true"
+	},
+	{
+		"label": "the agent's own verdict read loosely - a truthy int becomes a guard that was never armed [D40] - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tif (said.ok !== true) {",
+		"replace": "\tif (!said.ok) {",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "an agent verdict of int 1 is not the boolean true either"
+	},
+	{
+		"label": "guard_status sent a key bm.agent's template does not declare - every join refused INVALID_ARGUMENT on a router - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\treturn answerFor(joined(asked(ask, STATUS, {}), step.want), fn);",
+		"replace": "\treturn answerFor(joined(asked(ask, STATUS, { snapshot: step.want }), step.want), fn);",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "guard_status reaches the published object too, on its default caller"
+	},
+	{
+		"label": "the joined guard loses its deadline - a joiner cannot tell when the window closes - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\treturn { guard: { armed: true, joined: true, snapshot: said.snapshot, deadline: said.deadline } };",
+		"replace": "\treturn { guard: { armed: true, joined: true, snapshot: said.snapshot } };",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "row 4: and the deadline the joined window closes at"
+	},
+	{
+		"label": "the reason stops being trimmed - a reason of spaces becomes a snapshot called guard-   - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tlet said = (type(reason) == 'string') ? trim(reason) : '';",
+		"replace": "\tlet said = (type(reason) == 'string') ? reason : '';",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "a reason that is only spaces is not a reason"
+	},
+	{
+		"label": "the guard argument stops being trimmed - a padded arm is read as a snapshot id and refused - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tlet sent = (type(guardArg) == 'string') ? trim(guardArg) : '';",
+		"replace": "\tlet sent = (type(guardArg) == 'string') ? guardArg : '';",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "a padded, shouted arm is still an arm"
+	},
+	{
+		"label": "the fence around the caller done() swallows the raise and answers the reply anyway - the caller is told its request was answered when nothing replied - reds api/guard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\tlet reply = function(value) {\n\t\ttry {\n\t\t\treturn handOver(value);\n\t\t}\n\t\tcatch (e) {\n\t\t\terr('guard: the done() callback raised and was contained here; the request it was answering is now unanswered: ' + e);\n\n\t\t\treturn null;",
+		"replace": "\tlet reply = function(value) {\n\t\ttry {\n\t\t\treturn handOver(value);\n\t\t}\n\t\tcatch (e) {\n\t\t\terr('guard: the done() callback raised and was contained here; the request it was answering is now unanswered: ' + e);\n\n\t\t\treturn value;",
+		"probe": "packages/ci/probes/api/guard.uc",
+		"expect": "A RAISING done() DOES NOT CROSS THE BOUNDARY on the off road"
+	}
+]

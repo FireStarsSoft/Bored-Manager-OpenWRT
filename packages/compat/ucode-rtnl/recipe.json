@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "id": "openwrt-25.12.5-x86-64-rule-ifnames",
+  "purpose": "FRA_IIFNAME/FRA_OIFNAME contain strings, not interface indices",
+  "firmware": { "version": "25.12.5", "revision": "r33051-f5dae5ece4", "target": "x86/64", "architecture": "x86_64" },
+  "sdk": {
+    "file": "openwrt-sdk-25.12.5-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst",
+    "sha256": "0c8df0151a1e88feb7c03d694d61f6a18d51872815b7c811d76e2b77504d5e9c",
+    "ucodeMakefileSha256": "28f0b43320a4364ab53391d22f05b530258a4d03bb1cf5917551a9bcba7cd2c7"
+  },
+  "source": {
+    "file": "ucode-2026.01.16~85922056.tar.zst",
+    "sha256": "8c6f586f90e704827dc8736bf3726d15989a978c6a726a52d51e33f8019403b6",
+    "commit": "85922056ef7abeace3cca3ab28bc1ac2d88e31b1"
+  },
+  "patch": { "file": "100-rule-ifnames.patch", "sha256": "75439ba0c52a815ca82c504f4b2cf22b569e5dc94dc5376f548a96154c19b124" },
+  "package": { "name": "ucode-mod-rtnl", "version": "2026.01.16~85922056-r91", "recipeRelease": 91 },
+  "original": {
+    "file": "ucode-mod-rtnl-2026.01.16~85922056-r2.apk",
+    "version": "2026.01.16~85922056-r2",
+    "sha256": "47094c5421248da463c65ba1d81f3e8fc880fc370e0f33941ed061f015957853",
+    "librarySha256": "df79296c7e3c7adcade77c7cc3c9bec0e0cb919ff0b13f07d0746de1ce6a8a1b"
+  },
+  "nativeAbi": 1,
+  "portable": false,
+  "automaticNativeQualified": false
+}

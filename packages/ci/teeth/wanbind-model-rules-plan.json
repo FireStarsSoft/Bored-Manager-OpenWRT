@@ -1,0 +1,146 @@
+[
+	{
+		"label": "a scoped instance fencing its whole LAN - every other device on that LAN is fail-closed by an instance that is never going to give it a WAN, which is a machine taken off the network by the option chosen to leave it alone - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\tif (!length(text(one.rangeFrom)) || !length(text(one.rangeTo)))\n\t\treturn length(text(lanCidr)) ? [ text(lanCidr) ] : [];",
+		"replace": "\tif (length(text(lanCidr)))\n\t\treturn [ text(lanCidr) ];",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "a scoped instance fences EXACTLY its range and not the LAN it is on"
+	},
+	{
+		"label": "half a range read as a range - `range_from` with no `range_to` fences nothing at all instead of the LAN, so the instance runs with no catch-all under it - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\tif (!length(text(one.rangeFrom)) || !length(text(one.rangeTo)))\n\t\treturn length(text(lanCidr)) ? [ text(lanCidr) ] : [];",
+		"replace": "\tif (!length(text(one.rangeFrom)) && !length(text(one.rangeTo)))\n\t\treturn length(text(lanCidr)) ? [ text(lanCidr) ] : [];",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "half a range is no range, and the LAN is fenced instead"
+	},
+	{
+		"label": "the table left out of the group key - a catch-all pointing at the wrong table reads as the group the instance wanted, so a whole LAN keeps falling through to somewhere nobody chose - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\t\t\tpush(keys, sprintf('%s|%d', one.cidr, one.table));",
+		"replace": "\t\t\tpush(keys, sprintf('%s', one.cidr));",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "the keys at one priority come back sorted, whatever order they arrived in"
+	},
+	{
+		"label": "the kernel-s side of the comparison left in dump order - a settled router is rewritten on every pass, which is a window thirty times an hour in which the LAN is not fenced at all - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\treturn sort(keys);",
+		"replace": "\treturn keys;",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "a settled router is settled however the kernel walked its table"
+	},
+	{
+		"label": "the wanted side of the comparison left in block order - the same window, opened from the other end - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\tif (join(chr(10), sort(wanted)) == join(chr(10), groupKeys(rules, one.catchAllPref))) {",
+		"replace": "\tif (join(chr(10), wanted) == join(chr(10), groupKeys(rules, one.catchAllPref))) {",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "and a group handed over out of order is still the same group"
+	},
+	{
+		"label": "every rule in the dump removed with the group - one instance-s pass takes the other instance-s rules off the router, catch-all included, once every thirty seconds - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\t\tif (type(held) != 'object' || held.pref != one.catchAllPref)\n\t\t\tcontinue;",
+		"replace": "\t\tif (type(held) != 'object')\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "a rule one priority either side is somebody else`s and stays"
+	},
+	{
+		"label": "an instance with nothing to fence planned as ok - every surface reads the false here as the instance not being safe to run, and it is not - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\t\tout.ok = false;",
+		"replace": "\t\tout.ok = true;",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "an instance with nothing to fence cannot be planned at all"
+	},
+	{
+		"label": "a single block handed over without a list around it dropped - the instance is reported as having nothing to fence and runs with no catch-all - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\tlet blocks = (type(cidrs) == 'array') ? cidrs : [ cidrs ];",
+		"replace": "\tlet blocks = (type(cidrs) == 'array') ? cidrs : [];",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "a single block handed over without a list around it is still a block"
+	},
+	{
+		"label": "the catch-all written into table 0 - the fence points nowhere and every unassigned client falls through to main, which is the router-s own WAN - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\t\t\ttable: one.catchAllTable,",
+		"replace": "\t\t\ttable: 0,",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "and the group goes back the way it should be"
+	},
+	{
+		"label": "a LAN with two names given two escape rules - the second takes a priority the LAN after it needed, and at the end of the band one LAN has no escape at all - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\t\tif (!length(cidr) || seen[cidr] === true)\n\t\t\tcontinue;",
+		"replace": "\t\tif (!length(cidr))\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "every LAN with a subnet, once each and in a fixed order"
+	},
+	{
+		"label": "every interface escaping to main, WANs among them - traffic to a WAN subnet is decided before any binding, so a bound machine stops leaving by the WAN it was bound to - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\t\tif (type(one) != 'object' || one.role != 'lan')\n\t\t\tcontinue;",
+		"replace": "\t\tif (type(one) != 'object')\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "and a WAN subnet is never one of them"
+	},
+	{
+		"label": "the escape list left in netifd-s order - the priority a given LAN sits at moves whenever netifd answers differently, so every pass rewrites every escape - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\treturn sort(out);",
+		"replace": "\treturn out;",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "every LAN with a subnet, once each and in a fixed order"
+	},
+	{
+		"label": "the escape band compared in dump order - the whole band comes off and goes back on every pass, and between the two a bound machine cannot reach the network it is on - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\tout.same = (join(chr(10), order) == join(chr(10), sort(have)));",
+		"replace": "\tout.same = (join(chr(10), order) == join(chr(10), have));",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "a band the kernel already holds is settled, in any order"
+	},
+	{
+		"label": "every rule in the band read as looking up main - an escape pointing at a binding-s table reads as the escape that should be there, and traffic to the LAN keeps leaving by a WAN - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\t\tpush(have, sprintf('%d|%s|%d', one.pref, one.dst, one.table));",
+		"replace": "\t\tpush(have, sprintf('%d|%s|%d', one.pref, one.dst, MAIN_TABLE));",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "an escape pointing anywhere but main is not an escape"
+	},
+	{
+		"label": "rules outside the band taken off with it - a destination rule one number below the base belongs to whoever wrote it, and this would remove it every pass - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\t\tif (type(one) != 'object' || one.pref < base || one.pref > top)\n\t\t\tcontinue;",
+		"replace": "\t\tif (type(one) != 'object')\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "a rule one number either side of the band is not the band`s to remove"
+	},
+	{
+		"label": "the last priority in the band never used - one LAN fewer gets an escape than the band has room for, and the one that misses out is reported as an overflow that is not one - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\t\tif (base + n > top) {",
+		"replace": "\t\tif (base + n >= top) {",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "the band holds what it can"
+	},
+	{
+		"label": "the escapes written in LAN order rather than key order - a change nobody asked for and nobody can read in a diff, in the one loop whose order 2.5.0 fixed by accident - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\tsort(order);\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "the rules are written in KEY order, which is not priority order when the priority changes width"
+	},
+	{
+		"label": "the band compared by how many rules are in it - two LANs that swapped places read as settled, so each keeps the other-s rule and neither reaches its own network - reds wanbind/rules_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc",
+		"find": "\tout.same = (join(chr(10), order) == join(chr(10), sort(have)));",
+		"replace": "\tout.same = (length(order) == length(have));",
+		"probe": "packages/ci/probes/wanbind/rules_plan_model.uc",
+		"expect": "two LANs that swapped places are two different rules at both numbers"
+	}
+]

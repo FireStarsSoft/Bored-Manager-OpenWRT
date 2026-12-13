@@ -23,6 +23,25 @@ const AGENT = bindingCapability()
 
 const CAPS = { probed: true, problem: null } as unknown as OpenWrtCapabilities
 
+it('reads only the requested modern rule page, preserving whole-router summaries and precedence', async () => {
+  const harness = moduleHarness('openwrt', () => ok(), { hostData: null })
+  const reply = { ...page(700, 50, 1503, 4509),
+    rules: [{ ...netifd(700), owner: 'foreign', outranksModule: true }],
+    filteredCount: 1503, appSummary: { total: 4506, foreign: 1000, unreachable: 10, selectors: 4000 },
+    owners: [{ owner: 'foreign', rules: 1000 }] }
+  harness.exec.mockResolvedValue(ok(JSON.stringify(reply)))
+  const engine = new ScanEngine({ ctx: harness.ctx as ModuleContext, rules: () => ({ scanIntervalSec: 60 }), capabilities: () => CAPS,
+    agent: () => bindingCapability({ features: [{ name: 'bm-wanbind', version: '3.0.0', apiVersion: 4, provides: ['binding', 'direct'] }] }) })
+  const result = await engine.page({ offset: 700, limit: 50, filter: 'foreign', sort: '-pref' })
+  expect(harness.exec).toHaveBeenCalledTimes(1)
+  expect(harness.exec.mock.calls[0][0]).toContain('"offset":700')
+  expect(result.rows).toHaveLength(1)
+  expect(result.rows[0].outranksModule).toBe(true)
+  expect(result).toMatchObject({ total: 1503, matching: 1503, capped: true })
+  expect(engine.snapshot().summary).toMatchObject({ total: 4506, foreign: 1000, unreachable: 10, rulesTruncated: false })
+  engine.dispose()
+})
+
 /** One collapsed netifd row: three kernel rules, one line on the page. */
 function netifd(index: number) {
   const pref = 30_000 + index

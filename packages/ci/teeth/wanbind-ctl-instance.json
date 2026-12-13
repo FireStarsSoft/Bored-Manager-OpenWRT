@@ -1,0 +1,90 @@
+[
+	{
+		"label": "the write reading the router a second time and deciding differently from the check - a spec `instance_check` passed as a switched-off section is refused by `instance_set` as a running one, the two-opinions-one-name fault T56 retired for bindings - reds wanbind/ctl_instance",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc",
+		"find": "\tlet ready = findingsCtl.context(args, snap);",
+		"replace": "\tlet ready = findingsCtl.context({ ...args, enabled: true }, snap);",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "and every spec the check refused, the write refused, and every one it passed, the write took"
+	},
+	{
+		"label": "an instance whose numbers move keeps its old rules on the router - the flush that has to come before the write is skipped, so the old fence at 30000 is still pointing the LAN at the catch-all table when the section already says 30500 - reds wanbind/ctl_instance",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc",
+		"find": "\tif (previous && length(moves) && previous.usable) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "the old fence was off the router when the section was committed"
+	},
+	{
+		"label": "a refused edit restored as a create - the section that was working before the call is deleted by the undo of a write the operator was told had failed - reds wanbind/ctl_instance",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc",
+		"find": "\tif (!written || written.reason) {\n\t\tbindCtl.restore(id, raw, 'instance');",
+		"replace": "\tif (!written || written.reason) {\n\t\tbindCtl.restore(id, null, 'instance');",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "the section is put back where it was, not appended"
+	},
+	{
+		"label": "a created instance never enters the registry's order - the pass never reaches it and `instance_set` cannot find its own row in the pass report - reds wanbind/ctl_instance",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc",
+		"find": "\tif (written.usable && written.enabled)\n\t\tseats.put(id, engine.create(written));\n\n\tseats.reorder(snap);",
+		"replace": "\tif (written.usable && written.enabled)\n\t\tseats.put(id, engine.create(written));",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "and the registry holds all three in the file's order"
+	},
+	{
+		"label": "no pass after the write - the rules the edit is for appear up to `interval` seconds later, which to somebody watching the clients is indistinguishable from rules that were never written - reds wanbind/ctl_instance",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc",
+		"find": "\tlet passes = passCtl.pass();",
+		"replace": "\tlet passes = [];",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "by the time the call answered, the pass had put the new fence on the router"
+	},
+	{
+		"label": "the eighth step reports what the pass decided instead of what the kernel holds - a rule accepted and removed a moment later reads as landed - reds wanbind/ctl_instance",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc",
+		"find": "\tlet checked = verifyCtl.rules(id);",
+		"replace": "\tlet checked = { read: false, present: 0, missing: [] };",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "and verify read the kernel back"
+	},
+	{
+		"label": "the delete needing the daemon's remembered subnet - with the service stopped netifd's answer is never asked, the flush cannot tell this instance's client rules from a sibling's sharing the band, and `bmwan instance delete` refuses what the ubus door does - reds wanbind/ctl_instance",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc",
+		"find": "\t\tlet list = findingsCtl.liveList();",
+		"replace": "\t\tlet list = null;",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "the delete with no daemon state is taken"
+	},
+	{
+		"label": "errors about running are not lowered on a section written switched off - the Stop that resends a section's own LAN is refused for what the instance would do while running - reds wanbind/ctl_instance",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc",
+		"find": "\tif (!spec.enabled) {\n\t\tfor (let one in out) {\n\t\t\tif (one.level == 'error' && one.whileRunning === true)",
+		"replace": "\tif (false) {\n\t\tfor (let one in out) {\n\t\t\tif (one.level == 'error' && one.whileRunning === true)",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "the same LAN on a section written switched off is a warning"
+	},
+	{
+		"label": "every error lowered on a switched-off section, including the ones the reader's own refuse() raises - the check answers ok for a section the write commits to flash, fails to read back and commits again to undo - reds wanbind/ctl_instance",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc",
+		"find": "\t\t\tif (one.level == 'error' && one.whileRunning === true)",
+		"replace": "\t\t\tif (one.level == 'error')",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "while an error the reader raises stays an error however the switch is set"
+	},
+	{
+		"label": "an uplink named as an instance's LAN is not marked as a running-only error - so it is refused on the very Stop that resends it - reds wanbind/ctl_instance",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc",
+		"find": "\t\t\tonUplink.whileRunning = true;",
+		"replace": "\t\t\tonUplink.whileRunning = false;",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "the same LAN on a section written switched off is a warning"
+	},
+	{
+		"label": "a Stop's flush reaches instanceMoves() through its own enabled clause, not the six fields a move shares with a create - drop that clause and the rules stay on the router when the section is committed switched off - reds wanbind/ctl_instance",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc",
+		"find": "\tif (previous.enabled && !spec.enabled)\n\t\tpush(out, { field: 'enabled', from: '1', to: '0' });",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "its fence was off the router when the section was committed switched off"
+	}
+]

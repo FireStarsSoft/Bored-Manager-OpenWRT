@@ -60,6 +60,14 @@ export interface BindingConfigStore {
 /** The part of the job runner used here: one small job per mutation. */
 export interface BindingJobs {
   start(spec: JobSpec): OpenWrtJob
+  /**
+   * The snapshot id of the guard the running job armed, or `''`/absent.
+   *
+   * Optional because a plain `Jobs` has no guard of its own - only the wrapper
+   * that arms one does - and because a test that hands this a bare `{start}`
+   * should get what a router with no agent gets, which is no guard key at all.
+   */
+  guard?(): string
 }
 
 /**
@@ -224,6 +232,10 @@ export interface DirectRow {
   /** The address the rule is written for now; empty while a MAC is unresolved. */
   address: string
   wan: string
+  /** The LAN this binding forwards from, named or worked out. */
+  lan: string
+  /** Whether the router worked it out rather than being told. */
+  lanInferred: boolean
   table: number
   pref: number
   /**
@@ -237,7 +249,9 @@ export interface DirectRow {
   enabled: boolean
   /**
    * Whether the router has a firewall path for this binding, in the daemon's
-   * own words: `ok`, `missing`, `wrong`, `no-lan`, `no-zone`, or empty when it
+   * own words: `ok`, `written` (this pass wrote it, fw4 not reloaded yet),
+   * `same-zone` (the LAN and the WAN share a zone, so there is nothing to
+   * forward), `missing`, `wrong`, `no-lan`, `no-zone`, or empty when it
    * said nothing.
    *
    * Carried because dropping it hid the one failure this release exists to
@@ -448,6 +462,18 @@ export interface BindingRuntime {
    * a clock, because that is what actually changes what the rows would say.
    */
   directRows: { at: number; rows: DirectRow[] } | null
+  /**
+   * Instance id -> the newest row of that instance's daemon ring this module
+   * has already recorded, as `at|kind|mac|wan|from`.
+   *
+   * A row key rather than a timestamp, because the router counts in whole
+   * seconds and a LAN coming back up puts a dozen transitions inside one of
+   * them: a high-water mark would either drop the rest of that second or repeat
+   * it. Empty for an instance nobody has read yet, which is what makes the
+   * first pass learn where the ring is instead of writing all two hundred rows
+   * into the log at once.
+   */
+  eventsSeen: Map<string, string>
   /**
    * What the last handover attempt did with the records this module still
    * holds from before the router owned them.

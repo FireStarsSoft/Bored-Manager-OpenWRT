@@ -1,0 +1,26 @@
+[
+	{
+		"label": "poolsFrom no longer skipping a seq_from pool - a pool written by the model before 3.0.0 names no member interfaces, so it is read back as a pool this daemon could match a WAN against and a table nobody configured is treated as reserved - reds wanbind-pools",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/pool_config.uc",
+		"find": "\t\tif (length(text(options.seq_from)))\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind-pools.uc",
+		"expect": "the pools with member sections are read"
+	},
+	{
+		"label": "table_base's shipped default moved off 10000 - a pool section written with no table_base of its own reserves a window the pool daemon itself never reserves, so this daemon and that one disagree about which routing tables belong to whom on the one router where nobody set the option - reds wanbind-pools",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/pool_config.uc",
+		"find": "\t\t\ttableBase: number(options.table_base, 10000),",
+		"replace": "\t\t\ttableBase: number(options.table_base, 20000),",
+		"probe": "packages/ci/probes/wanbind-pools.uc",
+		"expect": "a pool with no table base gets the one the pool daemon defaults to"
+	},
+	{
+		"label": "carrier_mode direct read as vlan - a direct-mode pool rides one macvlan per slot, so its members are eth4m1 rather than eth4.101 and this misreading hands the instance an empty pool on a router where every WAN was there - reds wanbind-pools",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/pool_config.uc",
+		"find": "\t\t\tcarrierMode: (text(options.carrier_mode) == 'direct') ? 'direct' : 'vlan'",
+		"replace": "\t\t\tcarrierMode: (text(options.carrier_mode) == 'vlan') ? 'direct' : 'vlan'",
+		"probe": "packages/ci/probes/wanbind-pools.uc",
+		"expect": "and its carrier mode"
+	}
+]

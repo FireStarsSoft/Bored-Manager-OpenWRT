@@ -27,7 +27,7 @@ start_service() {
 	[ -f "$GUARD" ] || return 0
 
 	procd_open_instance bm-guard
-	procd_set_param command /bin/sh /usr/share/bm/guard-timer.sh
+	procd_set_param command /bin/sh /usr/libexec/bm/guard-timer.sh
 	# Five retries, five seconds apart, and then procd gives up. Retrying at all
 	# is what stops a killed timer from silently disarming the guard; giving up
 	# is what stops a resolved guard - where the script exits 0 straight away -

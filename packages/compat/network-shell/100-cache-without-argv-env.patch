@@ -1,0 +1,28 @@
+--- a/lib/functions/network.sh
++++ b/lib/functions/network.sh
+@@ -4,18 +4,22 @@
+ # 4: separator
+ # 5: limit
+ __network_ifstatus() {
+-	local __tmp
++	local __tmp="${__NETWORK_CACHE-}"
++
++	# Keep inherited cache content without exporting a potentially large value.
++	unset __NETWORK_CACHE
++	__NETWORK_CACHE="$__tmp"
+ 
+ 	[ -z "$__NETWORK_CACHE" ] && {
+ 		__tmp="$(ubus call network.interface dump 2>&1)"
+ 		case "$?" in
+ 			4) : ;;
+-			0) export __NETWORK_CACHE="$__tmp" ;;
++			0) __NETWORK_CACHE="$__tmp" ;;
+ 			*) echo "$__tmp" >&2 ;;
+ 		esac
+ 	}
+ 
+-	__tmp="$(jsonfilter ${4:+-F "$4"} ${5:+-l "$5"} -s "${__NETWORK_CACHE:-{}}" -e "$1=@.interface${2:+[@.interface='$2']}$3")"
++	__tmp="$(printf '%s' "${__NETWORK_CACHE:-{}}" | jsonfilter ${4:+-F "$4"} ${5:+-l "$5"} -e "$1=@.interface${2:+[@.interface='$2']}$3")"
+ 
+ 	[ -z "$__tmp" ] && \
+ 		unset "$1" && \

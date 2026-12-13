@@ -1,22 +1,35 @@
 /**
  * The per-instance event ring: what goes in it, and how it gets there.
  *
- * Everything in it now comes from one place - two consecutive `assignments`
- * replies, compared. Nothing on this side plans anything any more, so there is
- * no pass whose decisions could be narrated; what there is instead is the
- * router's own answer about who is on which WAN, and the difference between two
- * of those answers is exactly the three facts a person opens this table for: a
- * device was seated, a device moved, a device lost its WAN.
+ * From 3.6.0 it comes from the daemon's own ring - `bm.wanbind events`, two
+ * hundred transitions per instance, written where a seat actually changes. The
+ * daemon is the one party that sees each transition as it happens, and that is
+ * the whole difference: a diff of two `assignments` replies cannot say WHEN a
+ * device moved or which line it came off, misses every change that happened and
+ * un-happened between two polls, and reports every client on the router as
+ * newly seated the first time it runs against a cold cache.
  *
- * That is less than the planner used to say and it is worth naming what went
- * with it. `ip-change`, `waiting` and the exhausted-priorities notice were all
- * statements about the planner's own working, and the daemon reports the first
- * two as state a surface can simply show. What is left is history, which is the
- * one thing a table of live state cannot give: the Assignments table says a
- * device is on `wan3`, and only the ring says it was moved there at twenty past
- * four after `wan2` failed.
+ * The diff is still here, and it is not dead code: `events` arrived with
+ * `bm-wanbind` apiVersion 4, so a router on the older package has no ring to
+ * read and the comparison is the only history available on it. Which road a
+ * tick takes is decided per tick off the capability, like every other version
+ * question in this module - an `apk add` lands between two readiness cycles.
+ *
+ * WHAT THE RING IS FOR, ON EITHER ROAD. It is history, which is the one thing a
+ * table of live state cannot give: the Assignments table says a device is on
+ * `wan3`, and only the ring says it was moved there at twenty past four after
+ * `wan2` failed.
  */
-import type { WanbindAssignment } from '../agent'
+import {
+  WANBIND_PAGING_API,
+  wanbindApi,
+  wanbindEventsAll,
+  type WanbindAssignment,
+  type WanbindEvent,
+  type WanbindInfo
+} from '../agent'
+import { routerMs, routerNow } from './clock'
+import { agentDeps } from './runtime'
 import type { BindingRuntime } from './types'
 
 /** One line of history, already attributed to the instance whose ring it is. */
@@ -29,7 +42,7 @@ export interface BindingEvent {
 }
 
 /**
- * How many lines one comparison may add per instance.
+ * How many lines one pass may add per instance.
  *
  * The ring is small and shared between every instance on the router, so one
  * unusual pass must not be able to evict the history of all the others. A
@@ -41,6 +54,22 @@ const MAX_PER_INSTANCE = 20
 
 /** How many of one batch reach the live log, which is a window and not a record. */
 const EMIT_LIMIT = 8
+
+/**
+ * The daemon's four words, in this module's own vocabulary.
+ *
+ * Three of them are the words the diff has written into the ring since 3.3.0,
+ * so the rows a surface already holds keep reading the same way; `held` is the
+ * fourth and has no older spelling, because a diff of two snapshots could never
+ * see it - a device taken out of the queue by hand leaves the assignment list
+ * exactly as one whose lease expired does.
+ */
+const KIND: Readonly<Record<string, string>> = {
+  bound: 'assigned',
+  moved: 'remapped',
+  released: 'released',
+  held: 'held'
+}
 
 /**
  * Single-lined and bounded, because a hostname and an interface name from the
@@ -63,7 +92,7 @@ function index(list: readonly WanbindAssignment[]): Map<string, WanbindAssignmen
   return byKey
 }
 
-function where(entry: WanbindAssignment): string {
+function where(entry: { mac: string; ip: string }): string {
   return entry.ip ? `${entry.mac} (${entry.ip})` : entry.mac
 }
 
@@ -134,6 +163,126 @@ export function diffAssignments(
   return events
 }
 
+/** The router's own line for one transition, in this module's vocabulary. */
+function sentence(entry: WanbindEvent): string {
+  const who = where(entry)
+  if (entry.kind === 'moved') {
+    return entry.from
+      ? `${who} moved from ${entry.from} to ${entry.wan}`
+      : `${who} moved to ${entry.wan}`
+  }
+  if (entry.kind === 'released') return `${who} released ${entry.wan}`
+  // `held` carries no WAN: the daemon records it where a seat is taken out of
+  // the pool by hand, and the device is not on one afterwards.
+  if (entry.kind === 'held') return `${who} held out of the queue`
+  return `${who} assigned to ${entry.wan}`
+}
+
+/** What tells one row of a ring from every other, including its neighbours. */
+function ringKey(entry: WanbindEvent): string {
+  return `${entry.at}|${entry.kind}|${entry.mac}|${entry.wan}|${entry.from}`
+}
+
+/**
+ * The daemon's ring for one instance, as the lines this module has not seen.
+ *
+ * The rows arrive newest first, so they are taken until the one this module
+ * last recorded turns up and then reversed - which is exact rather than
+ * approximate, and does not depend on the two clocks agreeing. When that row is
+ * nowhere in the ring - a daemon that restarted, or two hundred transitions in
+ * one poll interval - everything in the reply is new by definition, and the cap
+ * below is what stops one instance's catch-up evicting every other's history.
+ */
+function unseen(rows: readonly WanbindEvent[], last: string): WanbindEvent[] {
+  const fresh: WanbindEvent[] = []
+  for (const entry of rows) {
+    if (ringKey(entry) === last) break
+    fresh.push(entry)
+  }
+  return fresh.reverse()
+}
+
+/**
+ * When something the router says happened `at` happened, on this clock.
+ *
+ * Not `routerMs(at)` on its own: that is the router's wall clock, and on a
+ * router with no working NTP it is 1970 - which is the router somebody is most
+ * likely to have this page open to fix. What is comparable between the two
+ * machines is how long ago it was, so the age is measured on the router's clock
+ * and then laid on this one.
+ */
+function appClock(entry: WanbindEvent, routerAt: number, now: number): number {
+  const age = Math.max(0, routerAt - routerMs(entry.at))
+  return now - age
+}
+
+/**
+ * Read every instance's ring and record what is new in it.
+ *
+ * One walk per instance, which is one round trip each on the ordinary router:
+ * the ring is two hundred long and the default page is fifty, so an instance
+ * that has been quiet answers in one page and one that has just reseated a LAN
+ * answers in four. Instances are asked one after another rather than at once -
+ * a router with four instances would otherwise open four SSH channels for a
+ * table nobody may have open.
+ */
+async function fromDaemon(
+  runtime: BindingRuntime,
+  info: WanbindInfo | null
+): Promise<BindingEvent[]> {
+  const deps = agentDeps(runtime)
+  // THIS tick's reply, not the cache. The cache is not replaced until every
+  // call is in, so on the first tick of a connection it still says the router
+  // has no instances - and a ring nobody asked for is a ring whose first
+  // transitions are lost.
+  const routerAt = routerNow(info)
+  const now = Date.now()
+  const out: BindingEvent[] = []
+
+  for (const instance of info?.configured ?? []) {
+    const id = instance.id
+    if (!id) continue
+    const walk = await wanbindEventsAll(deps, id)
+    // A refusal is not an empty ring. Writing nothing and remembering nothing
+    // is right for it: the rows already in the store stay, and the next tick
+    // asks again from wherever this instance had got to.
+    if (!walk.ok) continue
+
+    // An EMPTY ring is remembered, as the empty mark. It is a real place to be
+    // - a daemon that has just started has seated nobody - and treating it as
+    // "never read" instead would make the next pass learn the end again and
+    // drop the first transitions this router ever had.
+    const last = runtime.eventsSeen.get(id)
+    runtime.eventsSeen.set(id, walk.rows.length ? ringKey(walk.rows[0]) : '')
+    // The first pass on a connection reads the ring only to learn where it is.
+    // Recording it would put an instance's whole history into the log at the
+    // moment somebody opened the page, dated to now - the same mistake the
+    // diff makes against a cold cache, made with better data.
+    if (last === undefined || walk.rows.length === 0) continue
+
+    const fresh = unseen(walk.rows, last)
+    const kept = fresh.slice(-MAX_PER_INSTANCE)
+    if (fresh.length > kept.length) {
+      out.push({
+        instanceId: id,
+        t: now,
+        kind: 'omitted',
+        text: `${fresh.length - kept.length} further change(s) in this pass are not listed`
+      })
+    }
+    for (const entry of kept) {
+      out.push({
+        instanceId: id,
+        t: appClock(entry, routerAt, now),
+        kind: KIND[entry.kind] ?? entry.kind,
+        text: sentence(entry)
+      })
+    }
+  }
+
+  return out
+}
+
 /** The instance's own name for the log line, or its id when it has none. */
 function instanceName(runtime: BindingRuntime, id: string): string {
   const configured = runtime.cache.info?.configured ?? []
@@ -141,22 +290,22 @@ function instanceName(runtime: BindingRuntime, id: string): string {
 }
 
 /**
- * Put a batch in the ring, and the tail of it in the live log.
+ * The store's own write, for the road that already has its lines.
  *
- * The ring is the record and takes everything; the log is a window somebody has
- * open on one instance, so only the last few of a large batch are pushed to it,
- * with a line saying how many were skipped. Without that line a burst reads as
- * a quiet moment on a router that just reseated two hundred clients.
+ * Exported because both roads end here and only the ring road is async: a test
+ * that builds a batch by hand puts it in through this, exactly as the diff
+ * road's own tests do.
  */
+
 /**
  * One instance's history, newest first.
  *
- * The ring is this module's own and is the one thing about binding it still
- * keeps: the daemon reconciles, it does not remember, so nothing on the router
- * can answer "what happened to this instance while nobody was looking". The
- * index goes into the row id because two events in the same millisecond are
- * ordinary on a router seating a LAN at once, and a table with duplicate keys
- * drops rows.
+ * The store is this module's own record of what the daemon reported, and it is
+ * the one thing about binding this side still keeps: the ring on the router is
+ * two hundred long and lives in one process's memory, so nothing there can
+ * answer "what happened to this instance yesterday". The index goes into the
+ * row id because two events in the same millisecond are ordinary on a router
+ * seating a LAN at once, and a table with duplicate keys drops rows.
  */
 export function eventRows(runtime: BindingRuntime, idRaw: unknown) {
   const id = String(idRaw ?? '')
@@ -174,7 +323,46 @@ export function eventRows(runtime: BindingRuntime, idRaw: unknown) {
     }))
 }
 
-export function recordEvents(runtime: BindingRuntime, events: readonly BindingEvent[]): void {
+/**
+ * Put whatever happened since the last tick in the ring, and the tail of it in
+ * the live log.
+ *
+ * Which witness answers is decided here: the daemon's own ring where the
+ * package has one, and a comparison of the two `assignments` replies the caller
+ * already holds where it does not.
+ *
+ * The store is the record and takes everything; the log is a window somebody
+ * has open on one instance, so only the last few of a large batch are pushed to
+ * it, with a line saying how many were skipped. Without that line a burst reads
+ * as a quiet moment on a router that just reseated two hundred clients.
+ */
+export async function recordEvents(
+  runtime: BindingRuntime,
+  /** This tick's `info`, which is where the instance list and the clock come from. */
+  info: WanbindInfo | null,
+  previous: readonly WanbindAssignment[],
+  current: readonly WanbindAssignment[],
+  /**
+   * Whether `previous` is a reply that actually happened.
+   *
+   * The empty list a cache carries before its first fetch is not a router with
+   * nobody seated on it, so the DIFF road cannot run on the first tick. The
+   * ring road can and does: it has its own first-sight rule, and skipping the
+   * whole tick for it would cost a second tick before anything was recorded.
+   */
+  comparable: boolean
+): Promise<void> {
+  const capability = runtime.agent?.()
+  if (capability && wanbindApi(capability) >= WANBIND_PAGING_API) {
+    store(runtime, await fromDaemon(runtime, info))
+    return
+  }
+  if (!comparable) return
+  store(runtime, diffAssignments(previous, current))
+}
+
+/** Exported for the fallback road's own tests, and for nothing else. */
+export function store(runtime: BindingRuntime, events: readonly BindingEvent[]): void {
   if (events.length === 0) return
 
   runtime.store.update((data) => {

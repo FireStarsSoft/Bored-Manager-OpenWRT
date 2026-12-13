@@ -2,14 +2,9 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { ModuleExecResult } from '@shared/modules'
 import activate from '../../openwrt/main/index'
-import { ConfigStore, DEFAULT_RULES } from '../../openwrt/main/config'
-import { Queries } from '../../openwrt/main/queries'
-import { MANAGED_PREF_CEILING } from '../../openwrt/main/records'
-import { buildFastSweepCommand } from '../../openwrt/main/service'
-import { HostStore, normalize, type BindingInstanceRecord } from '../../openwrt/main/store'
-import type { RouterModel } from '../../openwrt/main/types'
+import { normalize, type BindingInstanceRecord } from '../../openwrt/main/store'
 import { textField } from '../../openwrt/main/util'
-import { moduleHarness, sharedModuleConfig } from '../helpers/module-harness'
+import { moduleHarness } from '../helpers/module-harness'
 
 /**
  * Where this module's objects live is a property of the records, not of the
@@ -34,40 +29,6 @@ import { moduleHarness, sharedModuleConfig } from '../helpers/module-harness'
  */
 
 const ok = (stdout = '', stderr = '', code = 0): ModuleExecResult => ({ code, stdout, stderr })
-
-const MODEL: RouterModel = {
-  t: 1_700_000_000_000,
-  sys: { uptimeSec: 4_000, load1: 0.2, memTotal: 512_000, memFree: 200_000 },
-  ifaces: [
-    {
-      name: 'lan',
-      proto: 'static',
-      device: 'br-lan',
-      l3Device: 'br-lan',
-      up: true,
-      pending: false,
-      autostart: true,
-      uptimeSec: 4_000,
-      ipv4: { addr: '192.168.1.1', mask: 24 }
-    },
-    {
-      name: 'pd00001',
-      proto: 'pppoe',
-      device: 'eth1',
-      l3Device: 'pppoe-pd00001',
-      up: true,
-      pending: false,
-      autostart: true,
-      uptimeSec: 3_000,
-      ip4Table: 10_001,
-      ipv4: { addr: '198.51.100.1', mask: 32 }
-    }
-  ],
-  poolDev: { count: 1, rx: 0, tx: 0 },
-  leases: [{ expires: 0, mac: 'aa:bb:cc:dd:ee:01', ip: '192.168.1.20', host: 'desk' }],
-  rules: [],
-  rates: {}
-}
 
 /** One instance record, with whatever the case under test wants stamped on it. */
 function instanceRecord(over: Record<string, unknown> = {}): Record<string, unknown> {
@@ -101,31 +62,6 @@ function stored(record: Record<string, unknown>): BindingInstanceRecord {
 }
 
 describe('a rule change under a running router', () => {
-  it('names a pool session from the table the dump reports, whatever the rules say', () => {
-    // The table base rule was edited to 12000 after this pool member was
-    // created against 10000. Its table arrives with the dump (`ip4Table`),
-    // written and owned by bm-pppoe-pool, so the device table still names it
-    // - there is no module-side naming convention left to go stale.
-    const harness = moduleHarness('openwrt', () => ok(), {
-      config: sharedModuleConfig({ version: 1, rules: { tableBase: 12_000 }, ui: {} })
-    })
-    const config = new ConfigStore(harness.ctx)
-    const store = new HostStore(harness.ctx, () => config.effectiveRules())
-    const model = structuredClone(MODEL)
-    model.rules = [{ pref: DEFAULT_RULES.rulePrefBase, from: '192.168.1.20/32', table: 10_001 }]
-    // No daemon in this fixture: the table falls back to what the rules say,
-    // which is what it does on a router that has not answered yet.
-    const queries = new Queries(() => model, () => ({}), config, store, {
-      answered: () => false,
-      deviceView: () => new Map(),
-      heldKeys: () => new Set<string>(),
-      instanceLans: () => new Map()
-    })
-
-    expect(config.effectiveRules().tableBase).toBe(12_000)
-    expect(queries.deviceRows()[0]).toMatchObject({ ip: '192.168.1.20', wan: 'pd00001' })
-  })
-
   it('carries no layout at all for a record written before this existed', () => {
     // Records from an earlier build have no stamp, and a half-written one is
     // treated exactly the same way: all five values or none. There is nothing
@@ -197,7 +133,10 @@ describe('constants that were declared twice', () => {
     // `binding/rules` called it MANAGED_PREF_CEILING and `service/command`
     // called it RULE_FILTER_END: two plain numbers with the same value and
     // different names, where raising one and not the other makes the collector
-    // hide rules the binding engine still believes it owns.
+    // hide rules the binding engine still believes it owns. `service/command.ts`
+    // and the awk spec it fed `RULE_FILTER_END` to went with the shell sweep at
+    // T83; what is left to check is that nothing else in the main half declared
+    // a second copy of the number `records.ts` still owns.
     // A duration that happens to be 30000 milliseconds is not this number;
     // anything else spelled 30_000 in the main half is.
     const declarations = mainSources()
@@ -209,9 +148,6 @@ describe('constants that were declared twice', () => {
       .map(([path]) => path)
 
     expect(declarations).toEqual(['records.ts'])
-    expect(buildFastSweepCommand(DEFAULT_RULES, [], false)).toContain(
-      `-v E=${MANAGED_PREF_CEILING}`
-    )
   })
 
   it('declares the form-field reader exactly once', () => {

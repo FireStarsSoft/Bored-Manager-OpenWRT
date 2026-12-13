@@ -35,8 +35,9 @@
  */
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join, resolve } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ARCH, FILE, validateManifest } from './package-manifest.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const PACKAGES = join(ROOT, 'packages')
@@ -44,13 +45,18 @@ const PACKAGES = join(ROOT, 'packages')
 /** The same fixed timestamp `package-module.mjs` uses, for the same reason. */
 const FIXED_MTIME = 946_684_800 // 2000-01-01T00:00:00Z
 
-/**
- * The app's `file` input defaults to a 1 MiB cap and the form asks for 2 MiB.
- * Four ucode packages base64-encode to a couple of hundred kilobytes, so
- * passing this is a sign something unexpected got in - a stray `.apk` for
- * another project, a kmod that should not be here.
- */
-const BUNDLE_WARN_KB = 2_048
+// React assets and optional binaries for several targets must still fit the
+// app upload path. A release that cannot be uploaded is a failed build.
+const { maxEncodedKiB } = JSON.parse(readFileSync(join(ROOT, 'openwrt/main/agent/bundle-policy.json'), 'utf8'))
+const uploadForm = JSON.parse(readFileSync(join(ROOT, 'openwrt/ui/pages/settings.json'), 'utf8'))
+function bundleField(node) {
+  if (!node || typeof node !== 'object') return null
+  if (node.key === 'bundleFile') return node
+  return Object.values(node).map(bundleField).find(Boolean) ?? null
+}
+if (!Number.isSafeInteger(maxEncodedKiB) || maxEncodedKiB < 1 || bundleField(uploadForm)?.maxKb !== maxEncodedKiB) {
+  fail('bundle upload form and bundle-policy.json must have the same positive KiB limit')
+}
 
 function fail(message) {
   console.error(`ERROR: ${message}`)
@@ -112,20 +118,39 @@ function extraArchives(name) {
 const wanted = names.flatMap((name) => [name, ...extraArchives(name)])
 
 const archives = readdirSync(apkDir).filter((entry) => entry.endsWith('.apk'))
+const nativePolicy = JSON.parse(readFileSync(join(PACKAGES, 'native-targets.json'), 'utf8'))
+if (!Array.isArray(nativePolicy.defaultArchitectures) || nativePolicy.defaultArchitectures.some(arch => !ARCH.test(arch) || ['all', 'noarch'].includes(arch))) {
+  fail('native-targets.json must list only validated compiled architectures')
+}
+const metadataPath = join(apkDir, 'apk-metadata.json')
+const metadata = existsSync(metadataPath) ? JSON.parse(readFileSync(metadataPath, 'utf8')) : []
+if (!Array.isArray(metadata)) fail('apk-metadata.json must be an array from the SDK collector')
+const architecture = new Map()
+for (const row of metadata) {
+  if (!row || !FILE.test(row.file ?? '') || !ARCH.test(row.arch ?? '') || architecture.has(row.file)) fail('invalid or duplicate APK metadata')
+  architecture.set(row.file, row.arch === 'noarch' ? 'all' : row.arch)
+}
 
 const packages = []
 for (const name of wanted) {
-  const matches = archives.filter((entry) => entry.startsWith(`${name}-`))
+  const matches = archives.filter((entry) => entry.startsWith(`${name}-`)).sort()
   if (matches.length === 0) {
+    if (name === 'bm-native') continue // Optional until its architecture passes admission.
     fail(`no .apk for ${name} in ${apkDir} - build every package before packing a bundle`)
   }
-  if (matches.length > 1) {
+  if (matches.length > 1 && name !== 'bm-native') {
     // Two builds of the same package in one folder is how a bundle comes to
     // carry the version nobody meant. There is no rule for picking between
     // them that is better than refusing.
     fail(`${matches.length} archives for ${name} in ${apkDir}: ${matches.join(', ')}`)
   }
-  const file = matches[0]
+  const seenArch = new Set()
+  for (const file of matches) {
+  if (!FILE.test(file) || !file.startsWith(`${name}-${RELEASE}-r`)) fail(`${file}: not an archive of this release`)
+  const arch = architecture.get(file) ?? (name === 'bm-native' ? null : 'all')
+  if (!arch || (name === 'bm-native') === (arch === 'all')) fail(`${file}: missing or invalid compiled architecture metadata`)
+  if (seenArch.has(arch)) fail(`${name}: duplicate architecture ${arch}`)
+  seenArch.add(arch)
   const bytes = readFileSync(join(apkDir, file))
   packages.push({
     name,
@@ -133,23 +158,35 @@ for (const name of wanted) {
     file,
     sha256: createHash('sha256').update(bytes).digest('hex'),
     size: bytes.length,
+    arch,
+    ...(name === 'bm-native' ? { default: nativePolicy.defaultArchitectures.includes(arch) } : {}),
     // The schema the package's own configuration and state are written at, so
     // a router can refuse an install that would take it backwards.
     configSchema: version.configSchema ?? 1,
     bytes
   })
+  }
+}
+const included = new Set(packages.map(entry => entry.file))
+if (archives.some(file => !included.has(file)) || [...architecture.keys()].some(file => !included.has(file))) fail('unrecognized or stale archive/metadata in the input directory')
+for (const arch of nativePolicy.defaultArchitectures) {
+  if (!packages.some(entry => entry.name === 'bm-native' && entry.arch === arch)) fail(`admitted native architecture ${arch} has no archive`)
 }
 
 const manifest = {
-  manifestSchema: 1,
+  manifestSchema: 2,
   release: RELEASE,
   apiVersion: version.apiVersion,
   // The oldest agent that can apply this release. An update engine reads it
   // before downloading anything, so a router two releases behind is told to
   // take the intermediate step rather than half-applying this one.
-  minAgentVersion: version.minAgentVersion ?? RELEASE,
+  // Earlier agents do not enforce optional/multi-architecture selection.
+  // They upgrade through the app/bundle first; do not let their online updater
+  // interpret this manifest as a request to install every native binary.
+  minAgentVersion: version.minAgentVersion,
   packages: packages.map(({ bytes: _bytes, ...entry }) => entry)
 }
+validateManifest(manifest)
 
 const manifestText = `${JSON.stringify(manifest, null, 2)}\n`
 
@@ -211,6 +248,9 @@ const tar = Buffer.concat(parts)
 // 76 columns is what base64 has always wrapped at, and `base64 -d` on the
 // router does not care either way.
 const encoded = `${tar.toString('base64').replace(/(.{76})/g, '$1\n').trimEnd()}\n`
+if (encoded.length > maxEncodedKiB * 1024) {
+  fail(`bundle is ${Math.ceil(encoded.length / 1024)} KiB, exceeding the ${maxEncodedKiB} KiB upload limit`)
+}
 
 const bundleName = `bm-packages-${RELEASE}.apkbundle`
 const bundlePath = join(outDir, bundleName)
@@ -230,8 +270,3 @@ for (const item of packages) {
 }
 console.log(`    sha256 ${bundleSha}`)
 console.log(`==> ${manifestPath}`)
-if (kb > BUNDLE_WARN_KB) {
-  console.error(
-    `WARNING: ${kb} KB is over the ${BUNDLE_WARN_KB} KB the upload form accepts - something unexpected is in ${basename(apkDir)}`
-  )
-}

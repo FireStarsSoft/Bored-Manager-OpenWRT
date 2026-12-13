@@ -90,6 +90,64 @@ describe('pinning a device from a row action', () => {
   })
 })
 
+describe('what the router refuses, in the router\'s own words', () => {
+  // Every refusal this file had was decided on THIS side, before the daemon was
+  // asked - a blank WAN name, a selection one instance cannot seat. The daemon's
+  // own refusals reach the operator through a different path entirely, and no
+  // test walked it: `unwrap` folds `{ok:false, reason}` into an error and
+  // `deviceActionNow` passes it out. So the sentences the daemon was carefully
+  // taught to say could have been dropped on the floor and every test here would
+  // still have passed.
+
+  it('hands a refused pin back with the sentence the daemon gave', async () => {
+    const client = await office()
+    const said =
+      'instance bmi_office cannot move a client right now: lan has no IPv4 address, ' +
+      'so there is no subnet to bind clients from. Nothing was changed'
+
+    client.daemon.on('pin', () => ({ ok: false, reason: said }))
+
+    const result = (await client.manager.pin(INSTANCE, DESK, 'pd00002')) as OkResult
+    await settle()
+
+    // The call starts a job, so the refusal is the job's rather than the return
+    // value's - which is where the operator reads it.
+    expect(result.ok).toBe(true)
+    expect(client.jobs.at(-1)?.ok).toBe(false)
+    expect(client.jobs.at(-1)?.error).toBe(said)
+    client.dispose()
+  })
+
+  it('and a refused reassign the same way', async () => {
+    const client = await office()
+    const said = 'that client has no WAN to be moved off'
+
+    client.daemon.on('reassign', () => ({ ok: false, reason: said }))
+
+    const result = (await client.manager.reassign(INSTANCE, DESK)) as OkResult
+    await settle()
+
+    expect(result.ok).toBe(true)
+    expect(client.jobs.at(-1)?.ok).toBe(false)
+    expect(client.jobs.at(-1)?.error).toBe(said)
+    client.dispose()
+  })
+
+  it('and names the client a pin moved off a line to make room', async () => {
+    const client = await office()
+
+    client.daemon.on('pin', () => ({ ok: true, mac: DESK, wan: 'pd00002', evicted: PHONE }))
+
+    await client.manager.pin(INSTANCE, DESK, 'pd00002')
+    await settle()
+
+    expect(client.jobs.at(-1)?.ok).toBe(true)
+    expect(client.jobs.at(-1)?.result).toContain(PHONE)
+    expect(client.jobs.at(-1)?.result).toContain('moved off to make room')
+    client.dispose()
+  })
+})
+
 describe('a pin that cannot be honoured', () => {
   it('refuses an empty WAN name with the column to read one off', async () => {
     const client = await office()

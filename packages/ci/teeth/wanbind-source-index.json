@@ -1,0 +1,34 @@
+[
+	{
+		"label": "source index excludes the first address in a prefix",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "if (addresses[mid] < first) low = mid + 1;",
+		"replace": "if (addresses[mid] <= first) low = mid + 1;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "indexed source prefix 255.255.255.255/32"
+	},
+	{
+		"label": "source index includes the first address outside a prefix",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "return low < length(addresses) && addresses[low] < end;",
+		"replace": "return low < length(addresses) && addresses[low] <= end;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "indexed source prefix 10.8.255.255/32"
+	},
+	{
+		"label": "source index binary search walks unsorted addresses",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tsort(addresses);",
+		"replace": "\t// missing ordering",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "indexed source prefix 255.255.255.255/32"
+	},
+	{
+		"label": "source prefix upper boundary is one address too short",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "let end = first + size;",
+		"replace": "let end = first + size - 1;",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "indexed source prefix 10.9.0.254/31"
+	}
+]

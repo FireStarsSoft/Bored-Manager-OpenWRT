@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "id": "openwrt-25.12.5-x86-64-network-cache",
+  "portable": false,
+  "firmware": {
+    "version": "25.12.5",
+    "revision": "r33051-f5dae5ece4",
+    "target": "x86/64",
+    "architecture": "x86_64"
+  },
+  "sdk": {
+    "file": "openwrt-sdk-25.12.5-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst",
+    "sha256": "0c8df0151a1e88feb7c03d694d61f6a18d51872815b7c811d76e2b77504d5e9c"
+  },
+  "owner": "base-files-1711~f5dae5ece4",
+  "path": "/lib/functions/network.sh",
+  "originalSha256": "951c88e158740a885b47ddcf24be9533674cf0f90146afd803d5e7ab186ae7a4",
+  "patchedSha256": "8151023fac5c632c00a932c51ee1b7c94f92a041aeca2f6544685e60713a28d5",
+  "patch": {
+    "file": "100-cache-without-argv-env.patch",
+    "sha256": "ec2005396b391978161f908c3807550111d5fa1c3f049a3a9d9eadfd86b7e409"
+  },
+  "source": "feeds/base_root/package/base-files/files/lib/functions/network.sh"
+}

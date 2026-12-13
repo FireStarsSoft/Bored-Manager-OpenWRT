@@ -1,0 +1,46 @@
+// Every attempt contributes, even between reads; storage is bounded.
+import * as totals from 'bm.lib.pass_totals';
+import { valueOf } from 'bm.agent.model.capacity_constants';
+import { check, report } from 'probe';
+
+check('pass histogram keeps the existing acceptance budget', totals.BUDGET_MS, valueOf('PASS_BUDGET_MS'));
+let held = totals.create(7);
+check('empty aggregate is unread', totals.snapshot(held).read, false);
+totals.record(held, 100, 3100, 'ok');
+totals.record(held, 5000, 5001, 'ok');
+totals.record(held, 9000, 16000, 'error');
+totals.record(held, 20000, 20004, 'unread');
+let out = totals.snapshot(held);
+check('all intervening attempts counted', out.attempts, 4);
+check('completed attempts kept separately', out.completed, 2);
+check('read refusal kept separately', out.unread, 1);
+check('exception between polls remains visible', out.errors, 1);
+check('exact budget is accepted, only strictly greater counted', out.overBudget, 1);
+check('intervening slow pass remains the maximum', out.maxMs, 7000);
+check('total duration includes every timed attempt', out.totalMs, 10005);
+check('one exact threshold bucket', out.histogram['3000'], 1);
+check('one bounded over-budget bucket', out.histogram['3001'], 1);
+check('generation retained', out.generation, 7);
+out.histogram['3001'] = 999;
+check('report cannot mutate live bucket', totals.snapshot(held).histogram['3001'], 1);
+totals.record(held, 0, 0, 'ok');
+totals.record(held, 50, 49, 'ok');
+totals.record(held, null, 10, 'error');
+out = totals.snapshot(held);
+check('invalid clocks do not become zero-duration samples', out.samples, 4);
+check('invalid clocks are counted', out.clockErrors, 3);
+check('any unread clock is explicit', out.read, false);
+check('outcome accounting still covers invalid clocks', out.completed + out.unread + out.errors, out.attempts);
+let fresh = totals.create(8);
+check('new epoch starts empty', fresh.attempts, 0);
+totals.record(fresh, 1, 1, 'ok');
+check('a valid zero-duration observation is readable', totals.snapshot(fresh).read, true);
+check('zero duration has its own bucket', fresh.histogram['0'], 1);
+let bounded = totals.create(0);
+for (let ms = 0; ms < 10000; ms++)
+	totals.record(bounded, 1, 1 + ms, 'ok');
+check('storage never grows beyond budget plus overflow buckets', length(keys(bounded.histogram)), 3002);
+check('all long durations share overflow bucket', bounded.histogram['3001'], 6999);
+check('maximum above bucket limit is still exact', bounded.maxMs, 9999);
+check('no samples discarded to bound storage', bounded.samples, 10000);
+report();

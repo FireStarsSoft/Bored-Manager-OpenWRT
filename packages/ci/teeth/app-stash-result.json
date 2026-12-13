@@ -1,0 +1,18 @@
+[
+  {
+    "label": "a successful first stash is reported as a usable rollback point",
+    "file": "openwrt/main/agent/stage.ts",
+    "find": "if (answer?.ok === true && answer.previous === true) return",
+    "replace": "if (answer?.ok === true) return",
+    "probe": "tests/unit/openwrt-stash-result.test.ts",
+    "expect": "warns after a successful first stash that has no previous package set"
+  },
+  {
+    "label": "stash requests human text so it cannot prove previous-set availability",
+    "file": "openwrt/main/agent/stage.ts",
+    "find": "`bmctl stash ${shQuote(dir)} --json`",
+    "replace": "`bmctl stash ${shQuote(dir)}`",
+    "probe": "tests/unit/openwrt-stash-result.test.ts",
+    "expect": "warns after a successful first stash that has no previous package set"
+  }
+]

@@ -1,0 +1,26 @@
+[
+	{
+		"label": "route() arms every write under the off default when the caller sends no guard key at all - every 2.5.0 caller becomes a guarded one - reds contract-guard-off",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/guarded.uc",
+		"find": "\t\treturn { mode: (policy() == 'auto') ? 'arm' : 'off' };",
+		"replace": "\t\treturn { mode: 'arm' };",
+		"probe": "packages/ci/probes/contract/guard_off_2_5_0.uc",
+		"expect": "wanbind bind: the recording guard_arm has not been called so far"
+	},
+	{
+		"label": "policy() stops reading the option at all and answers auto for every router - the off this fixture writes is ignored and every 2.5.0 write arms - reds contract-guard-off",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/guard.uc",
+		"find": "\treturn (type(raw) == 'string' && lc(trim(raw)) == 'off') ? 'off' : 'auto';",
+		"replace": "\treturn 'auto';",
+		"probe": "packages/ci/probes/contract/guard_off_2_5_0.uc",
+		"expect": "wanbind bind: the recording guard_arm has not been called so far"
+	},
+	{
+		"label": "pool_add sends its own guard argument, ignoring what the caller actually sent - a 2.5.0 pool_add call arms bm.agent on its own - reds contract-guard-off",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\treturn withGuardAsync(args.guard, 'pool_add', () => createPool(text(args.id), args), caller, done);",
+		"replace": "\treturn withGuardAsync('arm', 'pool_add', () => createPool(text(args.id), args), caller, done);",
+		"probe": "packages/ci/probes/contract/guard_off_2_5_0.uc",
+		"expect": "pppoe pool_add: the recording guard_arm has not been called so far"
+	}
+]

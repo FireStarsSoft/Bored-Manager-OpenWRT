@@ -1,0 +1,162 @@
+[
+	{
+		"label": "the store keeps netifd's `uptime` spelling instead of the model's `uptimeSec` - every interface row then reports no start time and no uptime at all, and nothing else in the tree joins those two names - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\t\tuptimeSec: number(iface.uptime, 0),",
+		"replace": "\t\tuptime: number(iface.uptime, 0),",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "netifd uptime arrives as the model uptimeSec"
+	},
+	{
+		"label": "the whole errors ARRAY is kept beside errorCode - the bound this store exists for is gone and a router with five thousand failing sessions holds five thousand arrays of netifd error data - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\t\terrorCode: iface.errorLast,",
+		"replace": "\t\terrorCode: iface.errorLast,\n\t\terrors: iface.errors,",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "ELEVEN FIELDS AND NOT FIFTEEN"
+	},
+	{
+		"label": "the store reads the FIRST netifd error again (O101 undone) - a session that failed twice shows the older reason on the Overview while the PPPoE page shows the newer one - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\t\terrorCode: iface.errorLast,",
+		"replace": "\t\terrorCode: iface.errorCode,",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "A SESSION THAT FAILED TWICE SHOWS THE NEWER REASON, not the one before it (O101)"
+	},
+	{
+		"label": "`autostart` drops out of the bounded row - `dashboard.stateOf` branches on it, so every session that is dialling reads as STOPPED and the dashboard's dialling count is always nought - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\t\tautostart: flag(iface.autostart, false),",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "and they are exactly these"
+	},
+	{
+		"label": "a notify marks the store complete - one interface is read as the whole router, so a store with one row out of five thousand answers read:true and every table renders as though it were the router - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tkeep(row);\n\tcounts.folds++;",
+		"replace": "\tkeep(row);\n\tcounts.folds++;\n\tcomplete = true;",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "AND ONE INTERFACE IS NOT THE WHOLE ROUTER - the store is still not read"
+	},
+	{
+		"label": "an interface.down is treated as a removal - a session that drops its line vanishes from the store instead of turning red, and the dashboard's error count can never be anything but nought - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tkeep(row);\n\tcounts.folds++;",
+		"replace": "\tif (one.event == 'down')\n\t\tdrop(row.name);\n\telse\n\t\tkeep(row);\n\tcounts.folds++;",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "THE NOTIFY REACHED THE STORE IN ONE TURN - no read, no timer"
+	},
+	{
+		"label": "a dark audit tick removes the names it could not read - a bus that was down for one second is read as a router whose interfaces went away, and the store empties itself one budget at a time - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tfor (let name in answer.missing)\n\t\tdrop(name);",
+		"replace": "\tfor (let name in answer.missing)\n\t\tdrop(name);\n\n\tfor (let name in answer.dark)\n\t\tdrop(name);",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "A DARK TICK REMOVES NOTHING - a bus that was down is not a router whose interfaces went away"
+	},
+	{
+		"label": "a refused dump is counted as a blind one - policy and failure become the same finding, so a router that is simply bigger than dump_max is reported as one netifd is not answering - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tif (isRefusal(answer)) {\n\t\tcounts.refused++;",
+		"replace": "\tif (isRefusal(answer)) {\n\t\tcounts.blind++;",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "it is counted as a refusal and not as a blind read"
+	},
+	{
+		"label": "a dump netifd did not answer empties the store - the last good interface list is erased by a read that failed, which is the one rule service/fast.ts:222-238 wrote down - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tcounts.blind++;\n\tarmAudit();",
+		"replace": "\tcounts.blind++;\n\tbyName = {};\n\torder = [];\n\tarmAudit();",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "AND THE ROWS SURVIVE IT - a failed read never empties the store"
+	},
+	{
+		"label": "the audit is seeded from the store's own names instead of from uci - above DUMP_MAX that list is EMPTY at start, api/netifd counts an empty list as a finished sweep, and the store answers complete with no interfaces on a router that has thousands - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tfor (let one in configuredNames()) {",
+		"replace": "\tfor (let one in []) {",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "the first audit tick walked the uci sections, not an empty list"
+	},
+	{
+		"label": "a lost netifd keeps the read flag - every reply then says the store is a complete picture of a router taken from a process that no longer exists - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "export function lost() {\n\tcomplete = false;\n\tsource = 'none';",
+		"replace": "export function lost() {\n\tsource = 'none';",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "the snapshot says so too"
+	},
+	{
+		"label": "a lost netifd throws the rows away as well as the flag - the dashboard goes blank on a netifd restart instead of showing the last thing it knew with read:false beside it - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tif (auditor !== null)\n\t\tauditor.reset();\n\n\treturn { read: false, held: length(order) };",
+		"replace": "\tbyName = {};\n\torder = [];\n\n\tif (auditor !== null)\n\t\tauditor.reset();\n\n\treturn { read: false, held: length(order) };",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "AND KEEPS EVERY ROW - the last thing netifd said is still the best answer"
+	},
+	{
+		"label": "the subscription is made AFTER the fill - every change netifd makes while the dump is in flight is lost, and there is no second chance at those (§7's bootstrap order) - reds agent/ctl_iface_store",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tlet handle = netifdSubscribe(fold, onLost);\n\tlet subscribed = !(handle === null || isRefusal(handle));",
+		"replace": "\tlet filledFirst = fill({ atStart: true });\n\tlet handle = netifdSubscribe(fold, onLost);\n\tlet subscribed = !(handle === null || isRefusal(handle)) && (filledFirst !== null);",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "one dump was made and no per-name status at all"
+	},
+	{
+		"label": "T42 [U15]: lost() stops marking the rejoin state waiting - an operator can no longer tell a router mid-outage from one that has never lost netifd at all",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\trejoinState.how = 'waiting';\n\trejoinState.lost++;",
+		"replace": "\trejoinState.lost++;",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "lost() marks the rejoin state waiting"
+	},
+	{
+		"label": "T42 [U15]: fold()'s waiting check inverted - a notify that actually reconnected the router is not credited as new_obj_cb, and one that changed nothing while the store was already fine wrongly is",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tif (rejoinState.how == 'waiting')\n\t\trejoinState.how = 'new_obj_cb';",
+		"replace": "\tif (rejoinState.how != 'waiting')\n\t\trejoinState.how = 'new_obj_cb';",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "a notify arriving while waiting turns the rejoin state new_obj_cb - netifd's own callback did the reconnect, nobody asked it to"
+	},
+	{
+		"label": "T42 [U15]: resubscribed()'s waiting check inverted - the runtime's own successful reconnect is never credited, so an operator can never tell that mechanism apart from new_obj_cb",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tif (rejoinState.how == 'waiting')\n\t\trejoinState.how = 'resubscribe';",
+		"replace": "\tif (rejoinState.how != 'waiting')\n\t\trejoinState.how = 'resubscribe';",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "resubscribed() credits the runtime's OWN timer when nothing else answered first"
+	},
+	{
+		"label": "T42: rearm()'s null-guard inverted - bm.agent.ctl.info.reload's audit key answers null on every router instead of the auditor's progress",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tlet progress = (live !== null) ? live.report() : null;",
+		"replace": "\tlet progress = (live === null) ? live.report() : null;",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "rearm() re-points the auditor and answers an object, not null - armAudit() always leaves one behind"
+	},
+	{
+		"label": "T42: reset() stops clearing the rejoin state - a store reset for a fresh test, or by a probe, still reports the PREVIOUS process's last outage",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\trejoinState = { how: null, lost: 0, at: 0 };",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "reset() puts the rejoin state back to its initial value too"
+	},
+	{
+		"label": "F16/T43: tick()'s detached guard removed - once netifd itself is gone the audit reads NOT_FOUND for every name and sweeps an empty router to complete in one pass",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tif (detached || auditor === null)",
+		"replace": "\tif (auditor === null)",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "NEITHER ROW WAS DROPPED WHILE NETIFD ITSELF IS GONE - a store that cannot tell \"this section was removed\" from \"the answerer is gone\" must not guess"
+	},
+	{
+		"label": "F16/T43: begin() clears detached on every call, subscribe outcome ignored - a failed retry while netifd is still gone lets the very next tick sweep the router to complete anyway",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+		"find": "\tif (subscribed)\n\t\tdetached = false;",
+		"replace": "\tif (true)\n\t\tdetached = false;",
+		"probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+		"expect": "and the store stays detached"
+	}
+]

@@ -1,0 +1,114 @@
+[
+	{
+		"label": "the clock read by the caller replaced by a constant - every pool created carries the same created stamp, and the one field that says when a pool was made stops saying anything - reds pppoe/record",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\t\tcreated: number(now, 0),",
+		"replace": "\t\tcreated: 0,",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "created is the clock the CALLER read, verbatim"
+	},
+	{
+		"label": "the member sort dropped from fromSpec - a spec listing its VLANs out of order becomes a record in that order, and every derived name, table and MAC follows the order somebody typed - reds pppoe/record",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\t\tmembers: sort(members, (a, b) => a.vlan - b.vlan)",
+		"replace": "\t\tmembers: members",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "members are sorted by number, however they arrived"
+	},
+	{
+		"label": "hasPassword hardcoded true - a pool with no account at all reports one is set, and the two UIs that offer \"change password\" offer it for a password that does not exist - reds pppoe/record",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\t\thasPassword: length(one.password) > 0,",
+		"replace": "\t\thasPassword: true,",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "a pool with no password says so"
+	},
+	{
+		"label": "the empty-password guard dropped from mergeSpec - a pool_set that sends password:\"\" wipes the stored account instead of keeping it, and every session in the pool fails to dial on the next redial - reds pppoe/record",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\t\tpassword: exists(spec, 'password') && length(text(spec.password)) ? text(spec.password) : previous.password,",
+		"replace": "\t\tpassword: exists(spec, 'password') ? text(spec.password) : previous.password,",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "and when it arrives empty"
+	},
+	{
+		"label": "the stored-member lookup disabled in mergeSpec - editing a label means retyping five hundred passwords, because every member that did not resend one loses it - reds pppoe/record",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\t\t\tif (before && !length(member.password))",
+		"replace": "\t\t\tif (false && !length(member.password))",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "a member that keeps its VLAN keeps its stored password"
+	},
+	{
+		"label": "membersByPool no longer sorting - members read back in file order, so a pool edited by hand dials its sessions in whatever order the sections happen to sit in - reds pppoe/record",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\t\tout[poolId] = sort(out[poolId], (a, b) => a.vlan - b.vlan);",
+		"replace": "\t\tout[poolId] = out[poolId];",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "and are sorted by VLAN, not by file order"
+	},
+	{
+		"label": "the VLAN ceiling dropped from membersByPool - a member section carrying 9999 becomes a member, and 802.1Q has no such tag - reds pppoe/record",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\t\tif (vlan < 0 || vlan > 4094)\n\t\t\tcontinue;",
+		"replace": "\t\tif (vlan < 0)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "and a VLAN outside 0-4094 is not a member either"
+	},
+	{
+		"label": "the label written whether or not one is set - a rewritten section grows `option label ''`, which reads back as a label somebody chose and shows as one in both UIs - reds pppoe/record",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\tif (length(one.label))\n\t\toptions.label = one.label;",
+		"replace": "\toptions.label = one.label;",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "an unset label is not written at all"
+	},
+	{
+		"label": "per-member credentials written for a multi pool - the shared account is copied into every member section, so five hundred copies of one password land in /etc/config/bm_pppoe - reds pppoe/record",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\t\tif (one.mode == 'single') {\n\t\t\trow.username = member.username;",
+		"replace": "\t\tif (one.mode != 'nothing') {\n\t\t\trow.username = member.username;",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "A MULTI POOL WRITES NO PER-MEMBER CREDENTIAL"
+	},
+	{
+		"label": "the empty-id guard dropped from staleMembers - forget('') names every member section whose pool option is blank and deletes the lot - reds pppoe/record",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\tif (type(rows) != 'array' || type(id) != 'string' || !length(id))",
+		"replace": "\tif (type(rows) != 'array')",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "a section naming no pool belongs to nobody"
+	},
+	{
+		"label": "the window bound dropped from recordRefusal - a pool at table base 62000 is accepted and its VLAN 4000 would need table 66000, which no routing table number reaches - reds pppoe/record",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc",
+		"find": "\tif (one.tableBase < 1 || one.tableBase + 4094 > 65535)",
+		"replace": "\tif (one.tableBase < 1)",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "nor one whose window runs off the end of the table space"
+	},
+	{
+		"label": "the shared UCI-boolean reader stops lowercasing and trimming - `option masq 'NO'` reads as masq ON again, which is the copy `pppoe/config.uc:79-88` carried before T45 and the opposite of what whoever typed it meant. A CROSS-FILE case: it plants into the library the record now reads through, because that is where the one spelling of this rule lives - reds pppoe/record",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\tlet one = lc(trim(value));\n\n\treturn length(one) ? !(one in FALSEHOODS) : fallback;",
+		"replace": "\tlet one = value;\n\n\treturn length(one) ? !(one in FALSEHOODS) : fallback;",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "a UCI boolean is read case-insensitively"
+	},
+	{
+		"label": "the digits-only test dropped from the shared number reader - a leading `-` is handed to `int()`, so `option table_base '-1'` becomes the base -1 and every routing table the pool derives goes with it. The expect names the NEGATIVE assertion because that is the one THIS plant reaches: `int('ten thousand')` is NaN, and `number()`'s closing NaN guard answers the fallback for it even with this test gone, so the nonsense case needs the plant that removes both guards - reds pppoe/record",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\tlet one = trim(value);\n\tif (!match(one, /^[0-9]+$/))\n\t\treturn fallback;",
+		"replace": "\tlet one = trim(value);\n\tif (false)\n\t\treturn fallback;",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "a negative is not a table base either"
+	},
+	{
+		"label": "the whole text-to-number guard of `number()` removed - a table base nobody could read becomes NaN instead of the fallback, and every VLAN of the pool is seated in a table whose number is not a number - reds pppoe/model/record",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\tlet one = trim(value);\n\tif (!match(one, /^[0-9]+$/))\n\t\treturn fallback;\n\n\tlet parsed = int(one);\n\treturn (type(parsed) == 'int') ? parsed : fallback;",
+		"replace": "\treturn int(trim(value));",
+		"probe": "packages/ci/probes/pppoe/record.uc",
+		"expect": "and one spelled as nonsense is the fallback"
+	}
+]

@@ -16,3 +16,8 @@ export const STATUS_TIMEOUT = 7;
 export const STATUS_NOT_SUPPORTED = 8;
 export const STATUS_UNKNOWN_ERROR = 9;
 export const STATUS_CONNECTION_FAILED = 10;
+
+// See ../fakes/ubus.uc's own header for why these two carry the same caveat
+// the rest of this table already does.
+export const STATUS_CONTINUE = -1;
+export const SYSTEM_OBJECT_ACL = 0;

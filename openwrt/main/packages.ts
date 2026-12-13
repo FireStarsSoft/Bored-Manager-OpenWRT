@@ -13,10 +13,10 @@
  * would take the firewall down rather than fix anything.
  */
 
-export type PackageGroupKey = 'pppoe' | 'macvlan' | 'ipfull' | 'dnsmasq'
+export type PackageGroupKey = 'pppoe' | 'macvlan' | 'dnsmasq'
 
 /** The probe field a group satisfies, so "still missing" is checked, not assumed. */
-export type PackageCapability = 'hasPppoe' | 'hasMacvlan' | 'hasIpRule' | 'hasDnsmasq'
+export type PackageCapability = 'hasPppoe' | 'hasMacvlan' | 'hasDnsmasq'
 
 export interface PackageGroup {
   key: PackageGroupKey
@@ -51,24 +51,6 @@ export const PACKAGE_GROUPS: readonly PackageGroup[] = [
     purpose: 'Direct-mode pools that give each slot its own MAC',
     capability: 'hasMacvlan',
     optional: true
-  },
-  {
-    key: 'ipfull',
-    title: 'Policy routing',
-    // A stock image symlinks `/sbin/ip` at BusyBox, whose `ip` answers
-    // `rule show` but rejects a numeric routing table - and every rule and
-    // route WAN binding writes names one. So the capability this installs is
-    // not "ip rule" in general, it is numeric tables, which is what the probe
-    // now tests for.
-    packages: ['ip-full'],
-    // Not "Per-device WAN binding" any more. That was true while this module
-    // wrote the rules itself; bm-wanbind writes them over netlink and never
-    // opens /sbin/ip, so this package buys the ability to read and change
-    // policy routing at a shell rather than the feature working at all. It is
-    // still offered - a router somebody administers by hand is better off with
-    // it - and it is no longer named as what WAN Binding is missing.
-    purpose: 'Reading and changing policy routing by hand at a router shell',
-    capability: 'hasIpRule'
   },
   {
     key: 'dnsmasq',

@@ -1,0 +1,10 @@
+[
+	{
+		"label": "the D2 line dropped from service_stopped, so the restart apk's post-upgrade runs takes every rule and forwarding this package wrote off the router before the new build can re-adopt them - reds openwrt-init-wanbind",
+		"file": "packages/bm-wanbind/files/etc/init.d/bm-wanbind",
+		"find": "\t[ \"$PKG_UPGRADE\" = \"1\" ] && { logger -t bm-wanbind 'skipping flush on upgrade'; return; }\n",
+		"replace": "",
+		"probe": "tests/unit/openwrt-init-wanbind.test.ts",
+		"expect": "skips the flush on an upgrade and logs why, exactly once"
+	}
+]

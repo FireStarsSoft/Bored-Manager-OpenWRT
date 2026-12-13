@@ -9,7 +9,53 @@
  * have accepted the checkbox, ignored it, and reported it as saved.
  */
 import { describe, expect, it } from 'vitest'
-import { wanbindClient } from '../helpers/wanbind'
+import { fakeAgent } from '../helpers/agent'
+import { bindingCapability, fakeWanbind, wanbindClient } from '../helpers/wanbind'
+
+describe('a saved setting the router is about to put back', () => {
+  it('says so in the trail, not only in this module own log', async () => {
+    // The router's guard policy is `auto`, so the daemon arms a countdown of
+    // its own around this write and nobody else would confirm it. The module
+    // does, straight away - and when that confirm cannot get through, the
+    // change is on the router and about to come off it. Reporting a plain
+    // success there is how somebody saves a setting, watches it work, and finds
+    // it reverted two minutes later with nothing anywhere saying why.
+    const agent = fakeAgent({ release: '2.6.0' })
+    agent.on('guard_confirm', () => ({
+      code: 1,
+      stdout: '',
+      stderr: 'Command failed: Connection failed'
+    }))
+    const client = wanbindClient({
+      daemon: fakeWanbind({ apiVersion: 4, guard: agent.guardBus('auto') }),
+      capability: bindingCapability({
+        release: '2.6.0',
+        canGuard: true,
+        features: [
+          { name: 'bm-wanbind', version: '2.6.0', apiVersion: 4, provides: ['binding', 'direct'] }
+        ]
+      }),
+      answer: (command) => agent.answer(command)
+    })
+
+    try {
+      await client.tick()
+      const off = client.manager.settingsCheck({ lan_local: false })
+      const applied = await client.manager.settingsApply({
+        token: off.token,
+        values: { lan_local: false }
+      })
+
+      // The write happened, and saying otherwise would invite somebody to make
+      // the same change again on a router that is about to undo it.
+      expect(applied.ok).toBe(true)
+      const trail = client.events.map((entry) => entry.text).join('\n')
+      expect(trail).toContain('put back the configuration it had')
+    } finally {
+      client.dispose()
+    }
+  })
+})
 
 describe('the LAN-local settings reach the router', () => {
   it('sends the switch when it changes, and nothing when it does not', async () => {

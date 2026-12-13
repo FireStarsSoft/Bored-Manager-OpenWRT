@@ -1,0 +1,178 @@
+[
+	{
+		"label": "the row cap moved one off the 64 the app reads - two readers disagree about how long one router's interface table is - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "export const MAX_PUSH_IFACES = 64;",
+		"replace": "export const MAX_PUSH_IFACES = 63;",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "a payload lists at most sixty-four interfaces"
+	},
+	{
+		"label": "the day remainder taken modulo an hour rather than modulo a day - the hours are measured off the wrong number, so a router up a day and an hour reads 1d 0h and one up 23h 59m reads 59m - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\tseconds = seconds % 86400;",
+		"replace": "\tseconds = seconds % 3600;",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "a day, an hour and a minute drops the minute"
+	},
+	{
+		"label": "the round-half-up term subtracted rather than added - the memory tile reads a percent low on every router that is not on a boundary - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\treturn int(((used * 100) + (all / 2)) / all);",
+		"replace": "\treturn int(((used * 100) - (all / 2)) / all);",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "256 MB with 64 MB free is three quarters used"
+	},
+	{
+		"label": "the low clamp given the high clamp's body - a router reporting more free memory than it has reads 100 percent used rather than nought - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\tif (used < 0)\n\t\tused = 0;",
+		"replace": "\tif (used < 0)\n\t\tused = all;",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "more free than there is memory is not negative"
+	},
+	{
+		"label": "something that has never been up started at the sample time - a stopped WAN draws a boot marker on this tick, every tick - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\treturn (up > 0) ? (intOr(sampleT, 0) - (up * 1000)) : 0;",
+		"replace": "\treturn (up > 0) ? (intOr(sampleT, 0) - (up * 1000)) : intOr(sampleT, 0);",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "something that has never been up has no start"
+	},
+	{
+		"label": "the address half of the up test tidied away - a WAN with carrier and no address shows green while nothing routes through it - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\tif (one.up === true && one.ipv4)",
+		"replace": "\tif (one.up === true)",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "up with no address is not up"
+	},
+	{
+		"label": "the pppoe- prefix measured one character short - no session is recognised by its device, so pool members are listed as interfaces instead of counted - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\tif (substr(device, 0, 6) == 'pppoe-')",
+		"replace": "\tif (substr(device, 0, 5) == 'pppoe-')",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "and so does one known only by its pppoe device"
+	},
+	{
+		"label": "the l3 device dropped out of the rate lookup - a PPPoE session is only ever named by its pppoe- device, so a carrying line reads nought bytes - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\tfor (let name in [ text(one.l3Device), text(one.device), text(one.name) ]) {",
+		"replace": "\tfor (let name in [ text(one.device), text(one.name) ]) {",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "the l3 device is asked for first"
+	},
+	{
+		"label": "the members the daemon has not classified counted as stopped - a hundred sessions still dialling read as switched off on the front page - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\tif (unclassified > 0)\n\t\tout.dialing = out.dialing + unclassified;",
+		"replace": "\tif (unclassified > 0)\n\t\tout.stopped = out.stopped + unclassified;",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "the hundred it has not classified are counted as dialling"
+	},
+	{
+		"label": "the daemon's own count only winning when it is the smaller one - a pool of five hundred reads as the four sessions netifd has heard of - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\tout.total = (total > out.total) ? total : out.total;",
+		"replace": "\tout.total = (total < out.total) ? total : out.total;",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "the daemon counting five hundred beats netifd counting four"
+	},
+	{
+		"label": "the refute rule undone the way the TS original has it - a WAN Binding that never answered contributes a confident set of zeroes, so wanFree 0 reads as a full pool on the ticks when nothing knows yet - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\t\treturn null;",
+		"replace": "\t\treturn { bound: 0, waiting: 0, wanFree: 0, wanErrBound: 0, directOk: 0, directHeld: 0 };",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "a WAN Binding that did not answer is null"
+	},
+	{
+		"label": "the hand-placed half left out of the bound count - six addresses somebody bound by hand on a router with no instance read as none bound - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\tlet bound = intOr(core.bound, 0);",
+		"replace": "\tlet bound = 0;",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "six hand-placed bindings and no instance still count six"
+	},
+	{
+		"label": "the instance loop counting free WANs and nothing else - the pools' own clients stop being added, so a router that binds through instances reads 0 bound - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\t\tbound += intOr(one.bound, 0);\n\t\twaiting += intOr(one.waiting, 0);\n\t\tfree += intOr(one.free, 0);",
+		"replace": "\t\tfree += intOr(one.free, 0);",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "the hand-placed and the pooled are bound together"
+	},
+	{
+		"label": "the second ifOmitted count tidied away as redundant - the number is left at what the row cap said, so a router trimmed by bytes claims six did not fit when forty-one did not - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\tout.counts.ifOmitted = length(ifaces) - length(out.ifaces);",
+		"replace": "\t// the cap above already said how many did not fit",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "ifOmitted is counted again after the second cut"
+	},
+	{
+		"label": "overview substituting a nought for the WAN Binding that did not answer - the count block contradicts the not-answering card beside it in one glance - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\t\t\tbound: (totals == null) ? null : totals.bound,",
+		"replace": "\t\t\tbound: (totals == null) ? 0 : totals.bound,",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "a tick where WAN Binding said nothing has no bound count"
+	},
+	{
+		"label": "the series point folding an unknown client count down to nought the way its neighbours are folded - the chart draws a flat zero line across every tick where nobody knew - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\t\tbound: counts.bound,",
+		"replace": "\t\tbound: intOr(counts.bound, 0),",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "a tick with no WAN Binding draws no bound line"
+	},
+	{
+		"label": "down and unwritten dropped from the fold again - a session the pool daemon has classified as dropped is drawn as one that is redialling - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\t\t\tstopped += intOr(pool.stopped, 0) + intOr(pool.down, 0) + intOr(pool.unwritten, 0);",
+		"replace": "\t\t\tstopped += intOr(pool.stopped, 0);",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "a session the daemon calls down is stopped, not dialling"
+	},
+	{
+		"label": "the pool daemon's own throughput ignored - five hundred sessions drawn beside a throughput of nought, because netifd's counters cover only what netifd heard of - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\t\tif (rx > 0 || tx > 0) {\n\t\t\tout.rx = rx;\n\t\t\tout.tx = tx;\n\t\t}",
+		"replace": "\t\tif (false) {\n\t\t\tout.rx = rx;\n\t\t\tout.tx = tx;\n\t\t}",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "a pool rate the daemon reported is what is drawn"
+	},
+	{
+		"label": "the per-tick budget back at the TypeScript number - ucode's %J is a sixth wider than JSON.stringify, so the row cap becomes dead code and a router pushes 55 rows while the constant beside it says 64 - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "export const MAX_OVERVIEW_BYTES = 10240;",
+		"replace": "export const MAX_OVERVIEW_BYTES = 8192;",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "a router with seventy short interfaces lists sixty-four"
+	},
+	{
+		"label": "the ipv4 mask goes back to %s - `text()` answers '' for the integer prefix length api/netifd produces, so every address on every router renders as `10.9.0.1/` with the mask silently gone (the T36 defect T41 found) - reds agent/dashboard",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\t\tipv4: one.ipv4 ? sprintf('%s/%d', text(ipv4.addr), intOr(ipv4.mask, 32)) : '',",
+		"replace": "\t\tipv4: one.ipv4 ? sprintf('%s/%s', text(ipv4.addr), text(ipv4.mask)) : '',",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "AND THE MASK IS REALLY THERE - an int mask is not a string and must not vanish"
+	},
+	{
+		"label": "a recovery line stops clearing the error - a session that came back up an hour ago is still drawn red, because the map becomes a record of everything that ever failed rather than of what is failing now - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\t\tif (match(one, LOG_RECOVERED)) {\n\t\t\tdelete out[name];\n\n\t\t\tcontinue;\n\t\t}",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "A RECOVERY LINE CLEARS WHAT CAME BEFORE IT"
+	},
+	{
+		"label": "the pid map is dropped, so every pppd line after the first is attributed to nobody - pppd names the interface once and the failure lines that follow carry only a pid, which is the whole reason parse.ts kept an ifaceByPid - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc",
+		"find": "\t\tif (pid !== null && direct !== null)\n\t\t\tbyPid[pid] = direct;",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/dashboard.uc",
+		"expect": "THE PID MAP IS WHAT MAKES THIS WORK - pppd names the interface once and then only its pid"
+	}
+]

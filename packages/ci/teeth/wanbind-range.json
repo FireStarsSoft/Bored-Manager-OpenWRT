@@ -1,0 +1,26 @@
+[
+	{
+		"label": "a backwards range not refused before the loop - rangeCidrs walks from the higher end past the lower one and answers a stray block instead of none, so an instance whose range_from and range_to got swapped fences off an address nobody meant to touch - reds wanbind-range",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc",
+		"find": "\tif (low === null || high === null || low > high)\n\t\treturn [];",
+		"replace": "\tif (low === null || high === null)\n\t\treturn [];",
+		"probe": "packages/ci/probes/wanbind-range.uc",
+		"expect": "a range that runs backwards has no blocks"
+	},
+	{
+		"label": "inRange excluding its own lower bound - the first address of a scoped instance's range reads as outside it, so the client sitting on that exact address is never seated and the catch-all still fences it off - reds wanbind-range",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc",
+		"find": "\treturn value >= low && value <= high;",
+		"replace": "\treturn value > low && value <= high;",
+		"probe": "packages/ci/probes/wanbind-range.uc",
+		"expect": "membership is inclusive at both ends"
+	},
+	{
+		"label": "the block-cover loop cut to one iteration - a range that needs several CIDR blocks to cover exactly answers none of them once the first block leaves part of the range short, so the catch-all fences off addresses the range was meant to leave alone - reds wanbind-range",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc",
+		"find": "\tfor (let guard = 0; guard < 64; guard++) {",
+		"replace": "\tfor (let guard = 0; guard < 1; guard++) {",
+		"probe": "packages/ci/probes/wanbind-range.uc",
+		"expect": "an awkward range is the minimal cover"
+	}
+]

@@ -1,0 +1,74 @@
+[
+	{
+		"label": "MAX_LIMIT raised back above the reason ceiling - a page wide enough to lose its sentences becomes askable again, and R14's one number becomes two - reds wanbind/monitor_scale",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "const MAX_LIMIT = 500;",
+		"replace": "const MAX_LIMIT = 5000;",
+		"probe": "packages/ci/probes/wanbind/monitor_scale.uc",
+		"expect": "a limit above the cap is answered at the cap, not at what was asked"
+	},
+	{
+		"label": "the reason limit measured against the whole table instead of the page, so a router with twenty thousand rules never explains one - reds wanbind/monitor_scale",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tlet withReasons = reasons && ((to - from) <= REASONS_LIMIT);",
+		"replace": "\tlet withReasons = reasons && (count <= REASONS_LIMIT);",
+		"probe": "packages/ci/probes/wanbind/monitor_scale.uc",
+		"expect": "every row has one"
+	},
+	{
+		"label": "bands_only sending six thousand table entries to a caller that asked for none - reds wanbind/monitor_scale",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tfor (let table in (bandsOnly ? [] : (wantTables ? numbers : [ MAIN_TABLE ]))) {",
+		"replace": "\tfor (let table in numbers) {",
+		"probe": "packages/ci/probes/wanbind/monitor_scale.uc",
+		"expect": "and no table entry either"
+	},
+	{
+		"label": "the rule count reported as the row count, so a router with twenty thousand rules is said to hold eight thousand once netifd collapses - reds wanbind/monitor_scale",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tlet raw = length(ordered);",
+		"replace": "\tlet raw = length(grouped);",
+		"probe": "packages/ci/probes/wanbind/monitor_scale.uc",
+		"expect": "while the number the kernel holds does not move"
+	},
+	{
+		"label": "the priority left out of the sort key, so the order six thousand rules come out in is the order netlink happened to dump them - reds wanbind/monitor_scale",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\treturn sprintf('%010d|%-18s|%010d|%010d', intOr(one.pref, 0), text(one.cidr),",
+		"replace": "\treturn sprintf('%s|%-18s|%010d|%010d', '', text(one.cidr),",
+		"probe": "packages/ci/probes/wanbind/monitor_scale.uc",
+		"expect": "the lowest priority is read first"
+	},
+	{
+		"label": "the table left out of the tie-break, so six thousand rules that share a priority and carry no source come out in the order netlink dumped them - reds wanbind/monitor_scale",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\t\tintOr(one.table, 0), at);",
+		"replace": "\t\t0, at);",
+		"probe": "packages/ci/probes/wanbind/monitor_scale.uc",
+		"expect": "so the table breaks the tie"
+	},
+	{
+		"label": "netifd collapsed by something other than the interface, so a router dialling six thousand sessions pages through eighteen thousand rows of the router routing itself - reds wanbind/monitor_scale",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\t\t\tlet name = entry.verdict.id;",
+		"replace": "\t\t\tlet name = sprintf('%d', entry.rule.pref);",
+		"probe": "packages/ci/probes/wanbind/monitor_scale.uc",
+		"expect": "collapsed, netifd is one row per interface"
+	},
+	{
+		"label": "the page never sliced, so a caller asking for five thousand rows is sent twenty thousand and the ubus message limit decides what it gets - reds wanbind/monitor_scale",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tlet to = ((from + limit) < filteredLen) ? (from + limit) : filteredLen;",
+		"replace": "\tlet to = filteredLen;",
+		"probe": "packages/ci/probes/wanbind/monitor_scale.uc",
+		"expect": "a limit above the cap is answered at the cap, not at what was asked"
+	},
+	{
+		"label": "the offset ignored at scale, so every page of a twenty-thousand-rule table is the first five hundred rows - reds wanbind/monitor_scale",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc",
+		"find": "\tlet from = (offset < filteredLen) ? offset : filteredLen;",
+		"replace": "\tlet from = 0;",
+		"probe": "packages/ci/probes/wanbind/monitor_scale.uc",
+		"expect": "a page deep in the table starts at the row it was asked for"
+	}
+]

@@ -1,0 +1,490 @@
+[
+	{
+		"label": "attach takes any object at all - a probe that mis-attached is silently on a broken module - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "!usable(deps.uloop)",
+		"replace": "false",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "a module with no timer() is refused"
+	},
+	{
+		"label": "the callback fence swallows the raise instead of logging it - a dead pass leaves no trace - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "\t\t\terr('loop: the ' + label + ' callback raised and was contained here: ' + e);",
+		"replace": "\t\t\te;",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "the raise was logged where an operator finds it"
+	},
+	{
+		"label": "the re-arm skipped when the callback raised - the ucode-has-no-finally bug, exactly - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "\t\t\terr('loop: the rearming(' + ms + ') callback raised and was contained here: ' + e);",
+		"replace": "\t\t\terr('loop: the rearming(' + ms + ') callback raised and was contained here: ' + e);\n\n\t\t\treturn;",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "AND IT IS STILL ARMED AFTERWARDS"
+	},
+	{
+		"label": "a rearming timer that never re-arms - one pass and then silence forever - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "\t\tif (!live)\n\t\t\treturn;",
+		"replace": "\t\tif (true)\n\t\t\treturn;",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "and it is still armed for the next one"
+	},
+	{
+		"label": "cancel() from inside the callback undone by the re-arm one line later - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "\t\tcancel: function() {\n\t\t\tlive = false;\n",
+		"replace": "\t\tcancel: function() {\n",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "and nothing is armed any more"
+	},
+	{
+		"label": "set() on a cancelled rearming does not lift the cancel - it fires once more and stops forever - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "\t\t\thandle = rebuilt;\n\t\t\tlive = true;",
+		"replace": "\t\t\thandle = rebuilt;",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "AND IT REPEATS AGAIN RATHER THAN FIRING ONCE MORE AND STOPPING"
+	},
+	{
+		"label": "interval() called on a build that has no uloop.interval - the refusal says nothing about which - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "if (type(mod.interval) != 'function') {",
+		"replace": "if (false) {",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "and says which build option is missing"
+	},
+	{
+		"label": "signal() called on a build that has no uloop.signal - same, for the other #ifdef - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "if (type(mod.signal) != 'function') {",
+		"replace": "if (false) {",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "and names its own"
+	},
+	{
+		"label": "the task body wrapper drops fn's return value - onOutput is disconnected and nothing says so - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "return fn(pipe);",
+		"replace": "fn(pipe);",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "the body's return value reached onOutput"
+	},
+	{
+		"label": "a task body that raised answers its exception as a result - the parent acts on a failure as data - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "\t\t\terr('loop: the task body raised in the child and sent nothing back: ' + e);\n\n\t\t\treturn null;",
+		"replace": "\t\t\treturn '' + e;",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "AND ONOUTPUT WAS HANDED null - the wrapper turns the child's silence into an answer"
+	},
+	{
+		"label": "process() invents an empty environment instead of passing the caller's - the child gets no PATH - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "(type(env) == 'object') ? env : null",
+		"replace": "{}",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "the environment is exactly what was passed, PATH included"
+	},
+	{
+		"label": "process() hands uloop a null callback, which uc_uloop_process refuses outright - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": ": function(code) { };",
+		"replace": ": null;",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "a caller with nothing to say at exit still gets a real callback"
+	},
+	{
+		"label": "the guard runs the handler without saying an exception reached it - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "err('loop: an exception reached the guard: ' + e);",
+		"replace": "e;",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "the guard says so in the log as well"
+	},
+	{
+		"label": "firewall given the stop verb - /etc/init.d/firewall stop is fw4 flush, every nft table of every family - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\tfirewall: [ 'reload' ],",
+		"replace": "\tfirewall: [ 'reload', 'stop' ],",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "service(firewall, stop) IS REFUSED"
+	},
+	{
+		"label": "one global verb list instead of a table keyed by service - every service gets bm-agent's six - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "for (let one in VERBS[name]) {",
+		"replace": "for (let one in VERBS['bm-agent']) {",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "but network may not stop"
+	},
+	{
+		"label": "the table consulted after the argv was spawned rather than before - the refusal is a report, not a fence - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "export function service(name, verb) {\n\tif (!allows(name, verb)) {",
+		"replace": "export function service(name, verb) {\n\tif (false) {",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "NOTHING WAS SPAWNED, which is the half that matters"
+	},
+	{
+		"label": "an init verb run on a five-second ceiling - fw4 reload on a large ruleset is killed half way - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "let code = shellRun(argv, VERB_MS);",
+		"replace": "let code = shellRun(argv, 5000);",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "with a timeout, because every call through api/shell carries one"
+	},
+	{
+		"label": "a shell that answered nothing reported as an exit code - could-not-run and exited-null are one event - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\tif (type(code) != 'int')",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "the reason says the command could not be run"
+	},
+	{
+		"label": "ok read off the status being present rather than being zero - a failed reload reports success - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\tok: (code == 0),",
+		"replace": "\t\tok: (code != null),",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "a non-zero exit is not ok"
+	},
+	{
+		"label": "a service procd never heard of reported as stopped - unknown and not-running become one answer - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\tif (!exists(answer.data, name))\n\t\treturn null;",
+		"replace": "\tif (!exists(answer.data, name))\n\t\treturn false;",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "RUNNING(mwan3) ANSWERS null - procd has never been told about it"
+	},
+	{
+		"label": "a registered service with no instances reported as unknown - the other half of the same distinction - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\tif (type(instances) != 'object')\n\t\treturn false;",
+		"replace": "\tif (type(instances) != 'object')\n\t\treturn null;",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "a service procd knows with no instances at all answers false"
+	},
+	{
+		"label": "running read as present-and-not-null rather than true - a stopped instance reads as running (D40) - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "instances[key].running === true",
+		"replace": "instances[key].running != null",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "a service whose instances are all stopped answers false"
+	},
+	{
+		"label": "the whole service table dumped instead of the one name asked for - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "bus.call('service', 'list', { name: name });",
+		"replace": "bus.call('service', 'list', {});",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "the list was asked for one name, not for every service on the router"
+	},
+	{
+		"label": "a name that could not be an init script taken to the bus without a word - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "!match(name, SERVICE)",
+		"replace": "false",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "and it says which name it refused"
+	},
+	{
+		"label": "the coalescer never opens a window - every request is a leading edge and nothing is folded - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\tarmed = loop.timer(ms, reopen);",
+		"replace": "\t\tarmed = null;",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "the second is folded"
+	},
+	{
+		"label": "the window closes without running the burst it folded - the last edits are lost - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\tif (owed > 0)",
+		"replace": "\t\tif (false)",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "A BURST OF FIVE COST TWO RUNS, NOT FIVE"
+	},
+	{
+		"label": "the owed count never cleared by a run - the coalescer reloads forever - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\towed = 0;",
+		"replace": "\t\towed = owed;",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "which ran nothing"
+	},
+	{
+		"label": "flush() runs fn with nothing owed - a caller polling it reloads the router on every poll - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\t\tif (owed < 1 || firing)",
+		"replace": "\t\t\tif (false)",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "and flush() with nothing owed answers false"
+	},
+	{
+		"label": "the coalesced call's raise contained but not logged - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "err('procd.coalescer: the coalesced call raised and was contained here: ' + e);",
+		"replace": "e;",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "and the raise is logged"
+	},
+	{
+		"label": "deferRestart outside the verb table - the way round §4.13's own rule - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\tif (!allows(service, 'restart')) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "THE VERB TABLE APPLIES HERE TOO - firewall may not be restarted this way"
+	},
+	{
+		"label": "the whole argv handed to uloop.process, which builds argv[0] itself - /bin/sh /bin/sh -c - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "slice(argv, 1)",
+		"replace": "argv",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "AND THE ARGV IS EXACTLY sh -c sleep 3; /etc/init.d/bm-agent restart"
+	},
+	{
+		"label": "the deferred restart's child left with no environment at all - no PATH for the shell to find sleep on - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "CHILD_ENV,",
+		"replace": "null,",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "the child is given a PATH, because uloop.process gives it no environment at all"
+	},
+	{
+		"label": "every notify on the service object delivered - event.trigger doubles every event - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "!match(msg.type, EVENTS)",
+		"replace": "false",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "EVENT.TRIGGER IS NOT ONE OF THE FOUR AND WAS IGNORED"
+	},
+	{
+		"label": "a second subscriber registered per handler - every notify is delivered twice - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\tif (subscription === null)\n\t\tsubscribeNow();",
+		"replace": "\tsubscribeNow();",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "and both handlers ran ONCE for one notify"
+	},
+	{
+		"label": "a handler's raise contained but not logged - a broken handler is invisible - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "err('procd.onServiceEvent handler raised on ' + msg.type + ': ' + e);",
+		"replace": "e;",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "and the raise was logged with the event that caused it"
+	},
+	{
+		"label": "set() on a cancelled rearming re-arms the DEAD C timer instead of building a new one - it fires on time into nothing, forever - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "mod.timer((type(next) == 'int') ? next : ms, tick)",
+		"replace": "handle.set(next) && handle",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "AND IT REPEATS AGAIN RATHER THAN FIRING ONCE MORE AND STOPPING"
+	},
+	{
+		"label": "the fake's cancel() only unarms, where uc_uloop_cb_free takes the callback - the dead-timer failure is invisible - reds api/loop",
+		"file": "packages/ci/fakes/uloop.uc",
+		"find": "cancel: function() { state.armed = false; state.cb = null; return true; },",
+		"replace": "cancel: function() { state.armed = false; return true; },",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "BUT ITS CALLBACK IS GONE - uc_uloop_cb_free took it with the cancel"
+	},
+	{
+		"label": "the fake swallows a null task result, where the child sends it and the parent delivers it - reds api/loop",
+		"file": "packages/ci/fakes/uloop.uc",
+		"find": "\tif (type(output_cb) == 'function')\n\t\toutput_cb(result);",
+		"replace": "\tif (type(output_cb) == 'function' && result != null)\n\t\toutput_cb(result);",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "AND ONOUTPUT WAS HANDED null - the wrapper turns the child's silence into an answer"
+	},
+	{
+		"label": "advance() wound from inside a callback instead of refusing - the clock runs backwards under every timer armed there - reds api/loop",
+		"file": "packages/ci/fakes/uloop.uc",
+		"find": "\tif (winding) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "AND THE NESTED advance() WAS REFUSED - it fired nothing"
+	},
+	{
+		"label": "spend() costs no virtual time - a pass that outlasts its window is indistinguishable from an instant one - reds api/loop",
+		"file": "packages/ci/fakes/uloop.uc",
+		"find": "\tclock += ms;",
+		"replace": "\tclock = clock;",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "the callback spent four seconds inside itself"
+	},
+	{
+		"label": "the fake's interval re-arms AFTER the callback, where libubox has already re-armed before it runs - reds api/loop",
+		"file": "packages/ci/fakes/uloop.uc",
+		"find": "\t\thandle.set(every);\n\t\tcb();",
+		"replace": "\t\tcb();\n\t\thandle.set(every);",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "AND IT WAS ALREADY RE-ARMED WHEN ITS CALLBACK RAN - libubox re-arms, the callback does not"
+	},
+	{
+		"label": "the fake accepts a uloop handle registered for no events, which uc_uloop_handle refuses - reds api/loop",
+		"file": "packages/ci/fakes/uloop.uc",
+		"find": "\tif (type(flags) != 'int' || flags < 1)\n\t\treturn null;",
+		"replace": "\tif (false)\n\t\treturn null;",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "a uloop handle registered for no events at all is refused (uloop.c:841-842)"
+	},
+	{
+		"label": "the fake discards run()'s timeout, so a daemon that returns from run() at start-up looks the same - reds api/loop",
+		"file": "packages/ci/fakes/uloop.uc",
+		"find": "export function run(timeout) { lastRun = timeout; return 0; };",
+		"replace": "export function run(timeout) { return 0; };",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "the timeout it was handed reached the module"
+	},
+	{
+		"label": "run() with no timeout asks for 0 rather than -1 - every daemon returns from its last line at start-up - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "\tlet ms = (type(timeoutMs) == 'int') ? timeoutMs : -1;",
+		"replace": "\tlet ms = (type(timeoutMs) == 'int') ? timeoutMs : 0;",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "AND run() WITH NO TIMEOUT ASKS FOR -1, NOT 0 - a daemon runs until the loop ends"
+	},
+	{
+		"label": "init() reports true whatever uloop_init answered - a daemon arms timers on a loop that is not there - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "\treturn (attempt('init', () => mod.init()) === true);",
+		"replace": "\tattempt('init', () => mod.init());\n\n\treturn true;",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "a module whose init() fails is refused rather than believed"
+	},
+	{
+		"label": "a negative timer delay armed rather than refused - uc_uloop_timer leaves it unarmed and silent - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "export function timer(ms, cb) {\n\tif (type(cb) != 'function' || type(ms) != 'int' || ms < 0)",
+		"replace": "export function timer(ms, cb) {\n\tif (type(cb) != 'function' || type(ms) != 'int')",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "AND SO IS A NEGATIVE ONE, which uc_uloop_timer would leave unarmed forever"
+	},
+	{
+		"label": "signal() hands uloop a fenced null, arming a signal with nothing behind it - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "\tif (type(cb) != 'function')\n\t\treturn null;\n\n\treturn attempt('signal'",
+		"replace": "\tif (false)\n\t\treturn null;\n\n\treturn attempt('signal'",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "a signal with no callback is refused, not armed with nothing behind it"
+	},
+	{
+		"label": "the coalescer takes the leading edge for a request made from inside fn - one request recurses until ucode gives up - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\t\tif (armed === null && !firing) {",
+		"replace": "\t\t\tif (armed === null) {",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "ONE REQUEST WHOSE fn ASKS FOR ANOTHER COSTS EXACTLY ONE RUN"
+	},
+	{
+		"label": "flush() from inside fn runs fn again from inside itself - the re-entrancy by another door - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\t\tif (owed < 1 || firing)",
+		"replace": "\t\t\tif (owed < 1)",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "AND flush() FROM INSIDE fn ANSWERED FALSE RATHER THAN RUNNING IT AGAIN"
+	},
+	{
+		"label": "the firing latch never lifted - every request after the first folds into a window that never opens - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\tfiring = false;\n\t\tarmed = loop.timer(ms, reopen);",
+		"replace": "\t\tarmed = loop.timer(ms, reopen);",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "so the next request is a leading edge again"
+	},
+	{
+		"label": "the window armed BEFORE fn rather than after - a pass that outlasts it leaves the window already overdue - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\towed = 0;\n\t\tfiring = true;",
+		"replace": "\t\towed = 0;\n\t\tfiring = true;\n\t\tarmed = loop.timer(ms, reopen);",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "AND THE WINDOW IS NOT OVERDUE - it opened when the pass FINISHED, not when it started"
+	},
+	{
+		"label": "a coalescer delay of 0 taken literally - the window closes on any tick and nothing is ever folded - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\tlet ms = (type(delayMs) == 'int' && delayMs > 0) ? delayMs : COALESCE_MS;",
+		"replace": "\tlet ms = (type(delayMs) == 'int') ? delayMs : COALESCE_MS;",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "two seconds is not enough to close the default window"
+	},
+	{
+		"label": "flush() leaves the window it interrupted armed - a second unowned reopen clears armed behind the live window's back - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\t\tif (armed !== null)\n\t\t\t\tarmed.cancel();",
+		"replace": "\t\t\tif (false)\n\t\t\t\tarmed.cancel();",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "AND THE WINDOW IT INTERRUPTED WAS CANCELLED - one is armed afterwards, not two"
+	},
+	{
+		"label": "the verb table matched by substring - dnsmasq carries restart, so start opens the door - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\tif (one == verb)",
+		"replace": "\t\tif (index(one, verb) >= 0)",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "DNSMASQ MAY NOT BE STARTED - start is a substring of the restart it does carry"
+	},
+	{
+		"label": "the verb table matched by prefix - reload opens the door for reloaded - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\tif (one == verb)",
+		"replace": "\t\tif (substr(verb, 0, length(one)) == one)",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "AND FIREWALL MAY NOT BE reloaded - reload is a prefix of it"
+	},
+	{
+		"label": "running compared loosely, where 1 == true on this build - an INT 1 procd never sent reads as running (D40) - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "instances[key].running === true",
+		"replace": "instances[key].running == true",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "AN INT 1 IS NOT A RUNNING INSTANCE - only procd's own boolean is"
+	},
+	{
+		"label": "a uloop.process that would not start reported as a started restart - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\tif (handle == null)",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "THE DEFERRED RESTART REPORTS IT RATHER THAN CLAIMING SUCCESS"
+	},
+	{
+		"label": "the old service subscription dropped by assignment instead of removed - it keeps firing for the life of the process (O34) - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\t\tsubscription.remove();",
+		"replace": "\t\t\tsubscription;",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "AND THE OLD SUBSCRIPTION IS OFF THE BUS, not just out of this file"
+	},
+	{
+		"label": "no onLost hook registered - one ubusd restart makes the daemon deaf for good and says nothing - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\t\tif (bus.onLost(onBusLost) === true)",
+		"replace": "\t\tif (false)",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "AND onServiceEvent NO LONGER CLAIMS TO BE SUBSCRIBED"
+	},
+	{
+		"label": "the lost-bus handler returns without disowning the dead subscription - onServiceEvent keeps claiming to be subscribed - reds api/procd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc",
+		"find": "\tif (bus === null || bus !== lostBus || losing)\n\t\treturn;",
+		"replace": "\tif (true)\n\t\treturn;",
+		"probe": "packages/ci/probes/api/procd.uc",
+		"expect": "AND onServiceEvent NO LONGER CLAIMS TO BE SUBSCRIBED"
+	},
+	{
+		"label": "the handle a caller holds calls into the module unfenced again - a raise from set() crosses the api boundary and ends the daemon that armed the timer - reds api/loop",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc",
+		"find": "\t\t\t\treturn attempt('rearming.set', () => handle.set(next));",
+		"replace": "\t\t\t\treturn handle.set(next);",
+		"probe": "packages/ci/probes/api/loop.uc",
+		"expect": "SET DOES NOT RAISE ACROSS THE BOUNDARY - it answers null"
+	}
+]

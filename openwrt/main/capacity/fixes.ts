@@ -6,15 +6,16 @@
  * gc_thresh3 to 8192, pinned in /etc/sysctl.d/60-bm-scale.conf" is a sentence
  * somebody can decide about; "Fix" is not.
  *
- * The writer matters as much as the action. This module reaches a router two
- * ways - through the agent's own verbs, or over SSH - and which one it will use
- * depends on what the router has. A fix that reloads the firewall through the
- * agent and one that does it by writing a config file and running `fw4 reload`
- * over a shell have the same effect and different failure modes, and the person
- * pressing it should know which they are getting.
+ * The writer matters as much as the action, because different rows go through
+ * different router-side daemons and those fail differently: `tune_set` through
+ * the router's own bm-agent, a WAN Binding fix through bm-wanbind, a PPPoE fix
+ * through bm-pppoe-pool. A `tune_set` fix used to be able to go out over SSH
+ * instead, when the router's agent predated the call; that fallback is gone,
+ * so every fix this table offers is the router's own doing now, and `writer`
+ * says which daemon rather than which transport.
  */
 import type { AgentCapability } from '../probe'
-import { agentAtLeast, TUNE_AGENT_RELEASE, type TuneWanted } from '../agent'
+import type { TuneWanted } from '../agent'
 import type { CapacityFixRow } from './types'
 
 /** The agent's snake_case, translated to what `tuneSet` takes. */
@@ -57,16 +58,17 @@ function tuneAction(args: Record<string, string | number | boolean>): string {
 /** The row's two sentences, filled in from the kind and what this router has. */
 export function describeFix(
   row: CapacityFixRow,
-  capability: AgentCapability
+  // No branch here reads this any more: `tune_set` was the one kind whose
+  // writer depended on it, and it no longer has a second writer to choose
+  // between. Kept in the signature so `describeFixes` below still has one
+  // capability to read per list rather than one per row kind, which is the
+  // shape a caller building `CapacityFixRow[]` from one report expects.
+  _capability: AgentCapability
 ): { action: string; writer: string } {
-  const throughAgent = agentAtLeast(capability, TUNE_AGENT_RELEASE)
-
   if (row.kind === 'tune_set') {
     return {
       action: tuneAction(row.args),
-      writer: throughAgent
-        ? "the router's own bm-agent (tune_set)"
-        : 'this module over SSH, writing the same file'
+      writer: "the router's own bm-agent (tune_set)"
     }
   }
 
@@ -79,6 +81,13 @@ export function describeFix(
   }
 
   if (row.kind === 'wanbind_settings_set') {
+    if (typeof row.args.wan_table_base === 'number') {
+      return {
+        action: `Move the band bm-wanbind gives WAN routing tables out of to ${row.args.wan_table_base}, clear of every PPPoE pool's window. Tables already stamped keep their numbers; only the next WAN needing one is affected.`,
+        writer: 'bm-wanbind, on the router'
+      }
+    }
+
     return {
       action:
         "Turn LAN-local rules back on, so a bound address still reaches this router's other networks instead of being sent out of its WAN addressed to a private network.",

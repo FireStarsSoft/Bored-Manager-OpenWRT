@@ -1,0 +1,74 @@
+[
+  {
+    "label": "pass totals: retain slow pass between reads",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/lib/pass_totals.uc",
+    "find": "state.overBudget++;",
+    "replace": "state.overBudget += 0;",
+    "probe": "packages/ci/probes/api/pass_totals.uc",
+    "expect": "exact budget is accepted, only strictly greater counted"
+  },
+  {
+    "label": "pass totals: bound histogram memory",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/lib/pass_totals.uc",
+    "find": "ms > BUDGET_MS ? BUDGET_MS + 1 : ms",
+    "replace": "ms",
+    "probe": "packages/ci/probes/api/pass_totals.uc",
+    "expect": "storage never grows beyond budget plus overflow buckets"
+  },
+  {
+    "label": "pass totals: keep historical maximum",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/lib/pass_totals.uc",
+    "find": "if (state.maxMs == null || ms > state.maxMs)",
+    "replace": "if (true)",
+    "probe": "packages/ci/probes/api/pass_totals.uc",
+    "expect": "intervening slow pass remains the maximum"
+  },
+  {
+    "label": "pass totals: clock failure is unread",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/lib/pass_totals.uc",
+    "find": "state.clockErrors++;",
+    "replace": "state.clockErrors += 0;",
+    "probe": "packages/ci/probes/api/pass_totals.uc",
+    "expect": "invalid clocks are counted"
+  },
+  {
+    "label": "pass totals: snapshot cannot mutate counters",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/lib/pass_totals.uc",
+    "find": "histogram: { ...state.histogram }",
+    "replace": "histogram: state.histogram",
+    "probe": "packages/ci/probes/api/pass_totals.uc",
+    "expect": "report cannot mutate live bucket"
+  },
+  {
+    "label": "pass totals: PPP records every attempt",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "totals.record(state.passTotals, started, millis(),\n\t\tstate.complete && configurationRead() ? 'ok' : 'unread');",
+    "replace": ";",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "PPP cumulative attempts include both passes between reads"
+  },
+  {
+    "label": "pass totals: binding exceptions are recorded",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+    "find": "totals.record(state.passTotals, started, millis(), 'error');",
+    "replace": ";",
+    "probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+    "expect": "binding exception is counted before propagating"
+  },
+  {
+    "label": "pass totals: binding synchronous pass is included",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+    "find": "totals.record(state.passTotals, began, millis(), state.passOutcome);",
+    "replace": ";",
+    "probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+    "expect": "binding synchronous UI pass is included"
+  },
+  {
+    "label": "pass totals: generation marks reset",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+    "find": "totals.create(state.passTotals.generation + 1)",
+    "replace": "totals.create(state.passTotals.generation)",
+    "probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+    "expect": "binding reset starts a different generation"
+  }
+]

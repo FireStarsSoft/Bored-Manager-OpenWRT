@@ -30,15 +30,22 @@ import type {
   WanbindInfo,
   WanbindInstanceConfig,
   WanbindSettings,
+  WanbindVerdict,
   WanbindWaiting,
   WanbindWan
 } from '../../openwrt/main/agent'
+// Types the outer barrel does not re-export under their own name (nothing
+// outside `agent/` reads `Rule`/`Table`/`RuleBands`/`Event` today) - reached
+// through the same sub-barrel `agent/pppoe.ts` and `agent/wanbind-types.ts`
+// alias from, which `scripts/check-size.mjs` never walks under `tests/`.
+import type { WanbindRecords } from '../../openwrt/main/agent/contract'
 import { DEFAULT_RULES } from '../../openwrt/main/config'
 import type { JobSpec, OpenWrtJob } from '../../openwrt/main/jobs'
 import type { AgentCapability } from '../../openwrt/main/probe'
 import { HostStore } from '../../openwrt/main/store'
 import type { RouterModel } from '../../openwrt/main/types'
 import { BindingManager } from '../../openwrt/main/wanbind'
+import { contractApiVersion, guardRoute, minimalReply, page, parseUbusCall, policyRefusal, rulesPage, type GuardBus } from './contract'
 // Two files rather than the barrel, and deliberately: the handover is not
 // published from `wanbind/index.ts` because nothing outside the folder is meant
 // to run it, and neither is the runtime object it takes. The size gate walks
@@ -62,6 +69,16 @@ export type RouterBinding = WanbindBindingsReply['bindings'][number]
 export type RouterBand = WanbindBindingsReply['band']
 export type RouterInstanceState = WanbindInfo['instances'][number]
 
+/** A band with room in it, which is the case nothing below is about. */
+export const USABLE_BAND: RouterBand = {
+  base: 19_000,
+  span: 1_000,
+  top: 19_999,
+  reason: null,
+  usable: true,
+  fallbackReason: null
+}
+
 /** What the daemon runs on when nothing is in `config wanbind 'main'`. */
 export const DAEMON_SETTINGS: WanbindSettings = {
   enabled: true,
@@ -74,17 +91,10 @@ export const DAEMON_SETTINGS: WanbindSettings = {
   wan_warn_uptime: 5,
   wan_error_grace: 20,
   release_grace: 120,
+  band: { ...USABLE_BAND },
   lan_local: true,
-  local_pref_base: 18_000
-}
-
-/** A band with room in it, which is the case nothing below is about. */
-export const USABLE_BAND: RouterBand = {
-  base: 19_000,
-  span: 1_000,
-  top: 19_999,
-  reason: null,
-  usable: true
+  local_pref_base: 18_000,
+  local: { enabled: true, base: 18_000, span: 64, top: 18_063, reason: null, usable: true }
 }
 
 // ------------------------------------------------------------------ builders
@@ -104,7 +114,6 @@ export function instanceConfig(over: Partial<WanbindInstanceConfig> = {}): Wanbi
     rangeFrom: '',
     rangeTo: '',
     clientsPerWan: 1,
-    slot: 0,
     rulePrefBase: 20_000,
     catchAllPref: 29_900,
     catchAllTable: 29_999,
@@ -119,8 +128,13 @@ export function instanceConfig(over: Partial<WanbindInstanceConfig> = {}): Wanbi
 export function instanceState(over: Partial<RouterInstanceState> = {}): RouterInstanceState {
   return {
     id: 'bmi_aaa001',
+    lan: 'lan',
+    carrier: 'eth1',
+    enabled: true,
     ready: true,
     lanCidr: '192.168.1.0/24',
+    sticky: true,
+    remap: true,
     bound: 0,
     carrying: 0,
     seats: -1,
@@ -149,7 +163,6 @@ export function assignment(over: Partial<WanbindAssignment> = {}): WanbindAssign
     pref: 20_000,
     table: 10_001,
     assignedAt: 1_700_000_000,
-    verified: true,
     ...over
   }
 }
@@ -185,6 +198,7 @@ export function binding(over: Partial<RouterBinding> = {}): RouterBinding {
     host: '',
     wan: 'wan1',
     lan: 'lan',
+    lanInferred: false,
     lanCidr: '10.0.0.0/24',
     lanZone: 'lan',
     wanZone: 'wan',
@@ -194,7 +208,6 @@ export function binding(over: Partial<RouterBinding> = {}): RouterBinding {
     stampedTable: 101,
     wanTable: 101,
     state: 'bound',
-    parkedBy: '',
     ip: '10.0.0.11',
     since: 1_700_000_000,
     reason: '',
@@ -208,6 +221,28 @@ export function binding(over: Partial<RouterBinding> = {}): RouterBinding {
   }
 }
 
+/**
+ * One session of a PPPoE pool, as `wans` reports it.
+ *
+ * A physical WAN and a pool session were the same fixture until this release,
+ * which is how a picker that could not tell them apart went unnoticed: a pool of
+ * thirty-two is thirty-two rows differing only in a number, on one carrier, in
+ * a zone of its own, with a table the pool chose rather than the binder.
+ */
+export function poolWan(over: Partial<WanbindWan> = {}): WanbindWan {
+  return wan({
+    name: 'f01',
+    proto: 'pppoe',
+    device: 'eth4m1',
+    l3Device: 'pppoe-f01',
+    ipv4: { addr: '100.64.1.3', mask: 32 },
+    table: 10_001,
+    zone: 'bmwanpool',
+    pool: 'f0',
+    ...over
+  })
+}
+
 /** One interface a WAN port or a carrier could be, as `wans` reports it. */
 export function wan(over: Partial<WanbindWan> = {}): WanbindWan {
   return {
@@ -215,6 +250,7 @@ export function wan(over: Partial<WanbindWan> = {}): WanbindWan {
     proto: 'dhcp',
     device: 'eth1',
     l3Device: 'eth1',
+    carrier: 'eth1',
     up: true,
     pending: false,
     uptime: 3_600,
@@ -233,8 +269,23 @@ export function wan(over: Partial<WanbindWan> = {}): WanbindWan {
 
 // -------------------------------------------------------------------- the fake
 
+/** One row of `bm.wanbind rules`, exactly as `monitor_report.uc`'s `report()` builds it. */
+export type RouterRule = WanbindRecords.Rule
+
+/** One transition `bm.wanbind events` remembers - `record()`'s own row, plus the instance it belongs to. */
+export type RouterEvent = WanbindRecords.Event & { instance: string }
+
 /** Everything the daemon would answer from, as one object a test may edit. */
 export interface WanbindState {
+  /**
+   * The daemon's own `apiVersion` - what `info` answers and what
+   * `policyRefusal` checks every call's arguments against (a key `guard` or
+   * `offset`/`limit`/`filter`/`sort` arrived with only above the floor that
+   * key's `guardSince`/`pagingSince` names). Defaults to the contract file's
+   * own current version, so an un-seeded fake is "today's router" and a test
+   * about an older one says so by seeding this lower.
+   */
+  apiVersion: number
   settings: WanbindSettings
   /** The instance half's switch. Bindings are reconciled either way. */
   enabled: boolean
@@ -246,6 +297,33 @@ export interface WanbindState {
   bindings: RouterBinding[]
   band: RouterBand
   wans: WanbindWan[]
+  /** `layout`'s source rows - one verdict per interface, `layout.uc weigh()`. */
+  interfaces: WanbindVerdict[]
+  options: Array<{ value: string; label: string }>
+  /** `rules`'s source rows - one classified rule, `monitor_report.uc report()`. */
+  rules: RouterRule[]
+  /** `events`'s source rows, every instance's ring in one array (newest last, as `record()` appends). */
+  events: RouterEvent[]
+  /**
+   * `info.started` and `info.uptime`: the daemon's own clock, in seconds.
+   *
+   * The two together are the router's `time()` as far as any caller is
+   * concerned (`openwrt/main/wanbind/clock.ts routerNow`), and every duration
+   * a binding surface shows is measured against them rather than against this
+   * machine's - a router with no working NTP is the one somebody most often
+   * has that page open to fix.
+   */
+  started: number
+  uptime: number
+  /**
+   * The guard record this daemon reaches over the bus, or null.
+   *
+   * Null is a router whose `bm.agent` is not answering, which is a real state
+   * rather than a test convenience: §5.2's last row says the write still has
+   * to land. A test that wants the guard modelled hands this `fakeAgent`'s own
+   * `guardBus()`, so the two fakes talk about one snapshot.
+   */
+  guard: GuardBus | null
   core: WanbindInfo['core']
 }
 
@@ -299,42 +377,6 @@ function isExecResult(value: unknown): value is ModuleExecResult {
   )
 }
 
-const PREFIX = 'ubus -S call bm.wanbind '
-
-/**
- * The verb and its one JSON document, out of the command line the client built.
- *
- * `shQuote` wraps the payload in single quotes and escapes an inner one as
- * `'\''`, so this undoes exactly that rather than assuming a payload has no
- * apostrophe in it - an instance called `Bob's shop` is a name somebody will
- * type, and a fixture that silently failed to parse it would report the call as
- * never having been made.
- */
-function parseCall(command: string): WanbindCall | null {
-  const at = command.indexOf(PREFIX)
-  if (at < 0) return null
-  const rest = command.slice(at + PREFIX.length)
-  const space = rest.indexOf(' ')
-  const verb = space < 0 ? rest.trim() : rest.slice(0, space).trim()
-  if (!verb) return null
-
-  const quoted = space < 0 ? '' : rest.slice(space + 1).trim()
-  if (!quoted.startsWith("'") || !quoted.endsWith("'")) return { verb, args: {} }
-  const json = quoted.slice(1, -1).split(`'\\''`).join("'")
-  try {
-    const parsed: unknown = JSON.parse(json)
-    return {
-      verb,
-      args:
-        parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-          ? (parsed as Record<string, unknown>)
-          : {}
-    }
-  } catch {
-    return { verb, args: {} }
-  }
-}
-
 function emptyCore(): WanbindInfo['core'] {
   return {
     ready: true,
@@ -347,12 +389,41 @@ function emptyCore(): WanbindInfo['core'] {
     shadowed: 0,
     waiting: 0,
     disabled: 0,
-    refused: 0
+    refused: 0,
+    holdTable: 0,
+    holdReason: null,
+    holdShared: false,
+    passes: 0,
+    written: 0,
+    removed: 0,
+    unverified: 0,
+    lastUnverified: [],
+    events: 0,
+    lastPassAt: 0,
+    lastPassMs: 0
   }
 }
 
 function counters(): WanbindInfo['netlink'] {
   return { written: 0, verified: 0, unverified: 0, removed: 0, lastUnverified: [] }
+}
+
+/**
+ * `waiting`'s own three counts (`seats.uc:263-337`) - held first (a device
+ * held out of the pool by hand outranks any `why`), then `reserved`, then
+ * everything else is `queued`. Counted over the instance-narrowed rows before
+ * paging touches them, exactly as `waiting()` counts before it slices.
+ */
+function waitingCounts(rows: readonly WanbindWaiting[]): { queued: number; held: number; reserved: number } {
+  let queued = 0
+  let held = 0
+  let reserved = 0
+  for (const row of rows) {
+    if (row.held) held++
+    else if (row.why === 'reserved') reserved++
+    else queued++
+  }
+  return { queued, held, reserved }
 }
 
 /**
@@ -367,6 +438,7 @@ function counters(): WanbindInfo['netlink'] {
 export function fakeWanbind(seed: Partial<WanbindState> = {}): WanbindDaemon {
   const configured = seed.configured ?? []
   const state: WanbindState = {
+    apiVersion: seed.apiVersion ?? contractApiVersion('bm.wanbind'),
     settings: seed.settings ?? { ...DAEMON_SETTINGS },
     enabled: seed.enabled ?? true,
     bindingsMaintained: seed.bindingsMaintained ?? true,
@@ -381,6 +453,17 @@ export function fakeWanbind(seed: Partial<WanbindState> = {}): WanbindDaemon {
     bindings: seed.bindings ?? [],
     band: seed.band ?? { ...USABLE_BAND },
     wans: seed.wans ?? [],
+    interfaces: seed.interfaces ?? [],
+    options: seed.options ?? [],
+    rules: seed.rules ?? [],
+    events: seed.events ?? [],
+    // A router whose clock agrees with this machine's, which is the ordinary
+    // one - so every duration a fixture builds from `Date.now()` reads the way
+    // it would on a real router. A test that wants the two clocks apart, which
+    // is the case the arithmetic exists for, seeds these two itself.
+    started: seed.started ?? Math.floor(Date.now() / 1_000) - 600,
+    uptime: seed.uptime ?? 600,
+    guard: seed.guard ?? null,
     core: seed.core ?? emptyCore()
   }
 
@@ -390,11 +473,12 @@ export function fakeWanbind(seed: Partial<WanbindState> = {}): WanbindDaemon {
   const info = (): WanbindInfo => ({
     name: 'bm-wanbind',
     release: '2.4.0',
-    apiVersion: 2,
+    apiVersion: state.apiVersion,
     enabled: state.enabled,
     bindingsMaintained: state.bindingsMaintained,
     interval: state.settings.interval,
-    uptime: 600,
+    started: state.started,
+    uptime: state.uptime,
     settings: state.settings,
     instances: state.instances,
     configured: state.configured,
@@ -405,15 +489,25 @@ export function fakeWanbind(seed: Partial<WanbindState> = {}): WanbindDaemon {
   const bindingsReply = (args: Record<string, unknown>): WanbindBindingsReply => {
     const id = String(args.id ?? '')
     const source = String(args.source ?? '')
-    const rows = state.bindings.filter(
+    const narrowed = state.bindings.filter(
       (entry) => (!id || entry.id === id) && (!source || entry.source === source)
     )
-    return {
+    // `bind.uc bindings()` (packages/bm-wanbind/.../ctl/bind.uc:1141-1317): the
+    // legacy road answers `narrowed` unbounded and nothing more; a caller who
+    // sent any of the four paging keys gets it windowed, with `total`/
+    // `filteredCount`/`offset`/`limit`/`capped`/`sort` beside it.
+    const { rows, envelope } = page('bm.wanbind', 'bindings', args, narrowed, state.apiVersion)
+    // Built as a loose record and cast once at the end: `envelope` is a plain
+    // `Record<string, unknown>` (it may or may not carry `total`/`sort`/...),
+    // and spreading it into an object literal target-typed as
+    // `WanbindBindingsReply` directly would have TypeScript check each
+    // spread key against that interface's narrower types.
+    const reply: Record<string, unknown> = {
       bindings: rows,
       filtered: Boolean(id || source),
       counts: {
-        manual: rows.filter((entry) => entry.source === 'manual').length,
-        derived: rows.filter((entry) => entry.source !== 'manual').length,
+        manual: narrowed.filter((entry) => entry.source === 'manual').length,
+        derived: narrowed.filter((entry) => entry.source !== 'manual').length,
         byState: {}
       },
       band: state.band,
@@ -425,8 +519,10 @@ export function fakeWanbind(seed: Partial<WanbindState> = {}): WanbindDaemon {
         catchAllTable: entry.catchAllTable,
         scope: [entry.rangeFrom && entry.rangeTo ? `${entry.rangeFrom}-${entry.rangeTo}` : 'lan']
       })),
-      maintained: state.bindingsMaintained
+      maintained: state.bindingsMaintained,
+      ...envelope
     }
+    return reply as unknown as WanbindBindingsReply
   }
 
   /** `bind` is create-and-edit in one, so this writes through the same door. */
@@ -518,15 +614,21 @@ export function fakeWanbind(seed: Partial<WanbindState> = {}): WanbindDaemon {
     },
     assignments: (args) => {
       const id = String(args.instance ?? '')
-      return {
-        assignments: id
-          ? state.assignments.filter((entry) => entry.instance === id)
-          : state.assignments
-      }
+      const narrowed = id ? state.assignments.filter((entry) => entry.instance === id) : state.assignments
+      // `seats.uc assignments()` (packages/bm-wanbind/.../ctl/seats.uc:191-241):
+      // unbounded on the legacy road, windowed only for a caller who asked.
+      const { rows, envelope } = page('bm.wanbind', 'assignments', args, narrowed, state.apiVersion)
+      return { assignments: rows, ...envelope }
     },
     waiting: (args) => {
       const id = String(args.instance ?? '')
-      return { waiting: id ? state.waiting.filter((entry) => entry.instance === id) : state.waiting }
+      const narrowed = id ? state.waiting.filter((entry) => entry.instance === id) : state.waiting
+      // `seats.uc waiting()` (packages/bm-wanbind/.../ctl/seats.uc:244-390):
+      // always windowed to `legacy` (500) rows even unasked, `counts` over the
+      // whole instance-narrowed queue either way, `filteredCount`/`sort` only
+      // once a paging key was actually sent.
+      const { rows, envelope } = page('bm.wanbind', 'waiting', args, narrowed)
+      return { waiting: rows, counts: waitingCounts(narrowed), ...envelope }
     },
     bindings: (args) => bindingsReply(args),
     bind,
@@ -644,19 +746,65 @@ export function fakeWanbind(seed: Partial<WanbindState> = {}): WanbindDaemon {
       state.instances = state.instances.filter((entry) => entry.id !== id)
       return { ok: true, id, removed: 0, forwardings: 0, reason: null }
     },
-    wans: () => ({ ok: true, wans: state.wans, carriers: [] }),
-    layout: () => ({ ok: true, interfaces: [], stated: true }),
-    rules: () => ({
-      ok: true,
-      read: true,
-      count: 0,
-      capped: false,
-      limit: 0,
-      rules: [],
-      bands: { direct: { base: state.band.base, top: state.band.top }, instances: [] },
-      main: null,
-      tables: []
-    }),
+    wans: (args) => {
+      // `info.uc wanList()` (packages/bm-wanbind/.../ctl/info.uc:536-753):
+      // `carriers` is never windowed even on the asked road - only `wans` is.
+      const { rows, envelope } = page('bm.wanbind', 'wans', args, state.wans, state.apiVersion)
+      return { ok: true, reason: null, wans: rows, carriers: [], ...envelope }
+    },
+    layout: (args) => {
+      // `info.uc interfaces()` (packages/bm-wanbind/.../ctl/info.uc:433-469).
+      const { rows, envelope } = page('bm.wanbind', 'layout', args, state.interfaces, state.apiVersion)
+      return { ok: true, interfaces: rows, stated: true, ...envelope }
+    },
+    options: (args) => {
+      if (!['wan-ports', 'lan-ifaces', 'binding-lans', 'binding-carriers'].includes(String(args.kind))) return { ok: false, reason: 'unknown option source', options: [] }
+      const { rows, envelope } = page('bm.wanbind', 'options', args, state.options, state.apiVersion)
+      return { ok: true, options: rows, read: true, auditing: null, ...envelope }
+    },
+    rules: (args) => {
+      // `monitor.uc rulesReport()` / `monitor_report.uc report()`
+      // (packages/bm-wanbind/.../ctl/monitor.uc:203-241, .../model/monitor_report.uc:620-777):
+      // its own envelope - `count`/`raw`, never `total` - which none of the
+      // other paged verbs' shape fits, so it goes through `rulesPage` rather
+      // than `page()`.
+      const { rows, envelope } = rulesPage(args, state.rules, state.rules.length)
+      return {
+        ok: true,
+        read: true,
+        rules: rows,
+        // The whole `bands` object the daemon sends, because a reader that only
+        // ever saw `direct` here could not be caught treating the daemon's own
+        // LAN-local rules as somebody else's.
+        bands: {
+          direct: { base: state.band.base, top: state.band.top },
+          local: {
+            base: DAEMON_SETTINGS.local_pref_base,
+            top: DAEMON_SETTINGS.local_pref_base + 63
+          },
+          foreign: 0,
+          outranking: { count: 0, below: state.band.base, rules: [] },
+          instances: []
+        },
+        main: null,
+        tables: [],
+        reasonsOmitted: false,
+        ...envelope
+      }
+    },
+    rule_explain: () => ({ ok: true, read: true, found: false }),
+    events: (args) => {
+      const id = String(args.instance ?? '')
+      // `events.uc list()` (packages/bm-wanbind/.../ctl/events.uc:130-152):
+      // newest first, and - since it has no `filter`/`sort` at all - the same
+      // six keys whether or not a paging key was sent.
+      const ring = (id ? state.events.filter((entry) => entry.instance === id) : state.events)
+        .slice()
+        .reverse()
+        .map((row) => ({ at: row.at, kind: row.kind, mac: row.mac, ip: row.ip, wan: row.wan, from: row.from }))
+      const { rows, envelope } = page('bm.wanbind', 'events', args, ring)
+      return { ok: true, instance: id, events: rows, ...envelope }
+    },
     verify: () => ({ ok: true, read: true, checked: 0, present: 0, missing: [], extra: [] }),
     pin: () => ({ ok: true }),
     reassign: (args) => ({ mac: String(args.mac ?? ''), from: '', wan: 'pd00002' }),
@@ -675,19 +823,40 @@ export function fakeWanbind(seed: Partial<WanbindState> = {}): WanbindDaemon {
     payloads: (verb) => calls.filter((call) => call.verb === verb).map((call) => call.args),
     count: (verb) => calls.filter((call) => call.verb === verb).length,
     answer: (command) => {
-      const call = parseCall(command)
+      const call = parseUbusCall('bm.wanbind', command)
       if (!call) return null
       calls.push(call)
+      // Every verb runs the router's own ubus policy first - an undeclared
+      // key, a wrong wire type, `guard` or a paging key below the floor that
+      // key arrived at, or a method this apiVersion has never had - so that a
+      // caller sending something the real daemon would refuse reds here too,
+      // whether or not a test happens to override that verb.
+      const refusal = policyRefusal('bm.wanbind', call.verb, call.args, state.apiVersion)
+      if (refusal) return refusal
+      // Then the guard policy, which is the other thing a guarded verb does
+      // before it runs: arm, join, or refuse by name.
+      const step = guardRoute(state.guard, call.verb, call.args, 'bm.wanbind', state.apiVersion)
+      if (step.refuse) {
+        return OK(JSON.stringify({ ok: false, reason: step.refuse, guard: { armed: false } }))
+      }
       const handler = overrides.get(call.verb) ?? defaults[call.verb]
-      // A ubus method the daemon does not have exits non-zero with its own
-      // sentence on stderr, which is the shape the client turns into "The agent
-      // refused <verb>: ...". Answering `{}` instead would let a test pass
-      // against a call that could never have worked on a router.
-      if (!handler) return { code: 1, stdout: '', stderr: `Command failed: Not found` }
+      // The contract lists this method (policyRefusal already refused
+      // anything it does not, or that this apiVersion predates) but no fake
+      // scripts it: answer the narrowest honest shape its own reply map
+      // allows rather than pretending the router refused a call it would not.
+      if (!handler) return OK(JSON.stringify(minimalReply('bm.wanbind', call.verb)))
       const reply = handler(call.args, state)
       if (isExecResult(reply)) return reply
       // A ubus method with nothing to say answers with no body at all.
-      return OK(reply === undefined ? '' : JSON.stringify(reply))
+      if (reply === undefined) return OK('')
+      // The guard record rides on the reply the controller built, exactly as
+      // `bm/ctl/guarded.uc under()` copies it on: `ok` is whatever the verb
+      // decided and the record is added beside it.
+      const body =
+        step.guard && typeof reply === 'object' && reply !== null && !Array.isArray(reply)
+          ? { ...(reply as Record<string, unknown>), guard: step.guard }
+          : reply
+      return OK(JSON.stringify(body))
     }
   }
 }
@@ -713,6 +882,7 @@ export function bindingCapability(over: Partial<AgentCapability> = {}): AgentCap
     features: [
       { name: 'bm-wanbind', version: '2.4.0', apiVersion: 2, provides: ['binding', 'direct'] }
     ],
+    methods: [],
     guard: null,
     usable: true,
     problem: null,
@@ -722,16 +892,13 @@ export function bindingCapability(over: Partial<AgentCapability> = {}): AgentCap
   }
 }
 
-/** The router as the fast sweep saw it, which is where a WAN's own state comes from. */
+/** The router's model as `bm.agent interfaces`/`devices` build it, which is where a WAN's own live state comes from. */
 export function routerModel(over: Partial<RouterModel> = {}): RouterModel {
   return {
     t: 1_700_000_000_000,
     sys: { uptimeSec: 4_000, load1: 0, memTotal: 512_000, memFree: 200_000 },
     ifaces: [],
-    poolDev: { count: 0, rx: 0, tx: 0 },
     leases: [],
-    rules: [],
-    rates: {},
     ...over
   }
 }
@@ -741,7 +908,7 @@ export interface WanbindDeps {
   daemon: WanbindDaemon
   store: HostStore
   /** Every job started, in order, with what its work actually did. */
-  jobs: Array<{ kind: string; label: string; ok: boolean; error: string }>
+  jobs: Array<{ kind: string; label: string; ok: boolean; error: string; result: string }>
   /** Every line the module wrote to its own event trail this run. */
   events: Array<{ kind: string; text: string }>
   config: { effectiveRules: () => { execTimeoutSec: number } }
@@ -792,11 +959,14 @@ export function wanbindDeps(options: WanbindOptions = {}): WanbindDeps {
     config: { effectiveRules: () => ({ execTimeoutSec: 60 }) },
     jobRunner: {
       start: (spec) => {
-        const entry = { kind: spec.kind, label: spec.label, ok: true, error: '' }
+        // `result` is what the item returned - which for a mutation job is the
+        // sentence `runMutationJob` passes through from the work it ran, and so
+        // the only place a caller's own words about what happened are visible.
+        const entry = { kind: spec.kind, label: spec.label, ok: true, error: '', result: '' }
         jobs.push(entry)
         void (async () => {
           try {
-            for (const item of spec.items) await item.run(() => false)
+            for (const item of spec.items) entry.result = String(await item.run(() => false) ?? '')
           } catch (error) {
             entry.ok = false
             entry.error = error instanceof Error ? error.message : String(error)
@@ -869,7 +1039,7 @@ export interface WanbindClient {
   /** Every line written to the module-wide event trail this run. */
   events: Array<{ kind: string; text: string }>
   /** Every job the manager started, in order, with what it did when it ran. */
-  jobs: Array<{ kind: string; label: string; ok: boolean; error: string }>
+  jobs: Array<{ kind: string; label: string; ok: boolean; error: string; result: string }>
   /** Fetch from the daemon and rebuild both snapshots, the way a tick does. */
   tick(): Promise<void>
   dispose(): void

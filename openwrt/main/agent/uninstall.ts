@@ -36,9 +36,29 @@ const REMOVE_TIMEOUT_MS = 180_000
  *
  * The reverse of the install order, and for the same reason - a feature package
  * removed after the agent has nothing left to deregister from, and its prerm is
- * the thing that takes its rules off the router.
+ * the thing that takes its rules off the router. `bm-ui` sits between the LuCI
+ * app and the agent for the same reason: it depends on the agent, and nothing
+ * else depends on it. It gains no translation package of its own here - 2.7.0
+ * builds no successor to `luci-i18n-bm-vi`, which stays on the list on its own
+ * account: a router upgraded from 2.6.0 may still be carrying it, and this file
+ * already skips a name that turns out not to be installed.
  */
-const ORDER = ['bm-wanbind', 'bm-pppoe-pool', 'luci-i18n-bm-vi', 'luci-app-bm', 'bm-agent']
+const ORDER = ['bm-wanbind', 'bm-pppoe-pool', 'luci-i18n-bm-vi', 'luci-app-bm', 'bm-ui', 'bm-native', 'bm-agent']
+
+async function nativeInstalled(runtime: AgentRuntime): Promise<boolean> {
+  // Native can be installed while explicitly disabled, so the acceleration
+  // verdict cannot tell us whether its package needs removing. Exit 1 with no
+  // diagnostic is apk's ordinary --exists miss; database/transport errors are
+  // unknown rather than absence.
+  const result = await runtime.deps.ctx.exec(
+    "apk info --no-network --exists 'bm-native' >/dev/null",
+    { timeoutMs: 10_000 }
+  )
+  if ((result.code !== 0 && result.code !== 1) || result.stdout !== '' || result.stderr !== '') {
+    throw new Error('Could not determine whether the optional bm-native package is installed')
+  }
+  return result.code === 0
+}
 
 function flag(values: Record<string, unknown>, key: string): boolean {
   const value = values[key]
@@ -48,17 +68,17 @@ function flag(values: Record<string, unknown>, key: string): boolean {
 }
 
 /**
- * Which of the four are actually on this router.
+ * Which owned packages are actually on this router.
  *
- * Read from what the agent reported rather than by asking apk: the probe
- * already knows, and a second round trip to learn something already in hand is
- * a round trip on every router the app is connected to.
+ * The probe reports feature packages. The optional native package needs its
+ * own presence query because disabling it does not uninstall it.
  */
-function installedPackages(runtime: AgentRuntime): string[] {
+async function installedPackages(runtime: AgentRuntime): Promise<string[]> {
   const agent = runtime.deps.agent()
   if (!agent.installed) return []
 
   const present = new Set<string>(['bm-agent'])
+  if (await nativeInstalled(runtime)) present.add('bm-native')
   for (const name of agent.provides) {
     if (name === 'binding') present.add('bm-wanbind')
     if (name === 'pppoe') present.add('bm-pppoe-pool')
@@ -70,6 +90,10 @@ function installedPackages(runtime: AgentRuntime): string[] {
       present.add('luci-app-bm')
       present.add('luci-i18n-bm-vi')
     }
+    // The router's own pages. A separate package from the LuCI app above, so
+    // a router carrying both during the changeover removes both, each by its
+    // own name.
+    if (name === 'ui') present.add('bm-ui')
   }
 
   return ORDER.filter((name) => present.has(name))
@@ -97,7 +121,13 @@ export async function checkUninstall(
     )
   }
 
-  const packages = installedPackages(runtime)
+  let packages: string[]
+  try {
+    packages = await installedPackages(runtime)
+  } catch (error) {
+    return failedCheck('The installed package inventory could not be read',
+      error instanceof Error ? error.message : String(error))
+  }
   if (!packages.length) {
     return failedCheck(
       'There is nothing to remove',
@@ -283,6 +313,14 @@ export async function applyUninstall(runtime: AgentRuntime, raw: unknown): Promi
       ok: false,
       error: `something started since that check: ${[...blocking.instances, ...blocking.batches].join(', ')} - stop it and check again`
     }
+  }
+
+  try {
+    if (await nativeInstalled(runtime) !== plan.packages.includes('bm-native')) {
+      return { ok: false, error: 'the optional native package changed since that check - check again' }
+    }
+  } catch (error) {
+    return { ok: false, error: error instanceof Error ? error.message : String(error) }
   }
 
   let jobId: string

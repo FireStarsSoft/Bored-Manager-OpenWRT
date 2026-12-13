@@ -1,0 +1,74 @@
+[
+	{
+		"label": "a defined record nothing references stops being refused - an unread shape ships in the contract and the generated types - reds openwrt-contract-gen",
+		"file": "scripts/gen-contract.mjs",
+		"find": "    if (!referencedNames.has(name)) {",
+		"replace": "    if (false && !referencedNames.has(name)) {",
+		"probe": "tests/unit/openwrt-contract-gen.test.ts",
+		"expect": "refuses a defined record that nothing references - not a field, not a reply"
+	},
+	{
+		"label": "a record name a field references but the object never defines stops being refused - the generated interface names a type that does not exist - reds openwrt-contract-gen",
+		"file": "scripts/gen-contract.mjs",
+		"find": "    if (!Object.prototype.hasOwnProperty.call(records, base)) {",
+		"replace": "    if (false) {",
+		"probe": "tests/unit/openwrt-contract-gen.test.ts",
+		"expect": "refuses a record name a FIELD references that the object does not define"
+	},
+	{
+		"label": "an optional entry naming no field stops being refused - a typo in optional silently marks nothing optional - reds openwrt-contract-gen",
+		"file": "scripts/gen-contract.mjs",
+		"find": "      if (!fieldNames.has(key)) {",
+		"replace": "      if (false) {",
+		"probe": "tests/unit/openwrt-contract-gen.test.ts",
+		"expect": "refuses an `optional` entry naming a key not in `fields`"
+	},
+	{
+		"label": "a record with no builtBy stops being refused - a shape nobody traced to the router enters the contract - reds openwrt-contract-gen",
+		"file": "scripts/gen-contract.mjs",
+		"find": "    if (!Array.isArray(record.builtBy) ||",
+		"replace": "    if (false && !Array.isArray(record.builtBy) ||",
+		"probe": "tests/unit/openwrt-contract-gen.test.ts",
+		"expect": "refuses a record with no builtBy"
+	},
+	{
+		"label": "a record field may name a request-only enum - a reply type built from a vocabulary the router never answers in - reds openwrt-contract-gen",
+		"file": "scripts/gen-contract.mjs",
+		"find": "if (!entry || (entry.direction !== 'reply' && entry.direction !== 'both')) {",
+		"replace": "if (!entry) {",
+		"probe": "tests/unit/openwrt-contract-gen.test.ts",
+		"expect": "refuses a record field naming an enum whose direction is \"request\""
+	},
+	{
+		"label": "the guard floor read off non-arming methods - AGENT_GUARD_API and its siblings vanish, so the module cannot tell when it may send guard - reds openwrt-contract-gen",
+		"file": "scripts/gen-contract.mjs",
+		"find": ".filter(([, method]) => method.guard === 'arm')\n      .map(([methodName, method]) => [methodName, method.guardSince])",
+		"replace": ".filter(([, method]) => method.guard === 'never')\n      .map(([methodName, method]) => [methodName, method.guardSince])",
+		"probe": "tests/unit/openwrt-contract-gen.test.ts",
+		"expect": "emits both floors independently - paging from pagingSince, guard from guardSince, neither preferred over the other"
+	},
+	{
+		"label": "every record key emitted required - optional keys a row omits are promised to the app anyway - reds openwrt-contract-gen",
+		"file": "scripts/gen-contract.mjs",
+		"find": "${optionalKeys.has(key) ? '?' : ''}",
+		"replace": "${''}",
+		"probe": "tests/unit/openwrt-contract-gen.test.ts",
+		"expect": "declares a real interface for every record the object defines, alphabetical, after the inlined enums"
+	},
+	{
+		"label": "builtBy rendered as one backtick span again - check-docs sets every entry aside and never checks it - reds openwrt-contract-gen",
+		"file": "scripts/gen-contract.mjs",
+		"find": "return space === -1 ? `\\`${entry}\\`` : `\\`${entry.slice(0, space)}\\`${entry.slice(space)}`",
+		"replace": "return `\\`${entry}\\``",
+		"probe": "tests/unit/openwrt-contract-gen.test.ts",
+		"expect": "renders a section per method with its flags, args, paging, reply and note"
+	},
+	{
+		"label": "a reply file stops importing its records - every reply naming a record refers to an undeclared type - reds openwrt-contract-gen",
+		"file": "scripts/gen-contract.mjs",
+		"find": "      parts.push(`import type { ${recordNames.join(', ')} } from './${objSlug(obj.object)}.records.gen'\\n`)",
+		"replace": "      parts.push('')",
+		"probe": "tests/unit/openwrt-contract-gen.test.ts",
+		"expect": "imports the record names a reply key uses from the object's own <slug>.records.gen file"
+	}
+]

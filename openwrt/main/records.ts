@@ -160,6 +160,32 @@ export const MANAGED_PREF_CEILING = 30_000
 export const DIRECT_PREF_SPAN = 1_000
 
 /**
+ * How wide the band of LAN-local escape rules is - one per LAN the router
+ * serves, `to <that LAN> lookup main`, consulted before every binding so a
+ * bound machine still reaches the printer beside it.
+ *
+ * Here rather than in `wanbind/` because the readiness probe needs it and may
+ * not import that folder: a rule inside this band is this daemon's own, and a
+ * reader that did not know where the band was reported the escapes as somebody
+ * else's rules outranking the bindings they exist to protect.
+ */
+export const LOCAL_PREF_SPAN = 64
+
+/** Where that band starts when the daemon has not said otherwise. */
+export const DEFAULT_LOCAL_PREF_BASE = 18_000
+
+/**
+ * Where the daemon starts numbering the routing tables it gives WANs.
+ *
+ * 9000 rather than 10000, and that is not cosmetic: a PPPoE pool numbers its
+ * members `table_base + vlan` from 10000, reserving that base plus every VLAN a
+ * member could carry. The two windows used to be the same window. Mirrored from
+ * the daemon's `bm.facts` so a form does not open showing a number the router
+ * stopped using.
+ */
+export const DEFAULT_WAN_TABLE_BASE = 9_000
+
+/**
  * How many binding instances, and how many one-to-one bindings, a per-router
  * document will hold.
  *

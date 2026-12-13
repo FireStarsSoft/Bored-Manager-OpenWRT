@@ -1,0 +1,82 @@
+[
+	{
+		"label": "--guard-id's refusal answers exit 0 instead of exit 2 - a script that greps for a non-zero exit to notice the refusal would see success - reds cli/bmctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli.uc",
+		"find": "\t\treturn 2;\n\t}",
+		"replace": "\t\treturn 0;\n\t}",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "--guard-id is refused before any verb runs"
+	},
+	{
+		"label": "`info` invents a started time of 0 for a stopped daemon instead of leaving it null - a script reading `started` on a router where nothing is running sees 1970, not \"unknown\" - reds cli/bmctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli.uc",
+		"find": "\t\t\t: { ...infoInfo(), service: 'stopped', started: null, uptime: null };",
+		"replace": "\t\t\t: { ...infoInfo(), service: 'stopped', started: 0, uptime: null };",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "with no started time invented for it"
+	},
+	{
+		"label": "`stats` with no daemon on the bus prints a different sentence than 2.5.0's, so a script grepping for \"no counters to report\" stops matching - reds cli/bmctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli.uc",
+		"find": "io.err('bm-agent is not running - no counters to report\\n');",
+		"replace": "io.err('bm-agent has stopped answering\\n');",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "with the no-counters sentence"
+	},
+	{
+		"label": "an unknown verb's refusal drops the verb's own name from the sentence, so a person cannot tell what they mistyped from the error alone - reds cli/bmctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli.uc",
+		"find": "io.err(sprintf('bmctl: unknown command \"%s\"\\n\\n', command));",
+		"replace": "io.err(sprintf('bmctl: unknown command\\n\\n'));",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "and names the verb it did not recognise"
+	},
+	{
+		"label": "`install-group` ignores the group a caller named and always installs `ipfull` - every `bmctl install-group pppoe` on every router silently installs the wrong packages - reds cli/bmctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli.uc",
+		"find": "return printInstallGroup(installGroup({ group: group, dry_run: opts.dryRun }, {}), opts.json, io);",
+		"replace": "return printInstallGroup(installGroup({ group: 'ipfull', dry_run: opts.dryRun }, {}), opts.json, io);",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "and names the group"
+	},
+	{
+		"label": "`interfaces` no longer fills the store before reading it - a router whose agent has never sampled shows an empty table for ever instead of one dump on first ask - reds cli/bmctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli.uc",
+		"find": "if (command == 'interfaces') {\n\t\tifaceStoreFill({ atStart: true });\n\n\t\treturn printInterfaces(metricsInterfaces({ args: pagingArgs(opts) }), opts.json, io);\n\t}",
+		"replace": "if (command == 'interfaces') {\n\t\treturn printInterfaces(metricsInterfaces({ args: pagingArgs(opts) }), opts.json, io);\n\t}",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "and lists the one interface seeded"
+	},
+	{
+		"label": "`contract`'s refusal drops the object name it could not find, so a caller cannot tell which of several requests failed - reds cli/bmctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli_print.uc",
+		"find": "io.err(sprintf('this router carries no contract for %s\\n', object));",
+		"replace": "io.err(sprintf('this router carries no contract\\n'));",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "naming the object"
+	},
+	{
+		"label": "`version` exits 1 unconditionally - a script that runs `bmctl version` to prove the CLI still works would call every working install broken - reds cli/bmctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli_print.uc",
+		"find": "return jsonExit({ release: RELEASE, apiVersion: API_VERSION }, 0, io);",
+		"replace": "return jsonExit({ release: RELEASE, apiVersion: API_VERSION }, 1, io);",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "version exits 0"
+	},
+	{
+		"label": "`selftest` reports every reply as bad regardless of what actually raised or resolved - a router where every api door answered cleanly still exits 1, so nothing can watch this exit code for real trouble - reds cli/bmctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli_print.uc",
+		"find": "let bad = (result.raised > 0 || result.missing > 0);",
+		"replace": "let bad = true;",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "so it exits 0 on a fully-wired process"
+	},
+	{
+		"label": "`bmctl config help` no longer prints its own usage text, so `bmctl config help` and `bmctl config` with a typo become indistinguishable - reds cli/bmctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli_config.uc",
+		"find": "if (command == 'help') {\n\t\tio.out(USAGE);",
+		"replace": "if (command == 'help') {\n\t\tio.out('nothing here\\n');",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "and lists the config subcommands"
+	}
+]

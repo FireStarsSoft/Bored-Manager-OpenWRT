@@ -1,0 +1,10 @@
+[
+	{
+		"label": "VACUITY CHECK ONLY - agent-tune's own expected value, not a bug in bm.tune - retargeted at T66 onto ctl_tune.uc, the probe that drives bm.agent.ctl.tune directly now that the shim and its own probe are both gone",
+		"file": "packages/ci/probes/agent/ctl_tune.uc",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"find": "check('conntrack_max is the door\\'s nf_conntrack_max, renamed', valueOf(now, 'conntrack_max'), 262144);",
+		"replace": "check('conntrack_max is the door\\'s nf_conntrack_max, renamed', valueOf(now, 'conntrack_max'), 262145);",
+		"expect": "conntrack_max is the door's nf_conntrack_max, renamed"
+	}
+]

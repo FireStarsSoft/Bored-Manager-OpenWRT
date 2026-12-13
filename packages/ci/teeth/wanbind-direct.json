@@ -1,0 +1,10 @@
+[
+	{
+		"label": "verifyPresent's present/missing test inverted - a rule the router silently dropped after accepting the write reads as held and one still sitting on the router reads as lost, so the pass never counts the module sweeping this band as the fault it is - reds wanbind-direct",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/direct.uc",
+		"find": "\t\tif (seen[sprintf('%d|%s|%d', one.pref, one.cidr, one.table)] === true)\n\t\t\tpush(present, one);\n\t\telse\n\t\t\tpush(missing, one);",
+		"replace": "\t\tif (seen[sprintf('%d|%s|%d', one.pref, one.cidr, one.table)] !== true)\n\t\t\tpush(present, one);\n\t\telse\n\t\t\tpush(missing, one);",
+		"probe": "packages/ci/probes/wanbind-direct.uc",
+		"expect": "but says how many of them the kernel is not holding"
+	}
+]

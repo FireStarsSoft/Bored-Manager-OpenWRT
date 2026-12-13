@@ -1,0 +1,130 @@
+[
+	{
+		"label": "the `complete` gate removed from dueForRedial - a pool netifd has not described yet reads as a pool where every session is down, and the watchdog redials all five thousand of them on its first tick - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\tif (!st.complete)\n\t\treturn [];",
+		"replace": "\tif (false)\n\t\treturn [];",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "a table that has not been read whole yields no redial candidate"
+	},
+	{
+		"label": "setComplete stuck at true - a controller that says a table has gone dark again is not heard, so the watchdog keeps redialling off a reading nothing is refreshing - reds pool-scale",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\tst.complete = (yes === true);",
+		"replace": "\tst.complete = true;",
+		"probe": "packages/ci/probes/pool-scale.uc",
+		"expect": "a table that has not been read whole offers nothing to redial"
+	},
+	{
+		"label": "a session that came back left on the watchdog queue - it is redialled while it is up, which takes it down, and the pool flaps on a timer of its own making - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\t\tsession.downSince = 0;\n\t\tclearWaiting(st, name);\n\t\treindexSection(st, name);\n\t\treturn true;",
+		"replace": "\t\tsession.downSince = 0;\n\t\treindexSection(st, name);\n\t\treturn true;",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "and it is off the queue"
+	},
+	{
+		"label": "queueDepth back to counting every session it has ever seen - a healthy pool of five hundred reports five hundred waiting to be redialled - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\treturn st.waitingCount;",
+		"replace": "\treturn length(keys(st.sessions));",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "and a dialling session is not waiting to be redialled"
+	},
+	{
+		"label": "the status index not moved when a session comes up - the cache and the status machine disagree, and every page drawn off the cache shows a session that is up as whatever it was before - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\t\tsession.downSince = 0;\n\t\tclearWaiting(st, entry.name);\n\t\treindexSection(st, entry.name);",
+		"replace": "\t\tsession.downSince = 0;\n\t\tclearWaiting(st, entry.name);",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "and the index moved with it"
+	},
+	{
+		"label": "the status a section leaves not taken off its count - every transition inflates the summary, so a pool of three answers four and `bm.pppoe info` counts members that do not exist - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\t\tst.counts[previous] = st.counts[previous] - 1;",
+		"replace": "\t\tst.counts[previous] = st.counts[previous];",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "to exactly here"
+	},
+	{
+		"label": "the member index not rebuilt when a fresh record arrives - a member somebody deleted keeps its row, its table number and its place in the watchdog queue for the life of the process - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\tst.pool = one;\n\n\tindexMembers(st);\n\treindexAll(st);",
+		"replace": "\tst.pool = one;\n\n\treindexAll(st);",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "the table is two members wide now"
+	},
+	{
+		"label": "the redial queue ordered newest-down first - the session that has been down longest is the last one tried, and on a pool with more members down than the batch size it is never tried at all - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\tsort(due, (a, b) => (a.since != b.since) ? (a.since - b.since) : (a.at - b.at));",
+		"replace": "\tsort(due, (a, b) => (a.since != b.since) ? (b.since - a.since) : (a.at - b.at));",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "longest down first"
+	},
+	{
+		"label": "the page offset ignored on the member road - every page after the first is the first page again, so a reader paging through five thousand sessions reads the same hundred fifty times - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\t\tfor (let i = from; i < length(order) && length(out) < limit; i++) {",
+		"replace": "\t\tfor (let i = 0; i < length(order) && length(out) < limit; i++) {",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "it really is the end of the list"
+	},
+	{
+		"label": "the page cap dropped from the member road - a pool of five thousand answers a ubus reply of five thousand rows, which is past the megabyte a reply may carry - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\t\tfor (let i = from; i < length(order) && length(out) < limit; i++) {\n\t\t\tst.cost.rowVisits = st.cost.rowVisits + 1;",
+		"replace": "\t\tfor (let i = from; i < length(order); i++) {\n\t\t\tst.cost.rowVisits = st.cost.rowVisits + 1;",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "a page of a hundred is a hundred rows on the small pool"
+	},
+	{
+		"label": "the attention scope reading errors only - a member nobody wrote a section for is exactly the member that needs attention, and it is the one dropped from the list - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\t\tsets = [ st.byStatus.error, st.byStatus.unwritten ];",
+		"replace": "\t\tsets = [ st.byStatus.error ];",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "attention is the errors and the members nobody wrote"
+	},
+	{
+		"label": "an unrecognised scope counted as nothing rather than as everything - a caller that sends a word this daemon does not know is told its pool is empty instead of being told about it - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\n\treturn length(st.order);\n};",
+		"replace": "\n\treturn 0;\n};",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "and an unknown scope is the default rather than nothing"
+	},
+	{
+		"label": "every ghost section reported on every pass - the same warning every five seconds, which is a warning nobody reads and a logread nobody can search - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\t\tif (!(name in st.ghosts))",
+		"replace": "\t\tif (true)",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "and not named again on the next pass"
+	},
+	{
+		"label": "every row built from the first member of the pool - five hundred rows all carrying VLAN 0's number, device and routing table, each under a different section name - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\tlet member = one.members[st.index[section]];",
+		"replace": "\tlet member = one.members[0];",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "and its vlan"
+	},
+	{
+		"label": "owns() answering true for every name of the right prefix - a ghost section's netifd events are folded into the pool as though it were a member, and the pool believes in a session no record names - reds pppoe/model/sessions",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\treturn st.vlans[vlan] === true;",
+		"replace": "\treturn true;",
+		"probe": "packages/ci/probes/pppoe/sessions.uc",
+		"expect": "a section of this prefix that is not a member is not"
+	},
+	{
+		"label": "the `unwritten` verdict folded into `down` - a member the record names and /etc/config/network does not becomes a member that is merely not dialling, which is the one difference an operator has to act on - reds cli/bmpppoe",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc",
+		"find": "\t\treturn 'unwritten';",
+		"replace": "\t\treturn 'down';",
+		"probe": "packages/ci/probes/cli/bmpppoe.uc",
+		"expect": "while list shows that member as unwritten"
+	}
+]

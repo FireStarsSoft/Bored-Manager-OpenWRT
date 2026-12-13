@@ -89,9 +89,67 @@ async function writeInstance(
     carrier: read.instance.carrier
   })
   if (!written.ok) {
-    return { ok: false, error: written.error ?? 'the router would not take that change' }
+    return { ok: false, error: refusalOf(written, 'the router would not take that change') }
   }
   return { ok: true, data: outcome(written.data) }
+}
+
+/**
+ * A refused `instance_set` with the daemon's own reasons in it.
+ *
+ * `instance_set` refuses with one flat sentence - "the spec did not pass
+ * validation" - and puts *why* in `findings`, one per field. `unwrap` leaves
+ * those on `data`, so they arrive here intact and this file used to read only
+ * `error`: an operator pressing Stop on an instance the daemon had started
+ * refusing got a sentence that named nothing to fix, while `bmwan`, which prints
+ * the findings, named the LAN on the carrier and the reason it is one.
+ *
+ * Read defensively for the reason `plan.ts` gives about the same array: this is
+ * parsed JSON from a router, and it is read here on the path where the router
+ * has just said something is wrong.
+ */
+function refusalOf(
+  written: { error?: string | null; data?: { findings?: unknown } | null },
+  fallback: string
+): string {
+  const said = written.error ?? fallback
+  const findings = written.data?.findings
+  if (!Array.isArray(findings)) return said
+
+  const errors: string[] = []
+  for (const entry of findings) {
+    if (!isRecord(entry) || entry.level !== 'error') continue
+    const detail = textField(entry, 'detail') || textField(entry, 'label')
+    if (detail) errors.push(detail)
+  }
+  return errors.length ? `${said}: ${errors.join('; ')}` : said
+}
+
+/**
+ * Why the router did not raise the lease ceilings, or ''.
+ *
+ * `instance_set` reports this inside `prepared.dhcp` rather than as a refusal -
+ * writing the ceilings is one step of a call whose other steps succeeded - so
+ * every caller that asked for the raise has to read it, and the create form asks
+ * for it too. Pulled out of `raiseDhcpLimits` for that reason: the caller that
+ * forgot it was the one this release had not been looking at.
+ *
+ * `wrote: false` with a reason of its own is not silence either. The daemon
+ * returns early when the file already carries the wanted numbers, without
+ * restarting dnsmasq - so a second press on a router where the first press wrote
+ * them and the restart failed reported "done" while the running process still had
+ * the old ones.
+ */
+function dhcpRefusal(reply: unknown): string {
+  if (!isRecord(reply)) return ''
+  const prepared = reply.prepared
+  if (!isRecord(prepared)) return ''
+  const dhcp = prepared.dhcp
+  if (!isRecord(dhcp)) return ''
+  if (dhcp.ok === false) {
+    return textField(dhcp, 'reason') || 'the router could not raise the lease ceiling'
+  }
+  return ''
 }
 
 /** What a set actually did, for the job item and the event line. */
@@ -150,7 +208,7 @@ export async function applyInstance(runtime: BindingRuntime, raw: unknown): Prom
     async () => {
       const written = await wanbindInstanceSet(agentDeps(runtime), id, spec)
       if (!written.ok) {
-        return { ok: false, error: written.error ?? 'the router refused to create the instance' }
+        return { ok: false, error: refusalOf(written, 'the router refused to create the instance') }
       }
 
       runtime.service.forceDump()
@@ -177,6 +235,14 @@ export async function applyInstance(runtime: BindingRuntime, raw: unknown): Prom
           ok: true,
           data: `the router will not use this instance yet: ${read.instance.reason ?? 'it did not say why'}`
         }
+      }
+      // The create succeeded whatever happened to the lease ceilings, so this
+      // belongs beside the note above rather than as a failure - but it has to be
+      // said. The form offers the checkbox on exactly the routers where the raise
+      // does not work, and reported it done on all of them.
+      const refused = dhcpRefusal(written.data)
+      if (refused) {
+        return { ok: true, data: `${outcome(written.data)}, but the lease ceiling was not raised: ${refused}` }
       }
       return { ok: true, data: outcome(written.data) }
     },
@@ -342,11 +408,21 @@ export async function raiseDhcpLimits(
   })
 
   if (!reply.ok || !reply.data) {
-    return { ok: false, error: reply.error ?? 'the daemon refused the change' }
+    return { ok: false, error: refusalOf(reply, 'the daemon refused the change') }
   }
   if (reply.data.ok === false) {
-    return { ok: false, error: reply.data.reason ?? 'the daemon refused the change' }
+    return { ok: false, error: refusalOf(reply, 'the daemon refused the change') }
   }
+
+  // The daemon reports a failed raise in `prepared.dhcp`, not in `ok`: writing
+  // the ceilings is one step of a call whose other steps succeeded, so it logs
+  // and carries on. Read only `ok`, this row answered "done" on the four routers
+  // it actually fails on - no `config dhcp` for the LAN, no `config dnsmasq`, a
+  // /etc/config/dhcp that would not commit, and ceilings written with dnsmasq
+  // not restarted so they are not yet in force - and those are exactly the
+  // routers the capacity report offers the button on.
+  const refused = dhcpRefusal(reply.data)
+  if (refused) return { ok: false, error: refused }
 
   recordEvent(runtime, 'edited', `dnsmasq lease ceiling raised for ${instance.lan}`, id)
   return { ok: true }

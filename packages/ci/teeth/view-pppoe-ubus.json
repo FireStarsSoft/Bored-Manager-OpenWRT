@@ -1,0 +1,58 @@
+[
+	{
+		"label": "a controller the contract names with nothing binding it - the reply is a well-formed object with every key missing, and `bm.api.ubus.call`'s own ok is TRUE for it, so only the internal:true assertion stands between this and a green run - reds pppoe/view/ubus",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/router.uc",
+		"find": "\t'bm.pppoe.ctl.sessions.stats': { fn: reads.stats, kind: 'sync' },",
+		"replace": "",
+		"probe": "packages/ci/probes/view/pppoe_ubus.uc",
+		"expect": "and stats never answers internal:true on this fixture"
+	},
+	{
+		"label": "the view decoding a guarded verb without the `guard` key - every write runs unguarded, and the reply still carries a `guard` record because loose(null) is {armed:false}, so no key-based gate can see it - reds pppoe/view/ubus",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/ubus.uc",
+		"find": "\tpool_add: { decode: (a) => [ a ], format: identity },",
+		"replace": "\tpool_add: { decode: (a) => [ { ...a, guard: 'off' } ], format: identity },",
+		"probe": "packages/ci/probes/view/pppoe_ubus.uc",
+		"expect": "AND IT ARMED, because the policy is auto and the decoder carried `guard` through"
+	},
+	{
+		"label": "pagingArgs filling in a limit the caller never sent - every 2.5.0 caller of `sessions` comes off the unwindowed legacy road and onto a windowed one that can be refused for size - reds pppoe/view/ubus",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/ubus.uc",
+		"find": "\t\tif (exists(a, key) && a[key] != null)\n\t\t\tout[key] = a[key];",
+		"replace": "\t\tout[key] = exists(a, key) ? a[key] : ((key == 'limit') ? 2 : null);",
+		"probe": "packages/ci/probes/view/pppoe_ubus.uc",
+		"expect": "a request with no limit answers every member of the pool"
+	},
+	{
+		"label": "the published table counting nothing - `stats.served` is flat for the life of the process and the one number saying whether anything calls this daemon says no - reds pppoe/view/ubus",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/ubus.uc",
+		"find": "\t\tserved();\n",
+		"replace": "",
+		"probe": "packages/ci/probes/view/pppoe_ubus.uc",
+		"expect": "one more call over the bus is one more served"
+	},
+	{
+		"label": "the sessions decoder dropping the paging keys - a filter or a sort sent by a caller is silently ignored and the whole pool comes back - reds pppoe/view/ubus",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/ubus.uc",
+		"find": "\t\tdecode: (a) => [ { id: text(a.id), scope: text(a.scope), ...pagingArgs(a) } ],",
+		"replace": "\t\tdecode: (a) => [ { id: text(a.id), scope: text(a.scope) } ],",
+		"probe": "packages/ci/probes/view/pppoe_ubus.uc",
+		"expect": "a filter narrows to the rows that match"
+	},
+	{
+		"label": "a method in the generated table with no decoder here - it is published against missingDecoder and answers internal:true rather than vanishing - reds pppoe/view/ubus",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/ubus.uc",
+		"find": "\treconcile: { decode: (a) => [], format: identity },",
+		"replace": "",
+		"probe": "packages/ci/probes/view/pppoe_ubus.uc",
+		"expect": "verbs() carries every method the generated contract does, and no more"
+	},
+	{
+		"label": "the router routing a guarded verb as a plain call - `done` is never handed in, so the reply the guard wrapper builds never reaches the bus - reds pppoe/view/ubus",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/router.uc",
+		"find": "\t'bm.pppoe.ctl.settings.set': { fn: settings.set, kind: 'guarded' }",
+		"replace": "\t'bm.pppoe.ctl.settings.set': { fn: settings.set, kind: 'sync' }",
+		"probe": "packages/ci/probes/view/pppoe_ubus.uc",
+		"expect": "and settings_set never answers internal:true on this fixture"
+	}
+]

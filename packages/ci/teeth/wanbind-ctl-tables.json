@@ -1,0 +1,98 @@
+[
+	{
+		"label": "the netifd read-back removed - `network reload` after an ip4table emits no notify, so every reader goes on saying the WAN has no table of its own on a router where the number was committed a second earlier - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/tables.uc",
+		"find": "\tif (commitNow) {\n\t\tapplyTableWrites([ wan ], opt);",
+		"replace": "\tif (commitNow) {",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "the facts the pass is walking now carry the number that was stamped"
+	},
+	{
+		"label": "the reload dropped and the read-back kept - netifd is never told to re-read the file, so the status call answers with the interface as it was and the fold writes yesterday's answer over today's - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/tables.uc",
+		"find": "\t\topt.bus.call('network', 'reload', {});\n\t\tout.reloaded = true;",
+		"replace": "\t\tout.reloaded = true;",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "netifd was asked to re-read the file exactly once"
+	},
+	{
+		"label": "a status call that did not answer folded anyway - the number is committed and the facts are overwritten with null, so every surface says the binding has nowhere to go on a router where it has - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/tables.uc",
+		"find": "\tif (seen.ok !== true || type(seen.iface) != 'object') {\n\t\tdebug(sprintf('%s was stamped and netifd did not answer about it, so the facts still say what they said before the write', text(wan)));\n\t\treturn { read: false, table: null };\n\t}",
+		"replace": "\tif (seen.ok !== true || type(seen.iface) != 'object') {\n\t\tif (list !== null)\n\t\t\twansModel.foldInto(list, { name: text(wan), table: null });\n\n\t\treturn { read: false, table: null };\n\t}",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "and the facts were left exactly as they were, not written null over"
+	},
+	{
+		"label": "the LAN guard taken out of the allocator - a WAN name that is really a LAN gets `option ip4table`, netifd reloads, and that subnet leaves the router's main table and is cut off from everything on it - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/tables.uc",
+		"find": "\tlet refused = lanRefusal(wan, opt.verdicts);\n\n\tif (refused)\n\t\treturn { ok: false, wrote: false, table: 0, reason: refused };",
+		"replace": "\tlet refused = null;\n\n\tif (refused)\n\t\treturn { ok: false, wrote: false, table: 0, reason: refused };",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "a LAN is refused"
+	},
+	{
+		"label": "netifd being busy read as a verdict - an interface nobody classified is refused a table, so a router whose ubus did not answer for a second prepares no binding at all - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/tables.uc",
+		"find": "\tif (type(seen) != 'object' || seen.role != 'lan')\n\t\treturn null;",
+		"replace": "\tif (type(seen) != 'object')\n\t\treturn sprintf('%s is not an interface netifd knows about', text(wan));\n\n\tif (seen.role != 'lan')\n\t\treturn null;",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "a verdict nobody handed in is not a refusal, because netifd being busy is not a verdict"
+	},
+	{
+		"label": "the number somebody else chose accepted instead of refused - the WAN keeps its own table and the binding is told it has the one it asked for, so the rule points at a table the traffic never lands in - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/tables.uc",
+		"find": "\t\tif (stamped > 0 && already != sprintf('%d', stamped)) {",
+		"replace": "\t\tif (stamped > 0 && already == sprintf('%d', stamped)) {",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "a WAN already carrying somebody else number is refused"
+	},
+	{
+		"label": "a PPPoE pool member numbered out of the WAN band - the pool's next pass writes its own number back and reloads netifd, and the two writers rewrite one interface between them for ever - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/tables.uc",
+		"find": "\t\tlet member = pools.memberOf(known, wan);\n\n\t\tif (member != null)\n\t\t\ttable = member.table;",
+		"replace": "\t\tlet member = pools.memberOf(known, wan);\n\n\t\tif (member != null && false)\n\t\t\ttable = member.table;",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "a PPPoE pool member is numbered by its pool"
+	},
+	{
+		"label": "the number handed out not added to the taken set - two WANs in one batch are given the same table, which is the one state that sends one binding's traffic out of another's port - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/tables.uc",
+		"find": "\ttaken[sprintf('%d', table)] = true;",
+		"replace": "\tlet unused = sprintf('%d', table);",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "and they were given different numbers"
+	},
+	{
+		"label": "the deferral ignored - a batch of five hundred bindings reloads netifd five hundred times and asks it five hundred questions, in one callback, on a router that is answering everything else in between - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/tables.uc",
+		"find": "\tlet commitNow = (opt.commit !== false);",
+		"replace": "\tlet commitNow = true;",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "nothing was reloaded while the batch was still writing"
+	},
+	{
+		"label": "no bus reported as a reload that happened - the tables are in the file and netifd has never been told, and the caller is told everything is in force - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/tables.uc",
+		"find": "\tif (!opt.bus) {\n\t\tout.ok = false;\n\t\tout.reason = 'the routing tables were written and netifd could not be asked to re-read them, so they are not in force yet';\n\t\treturn out;\n\t}",
+		"replace": "\tif (!opt.bus) {\n\t\tout.reason = 'the routing tables were written and netifd could not be asked to re-read them, so they are not in force yet';\n\t\treturn out;\n\t}",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "without a bus the reload is refused"
+	},
+	{
+		"label": "the fold appending instead of replacing - the facts hold two entries for one interface and every reader answers with whichever it reaches first, which is the stale one - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tfor (let i = 0; i < length(list); i++) {\n\t\tif (type(list[i]) == 'object' && text(list[i].name) == name) {\n\t\t\tlist[i] = one;\n\t\t\treturn true;\n\t\t}\n\t}",
+		"replace": "\tfor (let i = 0; i < length(list); i++) {\n\t\tif (type(list[i]) == 'object' && text(list[i].name) == name)\n\t\t\tbreak;\n\t}",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "and the list did not grow"
+	},
+	{
+		"label": "a nameless entry folded into the facts - a status read that answered nothing becomes an interface nothing can match and every walk of the list steps over it - reds wanbind/ctl_tables",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tlet name = text(one.name);\n\n\tif (!length(name))\n\t\treturn false;",
+		"replace": "\tlet name = text(one.name);",
+		"probe": "packages/ci/probes/wanbind/ctl_tables.uc",
+		"expect": "and so is a fold of an entry with no name"
+	}
+]

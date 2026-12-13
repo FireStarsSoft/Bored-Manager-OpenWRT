@@ -1,0 +1,98 @@
+[
+	{
+		"label": "readRecord reading a wrong-typed state key as no state at all - a corrupted record reports a completed update - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "\tif (!exists(value, 'state')) {",
+		"replace": "\tif (type(value.state) != 'string') {",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "a state key that is an int, not a string, is a record that lost its state - refused, never read as a completed update"
+	},
+	{
+		"label": "the 2.5.0 shim accepting two empty version strings - a done record naming a release nobody can read - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "\t\tif (type(value.from) != 'string' || !length(value.from) ||\n\t\t    type(value.to) != 'string' || !length(value.to))",
+		"replace": "\t\tif (type(value.from) != 'string' || type(value.to) != 'string')",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "two empty strings are as uninformative as an empty object and are refused the same way"
+	},
+	{
+		"label": "reason and detail carried onto a record that is not failed - a successful update reads as a failed one - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "\t\treason: (state == STATE_FAILED && type(value.reason) == 'string') ? value.reason : null,",
+		"replace": "\t\treason: (type(value.reason) == 'string') ? value.reason : null,",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "a done record cannot carry a failure reason nobody asked it to have"
+	},
+	{
+		"label": "a live step reaching update_status without being checked against the eleven - a typo in a job table becomes a step of this job - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "\t\tstep: (job && stepKnown(job.step)) ? job.step : null,",
+		"replace": "\t\tstep: (job && type(job.step) == 'string') ? job.step : null,",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "a live step that is not one of the eleven real steps is not reported as a step"
+	},
+	{
+		"label": "a live state reaching update_status without being checked against the three - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "\t    (job.state == STATE_INSTALLING || job.state == STATE_DONE || job.state == STATE_FAILED))",
+		"replace": "\t    true)",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "a live state that is none of installing/done/failed does not overwrite the record"
+	},
+	{
+		"label": "statusOf handing back the record's own packages array - one status reply mutating the next - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "\t\tpackages: (one && type(one.packages) == 'array') ? [ ...one.packages ] : null,",
+		"replace": "\t\tpackages: one ? one.packages : null,",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "a second status reply for the same job does not see the first reply mutation"
+	},
+	{
+		"label": "stepKnown reading the EXPORTED step list, so one push from anywhere invents a step - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "\treturn (type(name) == 'string' && (name in ORDER)) ? true : false;",
+		"replace": "\treturn (type(name) == 'string' && (name in STEPS)) ? true : false;",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "and pushing onto the exported copy still does not make stepKnown believe a step that does not exist"
+	},
+	{
+		"label": "O86: starting() ignoring a caller's direction:'rollback' and always writing update - a rollback would start life indistinguishable from an update - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "job: jobId(at, to),\n\t\tdirection: (one.direction === 'rollback') ? 'rollback' : 'update'",
+		"replace": "job: jobId(at, to),\n\t\tdirection: 'update'",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "a caller that names rollback gets a record that says so"
+	},
+	{
+		"label": "O86: identityOf() dropping direction from the five keys it carries forward - a closing record forgets which walk it was, the same class of defect the header already warns job/at/from/to/packages against - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "job: (type(one.job) == 'string') ? one.job : null,\n\t\tdirection: (one.direction === 'rollback') ? 'rollback' : 'update'",
+		"replace": "job: (type(one.job) == 'string') ? one.job : null,\n\t\tdirection: 'update'",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "O86: and its direction survives into the closed record"
+	},
+	{
+		"label": "O86: readRecord() forgetting direction and defaulting every record to update - a router that rolled back would read update_status as though it were still updating - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "direction: (value.direction === 'rollback') ? 'rollback' : 'update',",
+		"replace": "direction: 'update',",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "a record that names rollback in so many words reads that way"
+	},
+	{
+		"label": "O86: statusOf() never reading direction off the persisted record - update_status would answer direction:null for a router mid-rollback - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "direction: one ? one.direction : null",
+		"replace": "direction: null",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "O86: status() reports direction:rollback for a rollback record, live job and all"
+	},
+	{
+		"label": "O90: numberOr forgiving any double, not just a whole one - a fractional at reads as a truncated number instead of null - reds agent/update_job",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc",
+		"find": "\tif (type(value) == 'double' && int(value) == value)",
+		"replace": "\tif (type(value) == 'double')",
+		"probe": "packages/ci/probes/agent/update_job.uc",
+		"expect": "a FRACTIONAL double still is not read as a number here - the widening forgives whole numbers, not any double"
+	}
+]

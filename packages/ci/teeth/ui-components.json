@@ -1,0 +1,425 @@
+[
+	{
+		"label": "usePagedSource.ts keeps an answer to a question nobody is asking any more - the wrong rows land under the filter",
+		"file": "packages/bm-ui/src/app/usePagedSource.ts",
+		"find": "      if (mine !== sequence.current) return\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "drops a reply that arrives after a newer question was asked"
+	},
+	{
+		"label": "usePagedSource.ts never moves off the first page",
+		"file": "packages/bm-ui/src/app/usePagedSource.ts",
+		"find": "setQuery((q) => ({ ...q, offset: Math.max(0, offset) }))",
+		"replace": "setQuery((q) => ({ ...q, offset: 0 }))",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "pages through a 1200-row source fifty at a time, asking the router for each page"
+	},
+	{
+		"label": "PagedTableParts.tsx drops the \"N of M rows match the filter\" sentence",
+		"file": "packages/bm-ui/src/components/PagedTableParts.tsx",
+		"find": "const filtered = query.filter !== '' && page.matching !== null && page.total !== null",
+		"replace": "const filtered = false",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says how many rows match the filter, and sends it to the router rather than filtering here"
+	},
+	{
+		"label": "PagedTableParts.tsx says nothing about a list the daemon has not read",
+		"file": "packages/bm-ui/src/components/PagedTableParts.tsx",
+		"find": "      {!page.read && (",
+		"replace": "      {false && (",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "shows the read:false notice"
+	},
+	{
+		"label": "PagedTableParts.tsx says nothing while the router is still auditing",
+		"file": "packages/bm-ui/src/components/PagedTableParts.tsx",
+		"find": "      {page.auditing && (",
+		"replace": "      {false && page.auditing && (",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "shows the auditing notice"
+	},
+	{
+		"label": "PagedTableParts.tsx hides that the router stopped short without a total",
+		"file": "packages/bm-ui/src/components/PagedTableParts.tsx",
+		"find": "      {page.capped && page.total === null && (",
+		"replace": "      {page.capped && page.total !== null && (",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "shows the capped notice"
+	},
+	{
+		"label": "PagedTable.tsx draws a list the daemon has not read as an empty list",
+		"file": "packages/bm-ui/src/components/PagedTable.tsx",
+		"find": "  } else if (!page.read) {",
+		"replace": "  } else if (false) {",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "draws a list the daemon has not read as not read, never as an empty list"
+	},
+	{
+		"label": "PagedTable.tsx offers no way out of a filter that matches nothing",
+		"file": "packages/bm-ui/src/components/PagedTable.tsx",
+		"find": "                <Button type=\"button\" variant=\"outline\" onClick={() => source.setFilterText('')}>",
+		"replace": "                <Button type=\"button\" variant=\"outline\">",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "shows the empty state, and a way out of a filter that matches nothing"
+	},
+	{
+		"label": "PagedTable.tsx shows a failure with no way to ask again",
+		"file": "packages/bm-ui/src/components/PagedTable.tsx",
+		"find": "<ErrorState sentence={error ?? t('The call failed and the router did not say why.')} onRetry={source.refresh} />",
+		"replace": "<ErrorState sentence={error ?? t('The call failed and the router did not say why.')} />",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "shows a failure with Retry, and asks again when it is pressed"
+	},
+	{
+		"label": "usePagedSource.ts nextSort never sends a descending sort",
+		"file": "packages/bm-ui/src/app/usePagedSource.ts",
+		"find": "  if (current === key) return `-${key}`\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "sorts on the router: a header press sends key, then -key, and marks aria-sort"
+	},
+	{
+		"label": "PagedTable.tsx ignores the arrow keys",
+		"file": "packages/bm-ui/src/components/PagedTable.tsx",
+		"find": "const moves: Record<string, number> = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: rows.length - 1 }",
+		"replace": "const moves: Record<string, number> = { Home: 0, End: rows.length - 1 }",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "moves between rows with the arrow keys and opens one with Enter"
+	},
+	{
+		"label": "PagedCombobox.tsx never loads more when the sentinel comes into view",
+		"file": "packages/bm-ui/src/components/PagedCombobox.tsx",
+		"find": "      if (entries.some((entry) => entry.isIntersecting)) loadMore()\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/components/PagedCombobox.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "loads the next page when the load-more sentinel scrolls into view"
+	},
+	{
+		"label": "PagedCombobox.tsx cannot load more from the keyboard",
+		"file": "packages/bm-ui/src/components/PagedCombobox.tsx",
+		"find": "<CommandItem value={MORE} onSelect={loadMore}",
+		"replace": "<CommandItem value={MORE} onSelect={() => undefined}",
+		"probe": "packages/bm-ui/src/components/PagedCombobox.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "is complete from the keyboard: opens on ArrowDown, filters as typed, loads more and chooses with Enter"
+	},
+	{
+		"label": "PagedCombobox.tsx says nothing when no option matches",
+		"file": "packages/bm-ui/src/components/PagedCombobox.tsx",
+		"find": "                emptyText(filter)\n",
+		"replace": "                null\n",
+		"probe": "packages/bm-ui/src/components/PagedCombobox.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says so when nothing matches the query"
+	},
+	{
+		"label": "PagedCombobox.tsx forgets a chosen value that is not on a loaded page",
+		"file": "packages/bm-ui/src/components/PagedCombobox.tsx",
+		"find": "const shown = chosen?.label ?? (value ? (valueLabel ?? value) : null)",
+		"replace": "const shown = chosen?.label ?? null",
+		"probe": "packages/bm-ui/src/components/PagedCombobox.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "shows a chosen value that is not on a loaded page"
+	},
+	{
+		"label": "FieldsFromArgs.tsx draws the guard argument as a field",
+		"file": "packages/bm-ui/src/components/FieldsFromArgs.tsx",
+		"find": "  omit = ['guard'],",
+		"replace": "  omit = [],",
+		"probe": "packages/bm-ui/src/components/FieldsFromArgs.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "draws one control per argument of bm.wanbind bind, guard left out, each named by the page"
+	},
+	{
+		"label": "FieldsFromArgs.tsx lets an id be edited",
+		"file": "packages/bm-ui/src/components/FieldsFromArgs.tsx",
+		"find": "readOnly={mode === 'edit' && (fields[name]?.fixedOnEdit ?? name === 'id')}",
+		"replace": "readOnly={mode === 'edit' && (fields[name]?.fixedOnEdit ?? false)}",
+		"probe": "packages/bm-ui/src/components/FieldsFromArgs.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps the id read-only on edit, and a field the check flagged points at its findings"
+	},
+	{
+		"label": "FieldsFromArgs.tsx shows a secret in the clear",
+		"file": "packages/bm-ui/src/components/FieldsFromArgs.tsx",
+		"find": "type={kind === 'secret' ? 'password' : kind === 'number' ? 'number' : 'text'}",
+		"replace": "type={kind === 'number' ? 'number' : 'text'}",
+		"probe": "packages/bm-ui/src/components/FieldsFromArgs.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "never shows a secret: a secret field is a password input that starts from what the page passed"
+	},
+	{
+		"label": "FieldsFromArgs.tsx hands a number back as text",
+		"file": "packages/bm-ui/src/components/FieldsFromArgs.tsx",
+		"find": "onChange(kind === 'number' ? (raw.trim() === '' ? null : Number(raw)) : raw)",
+		"replace": "onChange(raw)",
+		"probe": "packages/bm-ui/src/components/FieldsFromArgs.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "reads each contract type as its control, and a number field hands back a number"
+	},
+	{
+		"label": "Confirm.tsx compiles without a consequence",
+		"file": "packages/bm-ui/src/components/Confirm.tsx",
+		"find": "  consequence: string\n",
+		"replace": "  consequence?: string\n",
+		"probe": "packages/ci/ui/confirm-props.test.mjs",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "refuses a Confirm with no consequence at compile time"
+	},
+	{
+		"label": "Confirm.tsx stays open after the change has settled (T76; T77 made staying open the answer to a failure only)",
+		"file": "packages/bm-ui/src/components/Confirm.tsx",
+		"find": "      if (!keep) setOpen(false)\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/components/Confirm.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "runs the change only from its own verb, and closes once the change has settled"
+	},
+	{
+		"label": "guard.ts repaints the countdown every five seconds instead of every second",
+		"file": "packages/bm-ui/src/app/guard.ts",
+		"find": "const timer = setInterval(() => setNow(Date.now()), 1000)",
+		"replace": "const timer = setInterval(() => setNow(Date.now()), 5000)",
+		"probe": "packages/bm-ui/src/components/GuardBar.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "counts down from the router's remaining, once a second, and asks the router only every five"
+	},
+	{
+		"label": "guard.ts keeps a change by cancelling it",
+		"file": "packages/bm-ui/src/app/guard.ts",
+		"find": "  const ran = await run(agent.guardConfirm, {})",
+		"replace": "  const ran = await run(agent.guardCancel, {})",
+		"probe": "packages/bm-ui/src/components/GuardBar.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "sends guard_confirm when the change is kept, and goes quiet once the router says nothing is armed"
+	},
+	{
+		"label": "guard.ts undoes a change by keeping it",
+		"file": "packages/bm-ui/src/app/guard.ts",
+		"find": "  const ran = await run(agent.guardCancel, {})",
+		"replace": "  const ran = await run(agent.guardConfirm, {})",
+		"probe": "packages/bm-ui/src/components/GuardBar.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "sends guard_cancel only from the confirmation that names what Undo does"
+	},
+	{
+		"label": "guard.ts draws only the last ten seconds as expiring",
+		"file": "packages/bm-ui/src/app/guard.ts",
+		"find": "export const GUARD_EXPIRING_S = 30",
+		"replace": "export const GUARD_EXPIRING_S = 10",
+		"probe": "packages/bm-ui/src/components/GuardBar.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "draws the last thirty seconds as expiring"
+	},
+	{
+		"label": "guard.ts drops the countdown when one poll fails",
+		"file": "packages/bm-ui/src/app/guard.ts",
+		"find": "    else useGuardStore.setState({ silent: answer.error })",
+		"replace": "    else useGuardStore.setState({ reading: null, silent: answer.error })",
+		"probe": "packages/bm-ui/src/components/GuardBar.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps the countdown when a poll fails, and says the reading may be stale"
+	},
+	{
+		"label": "jobs.ts keeps asking about a job that is done",
+		"file": "packages/bm-ui/src/app/jobs.ts",
+		"find": "  if (answer.ok && TERMINAL.has(answer.data.state)) {",
+		"replace": "  if (false) {",
+		"probe": "packages/bm-ui/src/components/JobPanel.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "polls a job every two seconds until it is done, and then stops asking"
+	},
+	{
+		"label": "jobs.ts gives up on a job after one check without an answer",
+		"file": "packages/bm-ui/src/app/jobs.ts",
+		"find": "  else patch(id, { error: answer.error, checkedAt: Date.now() })",
+		"replace": "  else return",
+		"probe": "packages/bm-ui/src/components/JobPanel.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps asking through a check that got no answer, and says so"
+	},
+	{
+		"label": "JobPanel.tsx hides what a failed step printed",
+		"file": "packages/bm-ui/src/components/JobPanel.tsx",
+		"find": "      {state === 'failed' && snap?.output && (",
+		"replace": "      {false && snap?.output && (",
+		"probe": "packages/bm-ui/src/components/JobPanel.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "shows what a failed step printed, and its exit status"
+	},
+	{
+		"label": "Chart.tsx drops the table a screen reader reads",
+		"file": "packages/bm-ui/src/components/charts/Chart.tsx",
+		"find": "      {read && plot.data.length > 0 && (",
+		"replace": "      {false && (",
+		"probe": "packages/bm-ui/src/components/charts/Chart.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "carry the same numbers as a table a screen reader can read"
+	},
+	{
+		"label": "plots.tsx draws the throughput chart in as the page loads",
+		"file": "packages/bm-ui/src/components/charts/plots.tsx",
+		"find": "            isAnimationActive={false}\n",
+		"replace": "            isAnimationActive\n",
+		"probe": "packages/bm-ui/src/components/charts/plots.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "never animate - not as the page loads, not when the numbers change"
+	},
+	{
+		"label": "Chart.tsx draws numbers nobody read",
+		"file": "packages/bm-ui/src/components/charts/Chart.tsx",
+		"find": "      {!read ? (",
+		"replace": "      {false ? (",
+		"probe": "packages/bm-ui/src/components/charts/Chart.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "draw numbers the router did not read as not read - no line at zero, no table"
+	},
+	{
+		"label": "Stat.tsx draws a zero for a figure nobody read",
+		"file": "packages/bm-ui/src/components/Stat.tsx",
+		"find": "{notRead ? <span aria-hidden=\"true\">-</span> : value}",
+		"replace": "{value}",
+		"probe": "packages/bm-ui/src/components/small.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "leads with the figure and says it was not read rather than drawing a zero"
+	},
+	{
+		"label": "Findings.tsx draws a finding with nothing to say as a bare dot",
+		"file": "packages/bm-ui/src/components/Findings.tsx",
+		"find": "  const shown = findings.filter((one) => one && (String(one.label ?? '').trim() || String(one.detail ?? '').trim()))",
+		"replace": "  const shown = findings.filter((one) => one)",
+		"probe": "packages/bm-ui/src/components/small.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "lists every finding with its level as a word, in the daemon's order"
+	},
+	{
+		"label": "theme.ts forgets the chosen theme",
+		"file": "packages/bm-ui/src/app/theme.ts",
+		"find": "    window.localStorage.setItem(key, value)\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/components/small.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "switches the class on <html>, remembers it, and names what it will do"
+	},
+	{
+		"label": "AppShell.tsx never marks the current page",
+		"file": "packages/bm-ui/src/components/AppShell.tsx",
+		"find": "      aria-current={active ? 'page' : undefined}",
+		"replace": "      aria-current={undefined}",
+		"probe": "packages/bm-ui/src/components/small.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "has a skip link, a banner, the navigation and the main landmark, and marks the current page"
+	},
+	{
+		"label": "format.ts formats every language the English way",
+		"file": "packages/bm-ui/src/lib/format.ts",
+		"find": "  if (useLanguage.getState().language === 'vi') return 'vi-VN'\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/lib/format.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "groups digits the way the page's language does"
+	},
+	{
+		"label": "format.ts counts a countdown down past zero",
+		"file": "packages/bm-ui/src/lib/format.ts",
+		"find": "  const whole = Math.max(0, Math.ceil(Number.isFinite(seconds) ? seconds : 0))",
+		"replace": "  const whole = Math.ceil(Number.isFinite(seconds) ? seconds : 0)",
+		"probe": "packages/bm-ui/src/components/small.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "shows a clock face, never negative"
+	},
+	{
+		"label": "format.ts rounds a countdown down, so it reads a second short",
+		"file": "packages/bm-ui/src/lib/format.ts",
+		"find": "Math.max(0, Math.ceil(Number.isFinite(seconds) ? seconds : 0))",
+		"replace": "Math.max(0, Math.floor(Number.isFinite(seconds) ? seconds : 0))",
+		"probe": "packages/bm-ui/src/lib/format.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "draws the countdown as mm:ss, and h:mm:ss past an hour"
+	},
+	{
+		"label": "format.ts reads a time that never happened as a date in 1970",
+		"file": "packages/bm-ui/src/lib/format.ts",
+		"find": "  if (!Number.isFinite(at) || at <= 0 || !Number.isFinite(now)) return '-'",
+		"replace": "  if (!Number.isFinite(at) || !Number.isFinite(now)) return '-'",
+		"probe": "packages/bm-ui/src/lib/format.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says how long ago against the router's clock, and nothing for a time that never happened"
+	},
+	{
+		"label": "theme.ts lets blocked storage throw",
+		"file": "packages/bm-ui/src/app/theme.ts",
+		"find": "function stored<T extends string>(key: string, allowed: readonly T[]): T | null {\n  try {\n    const value = window.localStorage.getItem(key)\n    return allowed.includes(value as T) ? (value as T) : null\n  } catch {\n    return null\n  }\n}",
+		"replace": "function stored<T extends string>(key: string, allowed: readonly T[]): T | null {\n  const value = window.localStorage.getItem(key)\n  return allowed.includes(value as T) ? (value as T) : null\n}",
+		"probe": "packages/bm-ui/src/app/theme.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "starts from the defaults when storage is blocked, and still applies a choice for the page's life"
+	},
+	{
+		"label": "theme.ts leaves the browser drawing its own light form controls on a dark page",
+		"file": "packages/bm-ui/src/app/theme.ts",
+		"find": "  root.style.colorScheme = theme\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/app/theme.test.ts",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "paints <html> before the first render: the class, the colour scheme and the density"
+	},
+	{
+		"label": "useCheckThenWrite.ts writes a spec the check found an error in",
+		"file": "packages/bm-ui/src/app/useCheckThenWrite.ts",
+		"find": "      if (checked.data.ok === false || hasError(found)) {",
+		"replace": "      if (checked.data.ok === false) {",
+		"probe": "packages/bm-ui/src/app/useCheckThenWrite.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "writes nothing when the check finds an error, and keeps its findings for the form"
+	},
+	{
+		"label": "useCheckThenWrite.ts drops the router's reason for refusing the write",
+		"file": "packages/bm-ui/src/app/useCheckThenWrite.ts",
+		"find": "        setRefusal(ran.refusal)\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/app/useCheckThenWrite.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "shows the router's own sentence when the write is refused"
+	},
+	{
+		"label": "fake-rpc.mjs shares one store between every router - one test's armed guard would be every test's",
+		"file": "packages/ci/ui/fake-rpc.mjs",
+		"find": "  const store = {}\n",
+		"replace": "  const store = (globalThis.__bmMockStore ??= {})\n",
+		"probe": "packages/ci/ui/fake-rpc.test.mjs",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps each router's state to itself: arming one router's guard arms nobody else's"
+	},
+	{
+		"label": "useReturnFocus forgets the button of a menu that closed before the sheet opened - the focus is lost after an editor opened from a row's menu (T82)",
+		"file": "packages/bm-ui/src/app/useReturnFocus.ts",
+		"find": "  return lastOutside?.isConnected ? lastOutside : null\n",
+		"replace": "  return null\n",
+		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "gives the focus back to the pool’s menu button when an editor opened from it is closed"
+	},
+	{
+		"label": "the throughput chart keeps Recharts' accessibility layer - a focusable role=application inside an aria-hidden frame (T82)",
+		"file": "packages/bm-ui/src/components/charts/plots.tsx",
+		"find": "<AreaChart data={[...data]} accessibilityLayer={false} margin=",
+		"replace": "<AreaChart data={[...data]} margin=",
+		"probe": "packages/bm-ui/src/components/charts/plots.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keep the drawing out of the tab order - it is hidden from assistive technology, and its numbers are the frame’s table"
+	}
+]

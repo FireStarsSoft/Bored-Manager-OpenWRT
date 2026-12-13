@@ -1,0 +1,58 @@
+[
+	{
+		"label": "the conntrack table sized at half what it should be - a router with the memory for a full table is advised half of one - reds tune_math directly since T66 retired the bm.tune shim it used to prove this through",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "\tlet want = pow2((flows > 500) ? flows : 500) * 512;",
+		"replace": "\tlet want = pow2((flows > 500) ? flows : 500) * 256;",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "8192 flows fill the largest table there is"
+	},
+	{
+		"label": "the pool ceiling one short of a pool - the session ceiling every capacity page prints is off by one, and a configuration exactly at 500 reads unstable - reds the agent/capacity_legacy probe, T43 repointed onto bm.agent.ctl.capacity directly",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\tout.pool = { sessions: K.MEMBER_MAX * ((pools > 0) ? pools : 1), bindings: null };",
+		"replace": "\tout.pool = { sessions: (K.MEMBER_MAX * ((pools > 0) ? pools : 1)) - 1, bindings: null };",
+		"probe": "packages/ci/probes/agent/capacity_legacy.uc",
+		"expect": "which is one pool of five hundred"
+	},
+	{
+		"label": "the offload fix offering to switch flow offload OFF - the one button on the capacity page makes the router slower - reds the agent/capacity_legacy probe, T43 repointed onto bm.agent.ctl.capacity directly",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings.uc",
+		"find": "\t\t\t{ kind: 'tune_set', args: { flow_offload: true } }, {});",
+		"replace": "\t\t\t{ kind: 'tune_set', args: { flow_offload: false } }, {});",
+		"probe": "packages/ci/probes/agent/capacity_legacy.uc",
+		"expect": "which is the offload flag"
+	},
+	{
+		"label": "the priority band warning moved to 100 per cent - nobody is told the band is nearly full until a binding is refused - reds the agent/capacity_legacy probe, T43 repointed onto bm.agent.ctl.capacity directly",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings_tables.uc",
+		"find": "\telse if (taken * 10 > span * 9) {",
+		"replace": "\telse if (taken * 10 > span * 10) {",
+		"probe": "packages/ci/probes/agent/capacity_legacy.uc",
+		"expect": "950 of the band is a warning"
+	},
+	{
+		"label": "the pool member ceiling one short of 500 - a full pool the router has always accepted is refused - reds the pool daemon's own scale probe through the bm/pppoe/config.uc shim",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/ceilings.uc",
+		"find": "export const MEMBER_MAX = 500;",
+		"replace": "export const MEMBER_MAX = 499;",
+		"probe": "packages/ci/probes/pool-scale.uc",
+		"expect": "with five hundred members"
+	},
+	{
+		"label": "the flow offload threshold halved to 32 - a pool of sixty-four is refused for a setting it does not need - reds the pool daemon's own scale probe through the bm/pppoe/config.uc shim",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/ceilings.uc",
+		"find": "export const FLOW_OFFLOAD_THRESHOLD = 64;",
+		"replace": "export const FLOW_OFFLOAD_THRESHOLD = 32;",
+		"probe": "packages/ci/probes/pool-scale.uc",
+		"expect": "a pool at the threshold is not refused for it"
+	},
+	{
+		"label": "a reply measured one byte larger than it is - a page exactly at the budget is refused and a caller halves for ever - reds the shared paging model, which reads the same lib measurement api/ubus does",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/size.uc",
+		"find": "\treturn length(sprintf('%J', value));",
+		"replace": "\treturn length(sprintf('%J', value)) + 1;",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "a reply exactly at the budget is not over it"
+	}
+]

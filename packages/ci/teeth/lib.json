@@ -1,0 +1,354 @@
+[
+	{
+		"label": "intOr reaching for int() - the NaN the design names - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "return (type(value) == 'int') ? value : fallback;",
+		"replace": "return (type(value) == 'int') ? value : int(value);",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "intOr('') answers the fallback"
+	},
+	{
+		"label": "number() handing back whatever int() produced - the guard neither private copy has - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\tlet parsed = int(one);\n\treturn (type(parsed) == 'int') ? parsed : fallback;",
+		"replace": "\tlet parsed = int(one);\n\treturn parsed;",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "a digit string past int64 answers the fallback, not NaN"
+	},
+	{
+		"label": "uciBoolean losing the 'enabled' spelling the design asks for - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": " || one == 'enabled'",
+		"replace": "",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "UCI says yes as enabled"
+	},
+	{
+		"label": "text() stopping trimming - the disagreement resolved in favour of the four copies that trim - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "return (type(value) == 'string') ? trim(value) : '';",
+		"replace": "return (type(value) == 'string') ? value : '';",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "and is trimmed - the four copies that trim win over the two that do not"
+	},
+	{
+		"label": "the address ceiling written as the signed 32-bit maximum - the sign-bit case the design names - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "value > 4294967295)",
+		"replace": "value > 2147483647)",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "the top half of the address space is not special"
+	},
+	{
+		"label": "the octet bound widened back to wans.uc's unbounded one - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "const IPV4 = /^([0-9]{1,3})\\.([0-9]{1,3})\\.([0-9]{1,3})\\.([0-9]{1,3})$/;",
+		"replace": "const IPV4 = /^([0-9]+)\\.([0-9]+)\\.([0-9]+)\\.([0-9]+)$/;",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "a four-digit octet is not an address - the {1,3} bound leases.uc has"
+	},
+	{
+		"label": "rangeCidrs widening past the top of the range - the block list that fences off an address nobody scoped - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "if (base != current || base + size - 1 > high)",
+		"replace": "if (base != current)",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "an awkward range is the minimal cover"
+	},
+	{
+		"label": "normalizeMac losing the dash spelling the design names - reds lib-mac",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc",
+		"find": "let one = lc(trim(replace(value, /-/g, ':')));",
+		"replace": "let one = lc(trim(value));",
+		"probe": "packages/ci/probes/lib-mac.uc",
+		"expect": "a dash-spelled MAC is read - the Windows dialog spelling"
+	},
+	{
+		"label": "the FNV prime mistyped - every member of every pool dialling from a new address - reds lib-mac",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc",
+		"find": "const FNV_PRIME = 16777619;",
+		"replace": "const FNV_PRIME = 16777621;",
+		"probe": "packages/ci/probes/lib-mac.uc",
+		"expect": "and foobar hashes to its published value"
+	},
+	{
+		"label": "capture() collecting nothing - the reading logcap.uc was written for - reds lib-log",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc",
+		"find": "if (length(lines) < CAPTURE_MAX) {",
+		"replace": "if (false && length(lines) < CAPTURE_MAX) {",
+		"probe": "packages/ci/probes/lib-log.uc",
+		"expect": "both levels an operator sees are captured"
+	},
+	{
+		"label": "prefix() refusing a name it should take - a wanbind line announcing itself as bm-agent - reds lib-log",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc",
+		"find": "if (type(name) == 'string' && match(name, TAG))",
+		"replace": "if (false && type(name) == 'string' && match(name, TAG))",
+		"probe": "packages/ci/probes/lib-log.uc",
+		"expect": "the prefix answers what is in force"
+	},
+	{
+		"label": "a refusal answering null instead of false - the one distinction the file exists for - reds lib-errors",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/errors.uc",
+		"find": "out.ok = false;",
+		"replace": "out.ok = null;",
+		"probe": "packages/ci/probes/lib-errors.uc",
+		"expect": "and it is false, not null - the distinction the whole file is for"
+	},
+	{
+		"label": "the payload filled in after the verdict, so a section carrying its own ok key overwrites it - reds lib-errors",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/errors.uc",
+		"find": "\tlet out = fill({}, extra);\n\n\tout.ok = true;",
+		"replace": "\tlet out = {};\n\n\tout.ok = true;\n\tfill(out, extra);",
+		"probe": "packages/ci/probes/lib-errors.uc",
+		"expect": "the envelope wins over a key the payload brought with it"
+	},
+	{
+		"label": "attach() ignoring the clock a probe hands it - reds lib-errors",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/clock.uc",
+		"find": "source = (type(injected) == 'object') ? injected : null;",
+		"replace": "source = null;",
+		"probe": "packages/ci/probes/lib-errors.uc",
+		"expect": "a frozen wall clock stays where it was put"
+	},
+	{
+		"label": "quote() losing the int arm - `sleep ''` where run() would have slept - reds lib-quote",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/shell_quote.uc",
+		"find": "\tif (type(word) == 'int')\n\t\tone = '' + word;\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/lib-quote.uc",
+		"expect": "an int is spelled out, the way system() spells it"
+	},
+	{
+		"label": "ipToInt losing its octet guard - validIp and ipToInt stop being one question - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "\t\tif (octet > 255)\n\t\t\treturn null;\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "and an octet past 255 agrees with validIp - one question, not two"
+	},
+	{
+		"label": "hostAddress losing its leading anchor - a whole nft rule read as a client address - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "\tlet parts = match(text(cidr), /^([0-9.]+)\\/32$/);",
+		"replace": "\tlet parts = match(text(cidr), /([0-9.]+)\\/32$/);",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "a rule with anything before the address is not a client rule"
+	},
+	{
+		"label": "prefixOf losing its end anchor - a prefix read out of the middle of a rule - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "\tlet parts = match(text(cidr), /\\/([0-9]+)$/);",
+		"replace": "\tlet parts = match(text(cidr), /\\/([0-9]+)/);",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "a prefix that is not at the end is not the prefix"
+	},
+	{
+		"label": "contains dropping the trim - the widening on wans.uc:382 that nothing recorded - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "\tlet parts = match(text(cidr), /^([0-9.]+)\\/([0-9]+)$/);",
+		"replace": "\tlet parts = match(cidr, /^([0-9.]+)\\/([0-9]+)$/);",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "a cidr with whitespace around it is read here, where wans.uc:382 refuses it"
+	},
+	{
+		"label": "network rendering the mask it was handed rather than the number it parsed - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "\treturn intToIp(base) + '/' + bits;",
+		"replace": "\treturn intToIp(base) + '/' + mask;",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "and the prefix rendered is the parsed number, not the text handed in"
+	},
+	{
+		"label": "validIp answering an int - which every value assertion passes, because 1 != true is false - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "\t\tif (int(parts[i]) > 255)\n\t\t\treturn false;\n\t}\n\n\treturn true;",
+		"replace": "\t\tif (int(parts[i]) > 255)\n\t\t\treturn 0;\n\t}\n\n\treturn 1;",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "validIp answers a bool too"
+	},
+	{
+		"label": "contains answering an int rather than a bool - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "\treturn network(ip, int(parts[2])) == text(cidr);",
+		"replace": "\treturn (network(ip, int(parts[2])) == text(cidr)) ? 1 : 0;",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "and the answer is a bool, not a length or a 1"
+	},
+	{
+		"label": "inRange answering an int rather than a bool - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "\treturn value >= low && value <= high;",
+		"replace": "\treturn (value >= low && value <= high) ? 1 : 0;",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "and membership is a bool, not a 1"
+	},
+	{
+		"label": "bindableIp answering '' rather than false - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "\treturn validIp(ip) && ip != '0.0.0.0' && ip != '255.255.255.255';",
+		"replace": "\treturn validIp(ip) ? (ip != '0.0.0.0' && ip != '255.255.255.255') : '';",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "bindableIp answers a bool, not the length of anything"
+	},
+	{
+		"label": "bindableIp comparing the address rather than its text - the follow-up, pinned so it cannot land unnoticed - reds lib-ipv4",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc",
+		"find": "\treturn validIp(ip) && ip != '0.0.0.0' && ip != '255.255.255.255';",
+		"replace": "\treturn validIp(ip) && ipToInt(ip) != 0 && ipToInt(ip) != 4294967295;",
+		"probe": "packages/ci/probes/lib-ipv4.uc",
+		"expect": "a second spelling of the unspecified address passes, here as in config.uc"
+	},
+	{
+		"label": "captured() handing back the live buffer, so a caller can forge a line into it - reds lib-log",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc",
+		"find": "\tlet out = [];\n\n\tfor (let one in (lines === null) ? [] : lines)\n\t\tpush(out, one);\n\n\treturn out;",
+		"replace": "\treturn (lines === null) ? [] : lines;",
+		"probe": "packages/ci/probes/lib-log.uc",
+		"expect": "and pushing to the copy does not forge a line into the capture"
+	},
+	{
+		"label": "find() answering the last match rather than the first - reds lib-log",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc",
+		"find": "\tfor (let one in (lines === null) ? [] : lines) {\n\t\tif (match(one, pattern))\n\t\t\treturn one;\n\t}\n\n\treturn null;",
+		"replace": "\tlet hit = null;\n\n\tfor (let one in (lines === null) ? [] : lines) {\n\t\tif (match(one, pattern))\n\t\t\thit = one;\n\t}\n\n\treturn hit;",
+		"probe": "packages/ci/probes/lib-log.uc",
+		"expect": "find answers the first line that matches, not the last"
+	},
+	{
+		"label": "an error line collected but never written to stderr - the level an operator is promised - reds lib-log",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc",
+		"find": "\twarn(line + '\\n');",
+		"replace": "\tif (lines === null || level != 'error')\n\t\twarn(line + '\\n');",
+		"probe": "packages/ci/probes/lib-log.uc",
+		"expect": "and reaches stderr too - the level an operator is promised"
+	},
+	{
+		"label": "millis() answering seconds - direct.uc:105 and :118 compare against milliseconds - reds lib-errors",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/clock.uc",
+		"find": "\treturn tick[0] * 1000 + tick[1] / 1000000;",
+		"replace": "\treturn tick[0] + tick[1] / 1000000000;",
+		"probe": "packages/ci/probes/lib-errors.uc",
+		"expect": "and it is clock(true) in milliseconds - not seconds, not the tick alone"
+	},
+	{
+		"label": "millis() never reading the real clock, so every duration is nought - reds lib-errors",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/clock.uc",
+		"find": "\tif (type(tick) != 'array' || length(tick) != 2)",
+		"replace": "\tif (type(tick) != 'array' || length(tick) != 3)",
+		"probe": "packages/ci/probes/lib-errors.uc",
+		"expect": "the monotonic clock is not a constant"
+	},
+	{
+		"label": "isOk loosened to == so a coerced ok is a verdict nobody gave - reds lib-errors",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/errors.uc",
+		"find": "value.ok === true",
+		"replace": "value.ok == true",
+		"probe": "packages/ci/probes/lib-errors.uc",
+		"expect": "a payload that carries ok as an int is not a verdict"
+	},
+	{
+		"label": "isRefusal loosened to == so a nought reads as a refusal - reds lib-errors",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/errors.uc",
+		"find": "value.ok === false",
+		"replace": "value.ok == false",
+		"probe": "packages/ci/probes/lib-errors.uc",
+		"expect": "and a nought is not a refusal"
+	},
+	{
+		"label": "bindableMac's falsy answer back to config.uc:485's int 0 - reds lib-mac",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc",
+		"find": "\treturn length(mac) > 0 && mac != '00:00:00:00:00:00' && mac != 'ff:ff:ff:ff:ff:ff';",
+		"replace": "\treturn length(mac) && mac != '00:00:00:00:00:00' && mac != 'ff:ff:ff:ff:ff:ff';",
+		"probe": "packages/ci/probes/lib-mac.uc",
+		"expect": "and a bool when it says no, where config.uc:485 answers the int 0"
+	},
+	{
+		"label": "the FNV offset basis mistyped - the pool address vector that used to compare a function with itself - reds lib-mac",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc",
+		"find": "const FNV_OFFSET = 2166136261;",
+		"replace": "const FNV_OFFSET = 2166136262;",
+		"probe": "packages/ci/probes/lib-mac.uc",
+		"expect": "the pool fpt|101 hashes to the value its members dial from"
+	},
+	{
+		"label": "uciName answering 1/0 - which no value assertion can see - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\treturn (type(value) == 'string' && match(value, UCI_NAME)) ? true : false;",
+		"replace": "\treturn (type(value) == 'string' && match(value, UCI_NAME)) ? 1 : 0;",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "uciName: the answer is a bool, not the match array or a 1"
+	},
+	{
+		"label": "flag answering 1/0 rather than a bool - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\treturn length(one) ? !(one in FALSEHOODS) : fallback;",
+		"replace": "\treturn length(one) ? (!(one in FALSEHOODS) ? 1 : 0) : fallback;",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "flag: the answer is a bool, never the int or string it read"
+	},
+	{
+		"label": "uciBoolean answering 1/0 rather than a bool - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\treturn (one == '1' || one == 'true' || one == 'yes' || one == 'on' || one == 'enabled');",
+		"replace": "\treturn (one == '1' || one == 'true' || one == 'yes' || one == 'on' || one == 'enabled') ? 1 : 0;",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "uciBoolean: the answer is a bool, not the 1 or 0 a comparison would pass"
+	},
+	{
+		"label": "the tag shape widened to accept anything - a daemon that names itself badly renames every line, and logread -e bm-wanbind finds nothing. Its expect is a 150-character label ON PURPOSE: it is the O57 regression, and before check-ucode.sh stopped merging the streams this case could not be planted at all because the baseline run could not find that name",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc",
+		"find": "const TAG = /^[a-z][a-z0-9-]{0,31}$/;",
+		"replace": "const TAG = /^.*$/;",
+		"probe": "packages/ci/probes/harness-streams.uc",
+		"expect": "A LABEL THIS LONG IS EXACTLY WHAT USED TO BE CUT IN HALF BY A FLUSH BOUNDARY, and the tag it asserts on is that a name outside the shape leaves the prefix alone"
+	},
+	{
+		"label": "listOf carrying a UCI list entry untrimmed - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\t\t\tlet entry = text(one);\n\n\t\t\tif (length(entry))\n\t\t\t\tpush(out, entry);",
+		"replace": "\t\t\tlet entry = one;\n\n\t\t\tif (length(entry))\n\t\t\t\tpush(out, entry);",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "every entry is trimmed"
+	},
+	{
+		"label": "listOf keeping an empty UCI list entry, which a caller then reads as a name - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\t\t\tif (length(entry))\n\t\t\t\tpush(out, entry);",
+		"replace": "\t\t\tpush(out, entry);",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "an empty entry is dropped rather than carried as an empty string"
+	},
+	{
+		"label": "listOf taking agent/ctl/capacity.uc:102's spelling, which splits one option on whitespace - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\tlet entry = text(value);\n\n\treturn length(entry) ? [ entry ] : [];",
+		"replace": "\tlet entry = text(value);\n\n\treturn length(entry) ? split(entry, /[ \\t]+/) : [];",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "a string with whitespace inside it is ONE entry, not two - capacity.uc:102 splits and this does not"
+	},
+	{
+		"label": "wordsOf splitting on a space only, not a tab - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\treturn length(one) ? split(one, /[ \\t]+/) : [];",
+		"replace": "\treturn length(one) ? split(one, / +/) : [];",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "wordsOf: a tab separates words too - fw4 does not care which whitespace it is"
+	},
+	{
+		"label": "wordsOf reading an array entry through text(), trimming what capacity.uc:102 hands back as it arrived - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\tif (type(value) == 'array')\n\t\treturn value;",
+		"replace": "\tif (type(value) == 'array') {\n\t\tlet out = [];\n\n\t\tfor (let one in value)\n\t\t\tpush(out, text(one));\n\n\t\treturn out;\n\t}",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "wordsOf: including the untrimmed entry - unlike listOf, this does not read it through text()"
+	},
+	{
+		"label": "wordsOf reading a whole string as one entry, back to listOf's spelling - reds lib-values",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "\treturn length(one) ? split(one, /[ \\t]+/) : [];",
+		"replace": "\treturn length(one) ? [ one ] : [];",
+		"probe": "packages/ci/probes/lib-values.uc",
+		"expect": "wordsOf: a string with a space inside it is two entries, not one - the opposite of listOf"
+	}
+]

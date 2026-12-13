@@ -1,0 +1,69 @@
+#!/bin/sh
+# Verify the signed manifest and installer externally before running this file.
+# This replaces only LuCI's rpcd script. Restart rpcd explicitly in maintenance.
+set -eu
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then echo 'expected action and optional trusted-key-directory' >&2; exit 2; fi
+action=$1
+case "$action" in check|apply|rollback) ;; *) echo 'usage: sh apply-luci-backport.sh check|apply|rollback [trusted-key-directory]' >&2; exit 2;; esac
+keys=@KEYS@
+if [ "$#" -gt 1 ]; then keys=$2; fi
+cd "$(dirname "$0")"
+manifest=bm-luci-backport.json
+trusted=0
+for key in "$keys"/*.pub; do
+    [ -f "$key" ] || continue
+    if usign -V -p "$key" -m "$manifest" -x "$manifest.sig"; then trusted=1; break; fi
+done
+[ "$trusted" = 1 ] || { echo 'No trusted key verifies the manifest' >&2; exit 3; }
+get() { jsonfilter -i "$manifest" -e "$1"; }
+[ "$(get '@.schema')" = 1 ]
+[ "$(get '@.id')" = '@ID@' ]
+[ "$(get '@.portable')" = false ]
+[ "$(get '@.owner')" = '@OWNER@' ]
+[ "$(get '@.path')" = /usr/share/rpcd/ucode/luci ]
+[ "$(get '@.firmware.version')" = '@VERSION@' ]
+[ "$(get '@.firmware.revision')" = '@REVISION@' ]
+[ "$(get '@.firmware.target')" = '@TARGET@' ]
+[ "$(get '@.firmware.architecture')" = '@ARCH@' ]
+[ "$(get '@.originalSha256')" = '@ORIGINAL@' ]
+[ "$(get '@.patchedSha256')" = '@PATCHED@' ]
+for file in luci-original.uc luci-patched.uc apply-luci-backport.sh; do
+    [ -f "$file" ] && [ ! -L "$file" ]
+    expected="$(get "@.files['$file'].sha256")"
+    case "$expected" in *[!0-9a-f]*|'') exit 3;; esac
+    [ "$(printf '%s' "$expected" | wc -c)" = 64 ]
+    printf '%s  %s\n' "$expected" "$file" | sha256sum -c -
+done
+[ "$(sha256sum luci-original.uc | cut -d ' ' -f 1)" = '@ORIGINAL@' ]
+[ "$(sha256sum luci-patched.uc | cut -d ' ' -f 1)" = '@PATCHED@' ]
+board="$(ubus call system board)"
+[ "$(printf '%s' "$board" | jsonfilter -e '@.release.version')" = '@VERSION@' ]
+[ "$(printf '%s' "$board" | jsonfilter -e '@.release.revision')" = '@REVISION@' ]
+[ "$(printf '%s' "$board" | jsonfilter -e '@.release.target')" = '@TARGET@' ]
+[ "$(apk --print-arch)" = '@ARCH@' ]
+file=/usr/share/rpcd/ucode/luci
+[ ! -L "$file" ] && [ -f "$file" ]
+[ "$(apk info -W "$file")" = "$file is owned by @OWNER@" ]
+current="$(sha256sum "$file" | cut -d ' ' -f 1)"
+case "$current" in @ORIGINAL@|@PATCHED@) ;; *) echo 'Unknown LuCI file; refusing replacement' >&2; exit 4;; esac
+if [ "$action" = check ]; then printf 'Compatible LuCI file: %s\n' "$current"; exit 0; fi
+[ "$(id -u)" = 0 ]
+exec 9>/var/lock/bm-luci-backport.lock
+flock -n 9
+from='@ORIGINAL@'; to='@PATCHED@'; payload=luci-patched.uc
+if [ "$action" = rollback ]; then from='@PATCHED@'; to='@ORIGINAL@'; payload=luci-original.uc; fi
+[ ! -L "$file" ] && [ -f "$file" ]
+current="$(sha256sum "$file" | cut -d ' ' -f 1)"
+[ "$current" != "$to" ] || { echo 'Already at requested LuCI file'; exit 0; }
+[ "$current" = "$from" ]
+stage="$(mktemp /usr/share/rpcd/ucode/.bm-luci.XXXXXX)"
+trap 'rm -f "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+cp -p "$file" "$stage"
+cat "$payload" > "$stage"
+[ "$(sha256sum "$stage" | cut -d ' ' -f 1)" = "$to" ]
+ucode -c -o /dev/null "$stage"
+[ ! -L "$file" ] && [ "$(sha256sum "$file" | cut -d ' ' -f 1)" = "$from" ]
+mv -f "$stage" "$file"
+trap - EXIT HUP INT TERM
+printf 'Installed LuCI file %s; restart rpcd in maintenance and verify Services.\n' "$to"

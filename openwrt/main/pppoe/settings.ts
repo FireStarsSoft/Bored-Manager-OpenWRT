@@ -100,5 +100,8 @@ export async function settingsApply(runtime: PppoeRuntime, raw: unknown): Promis
 
   await refreshCache(runtime, true)
   recordEvent(runtime, 'pppoe-settings', 'Daemon settings applied')
+  // See `wanbind/settings.ts`: a change the router is about to undo belongs in
+  // the trail, not only in this module's own log.
+  if (result.warning) recordEvent(runtime, 'pppoe-settings', result.warning)
   return { ok: true }
 }

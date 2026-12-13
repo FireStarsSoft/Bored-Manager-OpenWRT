@@ -1,0 +1,306 @@
+[
+	{
+		"label": "check-layering refuses a lone CR - the U+000D that made 1,200 statements read as two lines",
+		"file": "packages/ci/probes/agent/ctl_tune.uc",
+		"find": "disk.seed(COUNT, sprintf('%d\\n', count));",
+		"replace": "disk.seed(COUNT, sprintf('%d\\n', count));\rlet crCanary = 1;",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "contains a lone CR (a U+000D with no LF after it)"
+	},
+	{
+		"label": "check-layering refuses require() past a decoy `let require` in a function nothing calls",
+		"file": "packages/ci/probes/agent/ctl_tune.uc",
+		"find": "import { check, says, report } from 'probe';",
+		"replace": "import { check, says, report } from 'probe';\nfunction never_called() { let require = null; return require; };\nconst decoy = require('ubus');",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "require is refused outside bm/api/fast.uc - as a call, an alias, or a value"
+	},
+	{
+		"label": "check-layering lexes a regex literal, so one unpaired apostrophe cannot blank the line after it",
+		"file": "packages/ci/probes/agent/ctl_tune.uc",
+		"find": "import * as tune from 'bm.agent.ctl.tune';",
+		"replace": "import * as tune from 'bm.agent.ctl.tune';\nconst NOT_QUOTE = /[^']+/;\nconst hidden = require('ubus');",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "require is refused outside bm/api/fast.uc - as a call, an alias, or a value"
+	},
+	{
+		"label": "check-layering refuses a file it cannot lex rather than reporting a half-blanked buffer clean",
+		"file": "packages/ci/probes/agent/ctl_tune.uc",
+		"find": "report();",
+		"replace": "report();\nconst NEVER_CLOSED = \"a double-quoted string with nothing after it to close it;",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "a double-quoted string is never closed - the file cannot be lexed"
+	},
+	{
+		"label": "check-layering refuses a .uc that table:paths classifies into no layer at all",
+		"file": "packages/docs/layers.md",
+		"find": "| `packages/bm-agent/files/usr/share/bm/bmctl.uc` | legacy |",
+		"replace": "| `packages/bm-agent/files/usr/share/bm/bmctl-renamed.uc` | legacy |",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "no layer in layers.md's path table classifies this file"
+	},
+	{
+		"label": "check-layering refuses an allowlist row retiring at a task id the design does not define (re-aimed at T77, which retired Home.tsx)",
+		"file": "packages/docs/layers.md",
+		"find": "<!-- allowlist-rows: 0 -->\n<!-- table:allowlist -->\n| path | rule | why | retire-by |\n|---|---|---|---|\n",
+		"replace": "<!-- allowlist-rows: 1 -->\n<!-- table:allowlist -->\n| path | rule | why | retire-by |\n|---|---|---|---|\n| `packages/bm-ui/src/pages/SignIn.tsx` | colour (max=1) | planted | T99 |\n",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "which is not a reserved retirement id (T01-T88)"
+	},
+	{
+		"label": "check-layering refuses an allowlist row that excuses nothing today (T75 emptied the allowlist, so the row's other half - a max= above what the tree carries - has no plantable state until some file carries a violation again) (re-aimed at T77, which retired Home.tsx)",
+		"file": "packages/docs/layers.md",
+		"find": "<!-- allowlist-rows: 0 -->\n<!-- table:allowlist -->\n| path | rule | why | retire-by |\n|---|---|---|---|\n",
+		"replace": "<!-- allowlist-rows: 1 -->\n<!-- table:allowlist -->\n| path | rule | why | retire-by |\n|---|---|---|---|\n| `packages/bm-ui/src/pages/SignIn.tsx` | colour (max=1) | planted | T76 |\n",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "packages/bm-ui/src/pages/SignIn.tsx: allowlisted for 'colour' but violates nothing today - delete the row"
+	},
+	{
+		"label": "check-layering refuses a colour from Tailwind's own palette in a router UI page (T75: every colour lives in tokens.css; re-aimed at T77, which retired Home.tsx)",
+		"file": "packages/bm-ui/src/pages/SignIn.tsx",
+		"find": "<main className=\"flex min-h-dvh items-center justify-center bg-background px-4 py-10\">",
+		"replace": "<main className=\"flex min-h-dvh items-center justify-center bg-background px-4 py-10 bg-red-500\">",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "literal colour from Tailwind's palette, bg-red-500 - the router UI names colours in packages/bm-ui/src/styles/tokens.css only (packages/bm-ui/design-tokens.json); use the token's utility instead"
+	},
+	{
+		"label": "check-layering counts a comment line against the ceiling the moment the counter stops asking the lexer which spans are comments",
+		"file": "scripts/check-layering.mjs",
+		"find": "    if (!isCertainComment(span)) continue",
+		"replace": "    if (isCertainComment(span)) continue",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "400 lines of pure comment cost a file nothing"
+	},
+	{
+		"label": "check-layering turns a declared overrun back into a refusal if the declaration's prose minimum moves",
+		"file": "scripts/check-layering.mjs",
+		"find": "const OVERRUN_MIN_WORDS = 8",
+		"replace": "const OVERRUN_MIN_WORDS = 80",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "400 lines of real code warn against the same ceiling, with the count in the message"
+	},
+	{
+		"label": "check-layering loses a line of code to its own trailing comment if the last byte of the line decides",
+		"file": "scripts/check-layering.mjs",
+		"find": "    if (!carries && !commented[i] && !WHITESPACE.test(c)) carries = true",
+		"replace": "    if (!WHITESPACE.test(c)) carries = !commented[i]",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "code with a trailing comment after it is one code line, not zero"
+	},
+	{
+		"label": "check-layering pins the allowlist's own length, so a row cannot be appended quietly",
+		"file": "packages/docs/layers.md",
+		"find": "<!-- allowlist-rows: 0 -->",
+		"replace": "<!-- allowlist-rows: 1 -->",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "but table:allowlist has 0 row(s)"
+	},
+	{
+		"label": "check-layering discounts a shipped 400-line template the moment the counter stops asking WHICH kind of span it is looking at",
+		"file": "scripts/check-layering.mjs",
+		"find": "  !span.doubt && (span.kind === KIND_LINE_COMMENT || span.kind === KIND_BLOCK_COMMENT)",
+		"replace": "  !span.doubt && span.kind !== 'a kind no span this lexer marks ever has'",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "every continuation line of a multi-line template is a line that carries code"
+	},
+	{
+		"label": "check-layering hides 400 lines behind a /* it got wrong if a doubtful comment is discounted like a certain one",
+		"file": "scripts/check-layering.mjs",
+		"find": "const isCertainComment = (span) =>\n  !span.doubt && (span.kind === KIND_LINE_COMMENT",
+		"replace": "const isCertainComment = (span) =>\n  (true || span.doubt) && (span.kind === KIND_LINE_COMMENT",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a comment the lexer cannot prove is a comment counts as code, all 400 lines of it"
+	},
+	{
+		"label": "check-layering lets a // comment cancel an unbounded number of the counter's own lines if the mask runs to the lexer's end of span",
+		"file": "scripts/check-layering.mjs",
+		"find": "    if (span.kind === KIND_LINE_COMMENT) {",
+		"replace": "    if (false) {",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a line comment stops cancelling lines at the first break the counter knows, not the first LF"
+	},
+	{
+		"label": "check-layering stops telling a reviewer how big a file is to read if the info line drops the physical count",
+		"file": "scripts/check-layering.mjs",
+		"find": ", ${physical} physical",
+		"replace": ", ${physical + 1} physical",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a file inside its ceiling still says how big it is to read"
+	},
+	{
+		"label": "check-layering accepts its own advice as a declaration if the marker is not anchored to the start of its comment line",
+		"file": "scripts/check-layering.mjs",
+		"find": "    } else if (!OVERRUN_LINE_HEAD.test(read.source.slice(lineStartBefore(read.source, at), at))) {",
+		"replace": "    } else if (false) {",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "this gate's own advice, pasted into a header, is not a declaration"
+	},
+	{
+		"label": "check-layering refuses a header that only documents the overrun rule if the anchor matches anywhere on the line",
+		"file": "scripts/check-layering.mjs",
+		"find": "const OVERRUN_LINE_HEAD = /^[ \\t]*(?:\\/\\/+|\\/\\*+|\\*)?[ \\t]*$/",
+		"replace": "const OVERRUN_LINE_HEAD = /^[\\s\\S]*$/",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a header that quotes the rule while the file is under its ceiling declares nothing and is refused nothing"
+	},
+	{
+		"label": "check-layering accepts the template's own placeholder as a rationale if only the length of the reason is judged",
+		"file": "scripts/check-layering.mjs",
+		"find": "    } else if (placeholder || OVERRUN_TEMPLATE.includes(reason)) {",
+		"replace": "    } else if (false) {",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a declaration still carrying the template's placeholder is not a declaration"
+	},
+	{
+		"label": "check-layering refuses a rationale a person really wrote if the prose minimum moves",
+		"file": "scripts/check-layering.mjs",
+		"find": "const OVERRUN_MIN_CHARS = 60",
+		"replace": "const OVERRUN_MIN_CHARS = 600",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a rationale a person wrote passes the file, over the ceiling and all"
+	},
+	{
+		"label": "check-layering lets a rationale buy unbounded size if the hard cap at twice the ceiling is dropped",
+		"file": "scripts/check-layering.mjs",
+		"find": "  if (loc > cap) {",
+		"replace": "  if (false && loc > cap) {",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "past twice its ceiling a file is refused whatever its header declares"
+	},
+	{
+		"label": "check-layering leaves a pre-armed declaration sitting in an under-ceiling file if the switch refusal is dropped",
+		"file": "scripts/check-layering.mjs",
+		"find": "    if (declared.reason) {\n      report(",
+		"replace": "    if (false) {\n      report(",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a declaration on a file inside its ceiling is refused as a switch waiting to be tripped"
+	},
+	{
+		"label": "check-layering accepts a declaration buried at line 700 if the header-placement rule is dropped",
+		"file": "scripts/check-layering.mjs",
+		"find": "    } else if (span.openAt > firstCodeByte(read)) {",
+		"replace": "    } else if (false) {",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a declaration below the first line of code is a note, not a header"
+	},
+	{
+		"label": "check-layering accepts a marker in a string as an OVERRUN declaration if the span it sits in is not vouched for",
+		"file": "scripts/check-layering.mjs",
+		"find": "    if (!span || span !== last || !isCertainComment(span)) {\n      // Three different things share this branch",
+		"replace": "    if (!span || span !== last || false) {\n      // Three different things share this branch",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a marker inside a string is not a declaration"
+	},
+	{
+		"label": "check-layering sends a LuCI view down the declaration road it cannot walk if the advice stops branching on the language",
+		"file": "scripts/check-layering.mjs",
+		"find": "${isUcode ? overrunAdvice(declared) : overrunAdviceJs}",
+		"replace": "${overrunAdvice(declared)}",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a LuCI view is not told to write a declaration this gate cannot read"
+	},
+	{
+		"label": "check-layering lets an allowlisted file grow without limit if the row stops pinning a size",
+		"file": "scripts/check-layering.mjs",
+		"find": "  if (entry.at != null && size != null && size > entry.at) {",
+		"replace": "  if (false) {",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a ceiling row does not license the file to grow past the size it pins"
+	},
+	{
+		"label": "check-layering accepts a ceiling row with no size in it, which is an off-switch with a retire-by date",
+		"file": "scripts/check-layering.mjs",
+		"find": "  if (ruleWord === 'ceiling') {",
+		"replace": "  if (false) {",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a ceiling row with no at= is refused before the tree is read"
+	},
+	{
+		"label": "check-layering tells a declared overrun that it violates nothing, in the same run that says it exceeds by 100",
+		"file": "scripts/check-layering.mjs",
+		"find": "    if (entry.rule === 'ceiling' && seen && seen.declared) {",
+		"replace": "    if (false) {",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a declared overrun is not told in the same run that it violates nothing"
+	},
+	{
+		"label": "check-layering tells a contributor to delete a real debt because it could not open the file it was written for",
+		"file": "scripts/check-layering.mjs",
+		"find": "    if (entry.rule === 'ceiling' && seen && seen.loc == null) {",
+		"replace": "    if (false) {",
+		"probe": "tests/unit/openwrt-ucode-gate.test.ts",
+		"expect": "a ceiling row on a file this gate could not read is not called stale"
+	},
+	{
+		"label": "the tsconfig tripwire fires when allowJs turns JSDoc declarations into edges no gate reads (O13)",
+		"file": "tsconfig.json",
+		"find": "    \"strict\": true,",
+		"replace": "    \"allowJs\": true,\n    \"strict\": true,",
+		"probe": "tests/unit/openwrt-tsconfig-tripwire.test.ts",
+		"expect": "does not turn on allowJs or checkJs"
+	},
+	{
+		"label": "the tsconfig tripwire fires when include is widened past *.ts (O13)",
+		"file": "tsconfig.json",
+		"find": "    \"tests/**/*.ts\",",
+		"replace": "    \"tests/**/*.ts\",\n    \"openwrt/main/**/*.js\",",
+		"probe": "tests/unit/openwrt-tsconfig-tripwire.test.ts",
+		"expect": "includes .ts files and nothing else"
+	},
+	{
+		"label": "O20: check-layering accepts a loadfile call planted in an ordinary ctl file - the one-file allowlist must refuse every file it does not name, this one included",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "export const RECORD = 'update';",
+		"replace": "export const RECORD = 'update';\nlet plantedLoadfile = loadfile('/tmp/not-bm-tree.uc');",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "uses loadfile outside the one file packages/docs/layers.md#table:loadfile names for it"
+	},
+	{
+		"label": "O20: check-layering accepts a loadfile call planted in a probe - the rule is scoped to every classified file, probes included, not only real ctl/view/model code",
+		"file": "packages/ci/probes/agent/update_job.uc",
+		"find": "import { check, says, report } from 'probe';",
+		"replace": "import { check, says, report } from 'probe';\nlet plantedLoadfile = loadfile('/tmp/not-bm-tree.uc');",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "uses loadfile outside the one file packages/docs/layers.md#table:loadfile names for it"
+	},
+	{
+		"label": "O20: check-layering keeps accepting bm_tree.uc's own real loadfile once its row is renamed out of table:loadfile - the allowlist has to be READ, not assumed permanent",
+		"file": "packages/docs/layers.md",
+		"find": "| `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc` |",
+		"replace": "| `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree_renamed.uc` |",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "uses loadfile outside the one file packages/docs/layers.md#table:loadfile names for it"
+	},
+	{
+		"label": "check-layering refuses a hex colour in a router UI stylesheet other than tokens.css (T75)",
+		"file": "packages/bm-ui/src/styles/app.css",
+		"find": "@source '../';\n",
+		"replace": "@source '../';\nbody { color: #123456; }\n",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "19: literal colour #123456 - a shipped stylesheet carries theme variables only"
+	},
+	{
+		"label": "check-layering refuses a hex colour inside a router UI string - a Tailwind arbitrary value (T75; re-aimed at T77, whose sign-in page is a card on the page background)",
+		"file": "packages/bm-ui/src/pages/SignIn.tsx",
+		"find": "<main className=\"flex min-h-dvh items-center justify-center bg-background px-4 py-10\">",
+		"replace": "<main className=\"flex min-h-dvh items-center justify-center bg-background px-4 py-10 bg-[#0b0f14]\">",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "literal colour #0b0f14 - the router UI names colours in packages/bm-ui/src/styles/tokens.css only (packages/bm-ui/design-tokens.json); use the token's utility instead"
+	},
+	{
+		"label": "check-layering classifies every router UI source file, so a file no table:paths row reaches is refused (T75) (re-aimed at T77, which retired Home.tsx)",
+		"file": "packages/docs/layers.md",
+		"find": "| `packages/bm-ui/src/**/*.tsx` | ui-ts | |\n",
+		"replace": "",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "packages/bm-ui/src/pages/SignIn.tsx: no layer in layers.md's path table classifies this file - not a real layer, and not one of the named legacy shapes"
+	},
+	{
+		"label": "check-layering holds the copied component set to the colour rule too (T76: the app's bg-black scrim became the --overlay token)",
+		"file": "packages/bm-ui/src/components/ui/alert-dialog.tsx",
+		"find": "\"fixed inset-0 z-50 bg-overlay/50 duration-100",
+		"replace": "\"fixed inset-0 z-50 bg-black/50 duration-100",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "literal colour from Tailwind's palette, bg-black"
+	}
+]

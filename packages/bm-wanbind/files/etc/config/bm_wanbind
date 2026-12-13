@@ -128,7 +128,12 @@ config wanbind 'main'
 	# Where a WAN that has no routing table of its own is given one. Only WANs
 	# with no `option ip4table` in /etc/config/network are touched, and a
 	# number an administrator chose is never overwritten.
-	#option wan_table_base '10000'
+	#
+	# The band is a thousand numbers wide and must not meet a PPPoE pool's own
+	# window, which is that pool's `table_base` plus every VLAN a member could
+	# carry - 10000 to 14094 on the defaults. Both daemons refuse a
+	# configuration that puts the two on top of each other.
+	#option wan_table_base '9000'
 
 	# How long a WAN must have been up before a new instance will hand it to a
 	# client. Freshly dialled PPPoE sessions come up before they carry traffic,

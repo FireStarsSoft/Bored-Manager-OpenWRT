@@ -1,0 +1,1430 @@
+{
+	"schema": 1,
+	"note": "An inventory of required checks, not a claim that hardware checks passed.",
+	"checks": [
+		{
+			"id": "module-3.6.0-1",
+			"behaviour": "One dashboard call per tick, sampler only while visible",
+			"automated": [
+				"tests/unit/openwrt-poll-road.test.ts",
+				"packages/ci/probes/agent/dashboard.uc"
+			],
+			"router": "Observe ubus/logread while opening, hiding and leaving the app page."
+		},
+		{
+			"id": "module-3.6.0-2",
+			"behaviour": "History timestamps use epoch time",
+			"automated": [
+				"tests/unit/openwrt-history-cadence.test.ts"
+			],
+			"router": "Compare chart timestamps with router time, including a skewed router clock."
+		},
+		{
+			"id": "module-3.6.0-3",
+			"behaviour": "Assignments and sessions beyond 500 rows",
+			"automated": [
+				"packages/ci/probes/wanbind/ctl_paging.uc",
+				"tests/unit/openwrt-page-walk.test.ts"
+			],
+			"router": "Walk all pages of each table, compare unique IDs and total against the daemon."
+		},
+		{
+			"id": "module-3.6.0-4",
+			"behaviour": "Pool creation shares the existing guard",
+			"automated": [
+				"tests/unit/openwrt-pppoe-guards.test.ts"
+			],
+			"router": "Create a pool with guard auto and verify one arm and successful confirm."
+		},
+		{
+			"id": "module-3.6.0-5",
+			"behaviour": "Daemon settings remain after confirm; failed confirm is visible",
+			"automated": [
+				"tests/unit/openwrt-guard-ids.test.ts"
+			],
+			"router": "Save, wait past the window, then repeat while preventing confirm and verify undo."
+		},
+		{
+			"id": "module-3.6.0-6",
+			"behaviour": "Events name the previous WAN and held devices",
+			"automated": [
+				"tests/unit/openwrt-binding-events.test.ts"
+			],
+			"router": "Move and unassign a real client and inspect its event trail."
+		},
+		{
+			"id": "module-3.6.0-7",
+			"behaviour": "Package installation keeps a rollback set",
+			"automated": [
+				"tests/unit/openwrt-agent.test.ts"
+			],
+			"router": "Install through the app and verify bmctl rollback --list and archive checksums."
+		},
+		{
+			"id": "module-3.7.0-1",
+			"behaviour": "Readiness equals the router verdict",
+			"automated": [
+				"tests/unit/openwrt-readiness.test.ts"
+			],
+			"router": "Compare Module settings with bm.agent readiness on the same router."
+		},
+		{
+			"id": "module-3.7.0-2",
+			"behaviour": "Missing/old packages show the install route",
+			"automated": [
+				"tests/unit/openwrt-refusals.test.ts"
+			],
+			"router": "Exercise absent and older packages; confirm setup remains available and no legacy probe arrives."
+		},
+		{
+			"id": "module-3.7.0-3",
+			"behaviour": "Devices fill and leases count down on skewed clocks",
+			"automated": [
+				"tests/unit/openwrt-device-rows.test.ts",
+				"tests/unit/openwrt-lease-clock.test.ts"
+			],
+			"router": "Read real DHCP leases and compare row expiry before and after router clock skew."
+		},
+		{
+			"id": "module-3.7.0-4",
+			"behaviour": "Limits use tune_get/tune_set and refuse without agent",
+			"automated": [
+				"tests/unit/openwrt-limits.test.ts"
+			],
+			"router": "Read kernel values, apply through the app, verify kernel values and restore."
+		},
+		{
+			"id": "module-3.7.0-5",
+			"behaviour": "Missing-package jobs install and cancel between items",
+			"automated": [
+				"tests/unit/openwrt-setup.test.ts",
+				"tests/unit/openwrt-job-cancel.test.ts"
+			],
+			"router": "Run a multi-package job and cancel at an item boundary."
+		},
+		{
+			"id": "module-3.7.0-6",
+			"behaviour": "Router-fetched update and previous-release rollback",
+			"automated": [
+				"tests/unit/openwrt-update-door.test.ts"
+			],
+			"router": "Install signed candidate, confirm, then rollback and compare installed versions."
+		},
+		{
+			"id": "module-3.7.0-7",
+			"behaviour": "Rules editor rejects retired fields and keeps four supported fields",
+			"automated": [
+				"tests/unit/openwrt-rules-editor.test.ts"
+			],
+			"router": "Attempt retired keys, then save and read back each supported setting."
+		},
+		{
+			"id": "router-1",
+			"group": "hardware",
+			"requirements": {
+				"#": "1",
+				"Command": "`apk list --installed \\| head -40`",
+				"What is being settled": "`apk.installed()` parses this. apk 3.0.5 keeps its database in binary ADB, so the question is what the CLI prints on top of it - one line per package, and which columns."
+			}
+		},
+		{
+			"id": "router-2",
+			"group": "hardware",
+			"requirements": {
+				"#": "2",
+				"Command": "`apk list --installed \\| wc -l`",
+				"What is being settled": "How long the list is on a real router. **Corrected: `api/apk` makes no decision that depends on it.** An earlier draft said it chooses \"between one call and a filter\" by size; it does not - `installed(name)` always spawns `apk list --installed <name>` and there is no size branch anywhere in `apk.uc`, `apk_items.uc` or `apk_run.uc`. What the number settles is whether the unfiltered form in row 1 is a read worth having at all, and what a caller should expect it to cost."
+			}
+		},
+		{
+			"id": "router-3",
+			"group": "hardware",
+			"requirements": {
+				"#": "3",
+				"Command": "`ubus call service list '{}' \\| head -60`",
+				"What is being settled": "The shape `api/procd` reads a service out of (`packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:337-377`, `running()`). The per-service verb table is NOT built on it - that is the constant `VERBS` at `:138-147`, read only by `allows()` at `:259-271`, and this command never touches it."
+			}
+		},
+		{
+			"id": "router-4",
+			"group": "hardware",
+			"requirements": {
+				"#": "4",
+				"Command": "`ubus call service list '{\"name\":\"mwan3\"}'`",
+				"What is being settled": "R8's `procd.running('mwan3')`: what a service that may not be installed answers, and whether \"not installed\" and \"installed, not running\" are distinguishable. `bmctl selftest` now carries this read - `packages/bm-agent/files/usr/share/ucode/bm/lib/selftest_list.uc:188` (opened) is `[ 'bm.api.procd', 'running', [ 'mwan3' ] ]` - so this row's question also shows up in a selftest report; this paste-back is still what checks the answer against a real router."
+			}
+		},
+		{
+			"id": "router-5",
+			"group": "hardware",
+			"requirements": {
+				"#": "5",
+				"Command": "`ubus list \\| head -40`",
+				"What is being settled": "Which objects exist to subscribe to, and under what names."
+			}
+		},
+		{
+			"id": "router-6",
+			"group": "hardware",
+			"requirements": {
+				"#": "6",
+				"Command": "`ubus -t 5 call network.interface dump \\| head -80`",
+				"What is being settled": "The dump `api/netifd.normalise` is pinned to, from the router rather than from `netifd-src/ubus.c`."
+			}
+		},
+		{
+			"id": "router-7",
+			"group": "hardware",
+			"releaseScope": "current",
+			"acceptanceScopes": [
+				{
+					"releaseScope": "current",
+					"requirement": "Keep tested rejoin recovery and subscriber regressions active. In ordinary operation, read real publisher facts and truthful read/audit states; a subscriber or CLI collection alone is not delivery proof."
+				},
+				{
+					"releaseScope": "next",
+					"requirement": "New or unfinished after-fault acceptance of object removal/republication, callback loss and resubscription is deferred until requested. Preserve the original requirements and failed evidence; tested recovery stays active."
+				}
+			],
+			"requirements": {
+				"Action": "On an isolated router with console recovery, observe a real ucode subscriber using a network.interface pattern across netifd object removal and republication. Record removed callbacks and notifications before and after; also check each daemon re-publishes and refills its facts.",
+				"Expected": "A removed object followed by new notifications proves resubscription. If the binding does not auto-resubscribe, the daemon rejoin path must restore it. Zero removed callbacks does not exercise the loss path. Read/audit flags must describe the refill period.",
+				"Evidence boundary": "The ubus CLI is a different client and cannot prove that the ucode binding was built with new_obj_cb support. Unit fakes do not establish callback lifetime or real publisher recovery."
+			},
+			"automated": [
+				"packages/ci/probes/api/ubus_subscribe.uc",
+				"packages/ci/probes/runtime/pppoe_daemon.uc",
+				"rig/network-window.py"
+			]
+		},
+		{
+			"id": "router-8",
+			"group": "hardware",
+			"requirements": {
+				"#": "8",
+				"Command": "`nft list tables inet`",
+				"What is being settled": "What `api/firewall.loaded()` reads, and whether the table names are what `fw4` documents."
+			}
+		},
+		{
+			"id": "router-9",
+			"group": "hardware",
+			"requirements": {
+				"#": "9",
+				"Command": "`df -k /overlay` and `df -k /`, separately",
+				"What is being settled": "The columns `api/apk.freeKb` parses. **One mount per argv, not a bare `df`**: `apk_space.uc` builds `df -k <mount>` for each entry of `MOUNTS` in turn, so the bare form's row count and its continuation-row wrapping - the branch the parser depends on - never appear on the road this code takes. Both mounts, because the `/` fallback became buildable on 2026-09-10 and had never run before."
+			}
+		},
+		{
+			"id": "router-10",
+			"group": "hardware",
+			"requirements": {
+				"#": "10",
+				"Command": "`logread -l 40` immediately after a `bmctl` call that defers a restart",
+				"What is being settled": "Whether a deferred restart leaves a line, and with which prefix - each daemon logs under ITS OWN tag - `bm-agent`, `bm-wanbind`, `bm-pppoe` (`packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:39-41`), and all three reach syslog as `ucode[<pid>]`, so the module prefix is the only thing that tells them apart. An earlier draft of this cell claimed `logread -e bm-agent` catches all three, which contradicts that promise; what is being settled here is which tag the deferred-restart line actually carries. Read the other two with `logread -e bm-wanbind` and `logread -e bm-pppoe` if either daemon is running."
+			}
+		},
+		{
+			"id": "router-11",
+			"group": "hardware",
+			"requirements": {
+				"#": "11",
+				"Command": "`ubus -t 1 call system board; echo \"exit=$?\"`, then `ubus -t 2 call bm.agent nosuchmethod; echo \"exit=$?\"`",
+				"What is being settled": "Whether the `ubus` CLI honours `-t` at all, and what it exits with on a call that cannot be answered. **This does not settle R8's CLOEXEC claim** - see the note under this table."
+			}
+		},
+		{
+			"id": "router-12",
+			"group": "hardware",
+			"requirements": {
+				"#": "12",
+				"Command": "`cat /proc/net/dev \\| head -5` and `wc -l /proc/net/dev`",
+				"What is being settled": "The layout `api/proc.netdev` parses and how many rows a real router has, against the 5000-row fixture the probe uses."
+			}
+		},
+		{
+			"id": "router-13",
+			"group": "hardware",
+			"requirements": {
+				"#": "13",
+				"Command": "`ucode -R -e 'let c = require(\"ubus\").connect(); let r = c.call(\"service\", \"list\", { name: \"bm-agent\" }); for (let k in r) for (let i in r[k].instances) printf(\"%s running=%J type=%s\\n\", i, r[k].instances[i].running, type(r[k].instances[i].running));'`",
+				"What is being settled": "Whether libubox really defines `BLOBMSG_TYPE_BOOL` as an alias of `BLOBMSG_TYPE_INT8`, which `running()` rests on (`packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:100-113`). `type=bool` confirms it; `type=null` is the silent total inversion that header warns about, where `running()` answers false for every running instance. The `ubus` CLI cannot settle this - it prints JSON and would say `true` either way - so it has to be ucode's own binding. Needs `bm-agent` installed; row 3 is the same call through the CLI."
+			}
+		},
+		{
+			"id": "router-14",
+			"group": "hardware",
+			"requirements": {
+				"Action": "Use the real ucode fs binding to list a missing path and /etc/passwd as a directory; record fs.error() in each case.",
+				"Expected": "The ENOENT spelling matches the missing-path constant in packages/bm-agent/files/usr/share/ucode/bm/api/fs.uc. Other failures remain unreadable, never an empty readable directory.",
+				"Evidence boundary": "Root privileges do not exercise EACCES here. ENOTDIR supplies a distinct reachable failure; a different libc error spelling must not become a false readable result."
+			}
+		},
+		{
+			"id": "router-15",
+			"group": "hardware",
+			"requirements": {
+				"Action": "Use a temporary real ubus object and ucode client to defer a reply beyond the handler lifetime, then test completion and loss of the last request reference.",
+				"Expected": "The caller receives the expected single reply or a recorded transport failure; a guarded operation must not silently lose its reply or call completion twice.",
+				"Evidence boundary": "The real ubus.request resource can be collected. packages/ci/fakes/ubus.uc returns ordinary objects and cannot prove this resource lifetime."
+			}
+		},
+		{
+			"id": "router-16",
+			"group": "M3",
+			"requirements": {
+				"Action": "Install a package group through the app and bmctl on an isolated router with sufficient space, then exercise insufficient space and a real apk lock with recovery prepared.",
+				"Expected": "Successful apk execution, bounded lock retry and overlay-space refusal agree with the installer result and the actual package database; failures preserve the recoverable package set.",
+				"Evidence boundary": "An injected command runner proves sequencing and response shape, not apk locking, flash space or successful package installation."
+			},
+			"automated": [
+				"packages/ci/probes/agent/ctl_install.uc"
+			]
+		},
+		{
+			"id": "router-17",
+			"group": "M3",
+			"requirements": {
+				"#": "2",
+				"What a person does": "Arm a guard on a real router (`bmctl config guard`, or an `update`/`rollback` that arms one) and let it expire unconfirmed; separately, arm one and confirm it before the deadline.",
+				"What is being settled": "Parity row 27, \"the safety net: armed before, confirmed after, restores alone\". `packages/ci/probes/agent/ctl_guard.uc:1-14` already drives the REAL `snapshot.take()`/`restore.uc` underneath the state machine, not stubs - the ordering (record before risk, no guard armed anywhere inside a restore) is proven there and is not what this row re-checks. What only hardware can show is that the restore genuinely reaches the network within the timeout window and that the router answers again afterwards."
+			}
+		},
+		{
+			"id": "router-18",
+			"group": "M3",
+			"requirements": {
+				"#": "3",
+				"What a person does": "Take a snapshot describing one router's configuration, move its `/etc/bm/snapshots/<id>` directory onto a router in a different state, and restore it there.",
+				"What is being settled": "Parity row 49, \"a snapshot that restores somewhere else\". `packages/ci/probes/agent/ctl_snapshot.uc:1-21` and `packages/ci/probes/agent/ctl_restore.uc:1-21` already prove the store bookkeeping and all three `shell.capture` outcomes a real `uci export` can produce, against a shell runner that answers one canned body per package - never a real `uci export`/`uci import` round trip. The literal claim in the row's name - that a snapshot taken in one context puts back a router that was never the one it was taken from - is what is untouched until this row runs."
+			}
+		},
+		{
+			"id": "router-19",
+			"group": "M3",
+			"requirements": {
+				"#": "4",
+				"What a person does": "Read `bmctl capacity` (or the app's capacity card) on a router with both `bm-wanbind` and `bm-pppoe` answering, and compare its own three internal totals against each other and against what each daemon separately reports.",
+				"What is being settled": "Parity row 70, \"the capacity report agrees with itself in three places\". `packages/ci/probes/agent/capacity_legacy.uc:1-14` proves the arithmetic against `CONSTANTS` computed at assert time, on routers this machine is not - its own header says calibrating a constant on a rig does not turn the probe red, which is the tell that the constants are asserted for internal consistency, never for agreement with a real machine. This row is where a real router's own numbers get checked against each other, once."
+			}
+		},
+		{
+			"id": "router-20",
+			"group": "M3",
+			"requirements": {
+				"Action": "On the same router compare bmctl readiness --json, bm.agent readiness and the app readiness presentation. Separately test an absent agent and an agent missing a required method.",
+				"Expected": "Readable facts agree. Missing facts remain unknown and actionable setup/install diagnostics remain available. Installed agents supply readiness through ubus; the bootstrap probe in openwrt/main/probe/bootstrap.ts only establishes transport and agent availability.",
+				"Evidence boundary": "The removed combined shell readiness sweep is not an independent oracle. Compare reported hardware facts with real firmware, tools, services and overlay state."
+			},
+			"automated": [
+				"tests/unit/openwrt-readiness.test.ts",
+				"packages/ci/probes/agent/readiness.uc"
+			]
+		},
+		{
+			"id": "router-21",
+			"group": "M3",
+			"requirements": {
+				"Action": "Run bmctl selftest --json on the isolated router and compare installed-package and procd service replies with direct apk and ubus reads. Inspect the migration inventory before selftest, which loads migration files.",
+				"Expected": "Installed, registered-but-stopped, absent and unreadable states remain distinguishable, including mwan3. Review every failed or unread selftest entry.",
+				"Evidence boundary": "The read list in packages/bm-agent/files/usr/share/ucode/bm/lib/selftest_list.uc does not replace router-7 publisher-loss testing or the unfiltered apk database check."
+			}
+		},
+		{
+			"id": "router-22",
+			"group": "M3",
+			"requirements": {
+				"Action": "Cover the bm-wanbind upgrade/reinstall lifecycle using the same retained run as router-44 when its artifact hashes, process observations and kernel-rule assertions match.",
+				"Expected": "Upgrade skips destructive flush; the intended deferred restart occurs and installed code is published. Preserve the original requirement ID when linking the shared evidence.",
+				"Evidence boundary": "This is an active lifecycle requirement, not a milestone-dependent deferred task. Network restart recovery is measured separately from package installation."
+			}
+		},
+		{
+			"id": "router-23",
+			"group": "M4",
+			"requirements": {
+				"#": "1",
+				"What a person does": "Create a pool of tagged members on a live carrier, then delete it. Read `uci -q show network` and `uci -q show firewall` before and after.",
+				"What is being settled": "The section names, the `ip4table` arithmetic, the derived `02:` MACs and the delete taking its device sections with it are all machine-checked against a uci fake (`packages/ci/probes/pool-lifecycle.uc:192-221`, `:463-478`). What only a router settles is that netifd accepts those sections and the members actually dial - and that the carrier dropdown offered `eth1` rather than `eth1.101`, which is the app's half."
+			}
+		},
+		{
+			"id": "router-24",
+			"group": "M4",
+			"requirements": {
+				"#": "2",
+				"What a person does": "With a pool up, `uci delete network.<prefix>101; uci commit network; ubus call network reload`, wait a tick, read `bmpppoe list` and `bmpppoe status`. Then change the pool's label and read both again.",
+				"What is being settled": "`packages/ci/probes/pool-lifecycle.uc:365-383` proves the record keeps the member, the row reads `unwritten`, and a no-op edit writes the section back; `packages/ci/probes/cli/bmpppoe.uc` holds the CLI to both sentences. What no probe has is the row going back to **up**, which needs a real dial - that probe's own header says netifd state is absent there and every member reads down."
+			}
+		},
+		{
+			"id": "router-25",
+			"group": "M4",
+			"requirements": {
+				"#": "3",
+				"What a person does": "After a create, read `uci -q show firewall` and `nft list ruleset`. Repeat on a router whose LAN zone is not called `lan`. Then edit the pool with LAN forwarding off, and delete a pool while a `bm-wanbind` instance still names its zone.",
+				"What is being settled": "The zone shape, the device pattern, the forwarding and the \"empty zone stays while a binder exists\" rule are all asserted (`packages/ci/probes/pool-lifecycle.uc:217-223`, `:468-477`; `packages/ci/probes/pppoe/ctl_pools.uc:560-565`). `nft list ruleset` showing `forward_<lan>` actually reaching the zone is fw4's own rendering, which is not vendored as behaviour - that is this row."
+			}
+		},
+		{
+			"id": "router-26",
+			"group": "M4",
+			"requirements": {
+				"#": "4",
+				"What a person does": "At separate stages, create a pool of 100, then 500, each as ONE call. At the target stage hold a router-wide total of 500 WANs and 1000 LAN client IPs. Record apply time, CPU and RAM; repeat with the total split across multiple pools, and filter the largest pool table.",
+				"What is being settled": "Parity rows 11 and 45. `packages/ci/probes/pool-scale.uc` already carries the 500-member and 5000-session arithmetic and the paging. What it cannot carry is wall-clock on this SoC, RSS, and whether the browser stays usable - nor row 45's \"close the tab mid-create and the result is a pool or nothing, never half of one\"."
+			}
+		},
+		{
+			"id": "router-27",
+			"group": "M4",
+			"requirements": {
+				"#": "5",
+				"What a person does": "While a few hundred members are being created, run `grep -r pass /proc/*/cmdline` on the router, and `ls -la /tmp` afterwards. Do it once through `bmpppoe create --from` and once from LuCI.",
+				"What is being settled": "`packages/ci/probes/pool-lifecycle.uc:410-416` proves the payload file is consumed and that a path outside `/tmp` is refused. Nothing in this tree can prove that no `/proc/<pid>/cmdline` on a live router ever holds a password, because no probe forks a process. Both roads matter and they are different code: the file road, and LuCI's inline-over-ubus road."
+			}
+		},
+		{
+			"id": "router-28",
+			"group": "M4",
+			"requirements": {
+				"#": "6",
+				"What a person does": "`apk del bm-pppoe-pool` with a pool up, then `ifstatus <prefix>101`.",
+				"What is being settled": "This package installs no stop hook on purpose (its init script says why at length) and the sections it wrote are ordinary `config interface` entries netifd owns; `Package/bm-pppoe-pool/prerm` is deliberately empty. Nothing automated can show that apk's removal really leaves them dialling - that is this row. The opposite is true of `bm-wanbind`, which is row 32."
+			}
+		},
+		{
+			"id": "router-29",
+			"group": "M4",
+			"requirements": {
+				"#": "7",
+				"What a person does": "On a router upgraded from 1.x with an old batch still configured: read the Pools tab and `bmpppoe status`, then delete the batch.",
+				"What is being settled": "`packages/ci/probes/pool-legacy.uc` and `packages/ci/probes/pppoe/ctl_gates.uc:176-260` prove the five-digit derivation, the delete, that a foreign interface over the same VLAN survives, and that a shared `bmv<vid>` device only goes when the last pool on it does; `packages/ci/probes/cli/bmpppoe.uc` holds `bmpppoe status` to the legacy block. Hardware settles that the legacy sessions keep dialling throughout."
+			}
+		},
+		{
+			"id": "router-30",
+			"group": "M4",
+			"requirements": {
+				"#": "8",
+				"What a person does": "On LuCI and in the app: both account modes, both carrier modes, both MAC modes. Then the same against a router still on packages 2.1.x.",
+				"What is being settled": "Parity rows 54 and 56. Every derivation of all four combinations is asserted (`packages/ci/probes/pool-lifecycle.uc:347-353`, `:491-530`), including Direct inherit's per-slot `host_uniq` and Direct auto's macvlan and derived MAC. Hardware: the forms actually offering them, `kmod-macvlan` really being required, a 2.1.x router refusing Direct with a sentence that names the update, and at least one untagged session leaving Discovery if the ISP answers untagged."
+			}
+		},
+		{
+			"id": "router-31",
+			"group": "M4",
+			"requirements": {
+				"#": "9",
+				"What a person does": "With a pool dialling, bind a LAN address to one of its sessions from `bm-wanbind`, then try to remove that slot from the pool - and again with force.",
+				"What is being settled": "The router half is proven (`packages/ci/probes/pool-lifecycle.uc:572-583`, `packages/ci/probes/pppoe/ctl_pools.uc:707-717`): the edit is refused naming the binding, force carries it through, and the member is taken down while its config is still written. The bm-wanbind half - the chosen LAN and its zone, the absent second forwarding, the row turning `held` or `fallback` - is covered by `packages/ci/probes/wanbind-direct.uc:1`, `tests/unit/openwrt-views-scope.test.ts:108`. What only hardware still settles is `curl ifconfig.me` actually reaching the session's address."
+			}
+		},
+		{
+			"id": "router-32",
+			"group": "M4",
+			"requirements": {
+				"#": "10",
+				"What a person does": "With the daemon up, watch `ubus subscribe network.interface` in one shell while a member redials in another, and read a `bm.pppoe sessions` reply across it.",
+				"What is being settled": "a session's status flips on the notify WITHOUT a dump. `packages/ci/probes/pppoe/ctl_live.uc` folds a synthetic notify into the tables and proves the fold. What it cannot show is that a real netifd sends a notify at all for this transition, and that no `network.interface dump` went out in the same window."
+			}
+		},
+		{
+			"id": "router-33",
+			"group": "M4",
+			"requirements": {
+				"#": "11",
+				"What a person does": "`bmpppoe down <section>` then `bmpppoe up <section>`, reading `uci get network.<section>.auto` at each step, and confirm the member is still in the pool record afterwards.",
+				"What is being settled": "disable/enable persists `option auto` rather than removing the member. `packages/ci/probes/pool-lifecycle.uc:386-394` asserts `auto 0` on disable and the mark cleared on enable, against a uci fake. Hardware settles that netifd honours the flag and that the session really stops and restarts."
+			}
+		},
+		{
+			"id": "router-34",
+			"group": "M4",
+			"requirements": {
+				"#": "12",
+				"What a person does": "Restart bm-pppoe with 500 sessions and 1000 LAN clients. Record logs, configuration read counts and time from unread/auditing to complete; retain the startup samples.",
+				"What is being settled": "Startup/rejoin correctness and configuration-read work on the supported profile. Count actual opens/table builds rather than inferring them from log-line counts. Larger fixture arithmetic remains separate from real-device evidence."
+			}
+		},
+		{
+			"id": "router-35",
+			"group": "M4",
+			"releaseScope": "current",
+			"acceptanceScopes": [
+				{
+					"releaseScope": "current",
+					"requirement": "At 500 WANs/1000 clients in ordinary operation, verify complete paged rows, current mappings, kernel and unrelated rules, truthful read/audit states and real notify delivery without intentional network restart."
+				},
+				{
+					"releaseScope": "next",
+					"requirement": "New or unfinished three-cycle intentional network-restart/subscriber-recovery acceptance in the retained requirements is deferred until requested, not completed. Keep failed netifd evidence and full-support limitations."
+				}
+			],
+			"requirements": {
+				"#": "13",
+				"What a person does": "With 500 active WAN sessions and 1000 LAN clients, save all assignments and kernel rules, subscribe to network.interface notifications, then restart network. Record read/audit transitions, subscriber recovery, all paged rows, mapping and unrelated rules before and after. Repeat three independent recovery cycles with console/backup available.",
+				"What is being settled": "A live publisher and complete recovery under the supported notify burst: no daemon crash, silently lost rows, stale-state writes, wrong WAN, changed unrelated rule or accumulated owned rule. Fake-bus probes and larger historical trials do not substitute for this run."
+			}
+		},
+		{
+			"id": "router-36",
+			"group": "M4",
+			"requirements": {
+				"Action": "Change bm_pppoe counter_interval, commit and reload while real sessions are up; record the daemon PID, counters and session state.",
+				"Expected": "Successful ubus reload updates settings without a daemon restart or session loss. A failed reload may use the existing restart fallback. Record the actual procd tracked-file definition when upgrading an older package.",
+				"Evidence boundary": "Do not infer live procd behavior from a private source checkout or assume every historical artifact has the same tracked-file list."
+			},
+			"automated": [
+				"tests/unit/openwrt-init-agent-pppoe.test.ts"
+			]
+		},
+		{
+			"id": "router-37",
+			"group": "M4",
+			"releaseScope": "current",
+			"acceptanceScopes": [
+				{
+					"releaseScope": "current",
+					"requirement": "Keep tested daemon rejoin regressions active. In ordinary operation, verify bm.pppoe objects and complete readable PPPoE facts with unchanged process/source identity; a running process alone is insufficient."
+				},
+				{
+					"releaseScope": "next",
+					"requirement": "New or unfinished intentional daemon ubus interruption/reconnect acceptance in the retained requirements is deferred until requested, not completed. Preserve tested rejoin behavior and failed evidence."
+				}
+			],
+			"requirements": {
+				"Action": "In an isolated maintenance test, interrupt the daemon ubus connection with real sessions active, then inspect ubus objects, facts and PPPoE state after reconnect.",
+				"Expected": "bm.pppoe re-publishes, subscribes again and restores complete state without manual daemon intervention. Record the interruption and recovery time.",
+				"Evidence boundary": "A process still running is insufficient: the object and readable data must return."
+			},
+			"automated": [
+				"packages/ci/probes/runtime/pppoe_daemon.uc"
+			]
+		},
+		{
+			"id": "router-38",
+			"group": "M4",
+			"requirements": {
+				"Action": "With automatic guard policy, submit an invalid counter_interval=0 write followed by a valid write; compare guard state and snapshots.",
+				"Expected": "The refused write arms no guard and creates no snapshot. The following valid write is not blocked by a guard left by the invalid request.",
+				"Evidence boundary": "Fake-agent assertions require a separate live agent/daemon check."
+			},
+			"automated": [
+				"packages/ci/probes/pppoe/ctl_actions.uc",
+				"packages/ci/probes/pppoe/ctl_pools.uc"
+			]
+		},
+		{
+			"id": "router-39",
+			"group": "M5",
+			"requirements": {
+				"#": "1",
+				"What a person does": "On a router with one instance over a few WANs: plug in a new DHCP client and time its `ip -4 rule show` line; `ifdown` one pool WAN and keep it down past `wan_error_grace` (20 s unless set); connect one client more than the pool has WANs; renew a lease onto a new address; take a client off the network past `release_grace` (120 s unless set); reboot; then `uci delete network.<a pooled WAN>.ip4table; uci commit network` and watch three passes. Paste `ubus call bm.wanbind assignments`, `ubus call bm.wanbind waiting` and `logread -e bm-wanbind` at each step.",
+				"What is being settled": "The seating, the queue, the grace clocks and the remap are asserted against fakes (`packages/ci/probes/wanbind-generator.uc:634`; `packages/ci/probes/wanbind/ctl_pass.uc:412`), and so is the table stamp read back after a network reload (`packages/ci/probes/wanbind/ctl_tables.uc`). What only a router settles is real DHCP timing, real reboots and real netifd. **The test's last clause - \"the module saying it has stopped trying\" after three removals - describes the pre-2.4.0 app's SSH audit; no router-side code gives up**, so record what the router actually does with a hand-removed `ip4table` rather than waiting for that sentence."
+			}
+		},
+		{
+			"id": "router-40",
+			"group": "M5",
+			"requirements": {
+				"#": "2",
+				"What a person does": "With one instance running, plug a laptop in and watch `logread -e bm-wanbind` (not `-e bm-agent`, whatever test 30 says): the bind line must appear while the DHCP exchange is still going. Then `rm /etc/hotplug.d/dhcp/30-bm-wanbind; /etc/init.d/dnsmasq reload`, plug in another client, and time how long until it has a rule. Put the hook back and reload dnsmasq again.",
+				"What is being settled": "`packages/ci/probes/wanbind-generator.uc:332` and the block around it drive the lease verb the hook calls; what the probe cannot show is dnsmasq actually calling `dhcp-script.sh` with the hook present (`openwrt-src/package/network/services/dnsmasq/files/dnsmasq.init:132-135`, `has_handler`) and the reconcile interval being the floor without it (`option interval`, 30 s unless set)."
+			}
+		},
+		{
+			"id": "router-41",
+			"group": "M5",
+			"requirements": {
+				"Action": "Confirm the retired 20-bm-wanbind iface hook is absent. Observe real interface down/up notifications and wanbind pass counters within the configured coalescing window.",
+				"Expected": "Notifications within one coalescing window produce one scheduled pass with the corresponding coalesced count. Record actual notification timestamps rather than assuming command timing equals delivery timing.",
+				"Evidence boundary": "Real netifd ordering and scheduling remain distinct from the fake-bus assertions."
+			},
+			"automated": [
+				"packages/ci/probes/runtime/wanbind_daemon.uc",
+				"packages/ci/probes/wanbind/ctl_triggers.uc"
+			]
+		},
+		{
+			"id": "router-42",
+			"group": "M5",
+			"requirements": {
+				"Action": "Take a bound pool WAN down, record ubus notifications/dump calls and query WAN state and assignments before and after wan_error_grace.",
+				"Expected": "The facts store records the failure, preserves the binding during the configured grace period and applies the intended remap afterward. Normal notify handling does not issue a new full netifd dump.",
+				"Evidence boundary": "If ubus monitoring is unavailable, retain the missing dump-count evidence rather than declaring that assertion passed."
+			},
+			"automated": [
+				"packages/ci/probes/wanbind/ctl_pass.uc"
+			]
+		},
+		{
+			"id": "router-43",
+			"group": "M5",
+			"requirements": {
+				"Action": "Observe an idle subscribed daemon over multiple reconcile intervals after its initial facts fill; count ubus dump requests and trace kernel reads separately when required.",
+				"Expected": "Ordinary passes use the facts store without a full network.interface dump. A restart/refill is reported separately. Kernel rule-read counts are tied to the candidate implementation, not an obsolete fixed count.",
+				"Evidence boundary": "ubus monitoring cannot count netlink dumps. Performance measurements exclude tracing overhead."
+			},
+			"automated": [
+				"packages/ci/probes/wanbind/ctl_pass.uc",
+				"rig/trace-vm.py"
+			]
+		},
+		{
+			"id": "router-44",
+			"group": "M5",
+			"requirements": {
+				"Action": "Upgrade the retained real runtime 2.4.1 artifacts to the candidate, then reinstall the identical candidate files. Record package hashes, procd definitions, PID changes, release banners and kernel rules throughout.",
+				"Expected": "bm-wanbind skips flush during upgrade; mappings and foreign rules remain intact. A successful install performs its deferred restart. Same-version reinstall does not induce an additional tracked-file restart when the registered definition is unchanged.",
+				"Evidence boundary": "Record extra restarts caused by the actual old procd definition instead of assuming the unavailable runtime 2.6.0 transition. Share this evidence with router-22/router-58/router-60 only when all assertions match."
+			},
+			"automated": [
+				"tests/unit/openwrt-init-wanbind.test.ts"
+			]
+		},
+		{
+			"id": "router-45",
+			"group": "M5",
+			"releaseScope": "current",
+			"acceptanceScopes": [
+				{
+					"releaseScope": "current",
+					"requirement": "At 500 WANs/1000 clients in ordinary operation, verify complete paged rows, current mappings, kernel and unrelated rules, truthful read/audit states and real notify delivery without intentional network restart."
+				},
+				{
+					"releaseScope": "next",
+					"requirement": "New or unfinished three-cycle intentional network-restart/subscriber-recovery acceptance in the retained requirements is deferred until requested, not completed. Keep failed netifd evidence and full-support limitations."
+				}
+			],
+			"requirements": {
+				"#": "7",
+				"What a person does": "With 500 active WAN sessions and 1000 LAN clients, save all assignments and kernel rules, subscribe to network.interface notifications, then restart network. Record read/audit transitions, subscriber recovery, all paged rows, mapping and unrelated rules before and after. Repeat three independent recovery cycles with console/backup available.",
+				"What is being settled": "A live publisher and complete recovery under the supported notify burst: no daemon crash, silently lost rows, stale-state writes, wrong WAN, changed unrelated rule or accumulated owned rule. Fake-bus probes and larger historical trials do not substitute for this run."
+			}
+		},
+		{
+			"id": "router-46",
+			"group": "M5",
+			"requirements": {
+				"Action": "Read readiness hookArmed, reload dnsmasq, then inspect readiness and the generated dnsmasq configuration again.",
+				"Expected": "The installed DHCP hook remains armed after reload and the running dnsmasq configuration still invokes it.",
+				"Evidence boundary": "Only a running dnsmasq produces the configuration read by packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc."
+			}
+		},
+		{
+			"id": "router-47",
+			"group": "M5",
+			"requirements": {
+				"#": "9",
+				"What a person does": "Fill an instance's pool so one client has no WAN; from that client, confirm there is no route at all; `ip -4 route show table <the instance's catch_all_table>` must hold `unreachable default`.",
+				"What is being settled": "The catch-all rules and their table are asserted (`packages/ci/probes/wanbind-range.uc`); that the kernel really drops the client's traffic rather than letting it out through the main table is the router's to show."
+			}
+		},
+		{
+			"id": "router-48",
+			"group": "M5",
+			"requirements": {
+				"#": "10",
+				"What a person does": "`apk del bm-wanbind`, then `ip -4 rule show` (nothing in any instance's range, no catch-all, no one-to-one band) and `ip -4 route show table <catch_all_table>` (empty). Reinstall, rebuild the same router, and press Remove in the app; compare the two.",
+				"What is being settled": "`packages/bm-wanbind/Makefile:195` flushes in `prerm` unless `PKG_UPGRADE=1`, and the flush's scope is asserted (`packages/ci/probes/wanbind/flush_doors.uc`, `packages/ci/probes/cli/bmwan_offline.uc`); apk's removal ordering is not vendored."
+			}
+		},
+		{
+			"id": "router-49",
+			"group": "M5",
+			"requirements": {
+				"#": "11",
+				"What a person does": "Create an instance from the app, change `option sticky` to 0 in `/etc/config/bm_wanbind` by hand, and wait for the slow tick; then delete the instance from the app and read `uci show bm_wanbind` and `ip -4 rule show`.",
+				"What is being settled": "The put-back is the app's; the router half - a delete takes the section AND its rules - is `ctl/instance_set.uc`'s `instanceDelete` and is asserted in `packages/ci/probes/wanbind-service.uc`."
+			}
+		},
+		{
+			"id": "router-50",
+			"group": "M5",
+			"requirements": {
+				"#": "12",
+				"What a person does": "Two LANs, two carriers, two instances, both enabled; leave them for ten minutes with clients on both; paste `ubus call bm.wanbind assignments` at the start and the end and `ip -4 rule show`.",
+				"What is being settled": "`packages/ci/probes/wanbind/ctl_instance.uc:227-229` seats two enabled instances sharing one client band and one catch-all table in one pass, and `:350` holds one instance's fence and clients in place while the other is renumbered. What a probe cannot run is minutes of real DHCP traffic and thirty-second passes on both at once: neither instance may lose a client to the other, and neither instance's catch-all may be deleted by the other's pass."
+			}
+		},
+		{
+			"id": "router-51",
+			"group": "M5",
+			"requirements": {
+				"#": "13",
+				"What a person does": "With an instance bound to real clients: Stop it in LuCI and check `ip -4 rule show`; Start it, Edit it onto another `rule_pref_base`, and check there is exactly one set of rules; `/etc/init.d/bm-wanbind stop`, press Stop on another instance (must refuse naming `bmwan flush --instance NAME`), run that, then `bmwan instance delete` the same one.",
+				"What is being settled": "The ordering - flush by the OLD numbers before the section changes - is `ctl/reload.uc`'s and `ctl/instance_set.uc`'s invariant, asserted in `packages/ci/probes/wanbind/ctl_flush.uc` and `packages/ci/probes/cli/bmwan_offline.uc`."
+			}
+		},
+		{
+			"id": "router-52",
+			"group": "M5",
+			"requirements": {
+				"#": "14",
+				"What a person does": "Parity rows 60, 61 and 62 exactly as `openwrt/README.md` tests 60-62 describe them, on a router whose LAN is a VLAN or a plain port rather than `br-lan`.",
+				"What is being settled": "Parity rows 60-62: one binding on an address, the same on a MAC with a moving lease, and hold against fallback with `ip route get` from the router. `packages/ci/probes/wanbind-direct.uc` asserts every row state and rule the pass computes; the kernel's lookup - `unreachable` for hold, the main table for fallback - is only real on a router."
+			}
+		},
+		{
+			"id": "router-53",
+			"group": "M5",
+			"requirements": {
+				"#": "15",
+				"What a person does": "Write `config forwarding` from the LAN zone to the WAN zone with `option enabled '0'`, create a binding across that pair, read `uci -q show firewall` and `nft list ruleset`; repeat with `option family 'ipv6'`. On a router upgraded from an old module with `bm[fd][0-9]` sections, run one pass with a binding across the same pair of zones and grep for them again.",
+				"What is being settled": "Parity rows 80 and P10. fw4's render verdict is transcribed once (`packages/bm-agent/files/usr/share/ucode/bm/api/firewall_forwardings.uc`) and the sweep is asserted (`packages/ci/probes/wanbind-direct.uc:807`); `nft list ruleset` showing the traffic allowed is fw4's own rendering."
+			}
+		},
+		{
+			"id": "router-54",
+			"group": "M5",
+			"requirements": {
+				"Action": "Enable automatic guard policy, create and remove an isolated test binding through ubus, confirm each returned guard and restore the original policy.",
+				"Expected": "Each deferred reply arrives with its guard record after the agent has armed; confirmation completes exactly once and leaves no pending guard.",
+				"Evidence boundary": "A real ubus request held across an asynchronous agent call is required in addition to the injected deferred caller."
+			},
+			"automated": [
+				"packages/ci/probes/wanbind/ctl_router.uc"
+			]
+		},
+		{
+			"id": "router-55",
+			"group": "M5",
+			"requirements": {
+				"Action": "Create a direct binding with a bmd_ identifier and an instance with a bmi_ identifier, seat a client and restart bm-wanbind. Include a retained legacy state file when available.",
+				"Expected": "Identifiers are accepted, state files are readable and the sticky WAN choice survives the restart; foreign state remains untouched.",
+				"Evidence boundary": "A generated legacy state fixture proves format compatibility, not an actual historical firmware installation."
+			},
+			"automated": [
+				"packages/ci/probes/wanbind-service.uc"
+			]
+		},
+		{
+			"id": "router-56",
+			"group": "M5",
+			"releaseScope": "current",
+			"acceptanceScopes": [
+				{
+					"releaseScope": "current",
+					"requirement": "Compare procd.running selftest replies with real service registration and retain ordinary hardware requirements router-1 through router-15. Verify running/stopped/absent/unreadable truth; the publisher-loss extension is classified separately."
+				},
+				{
+					"releaseScope": "next",
+					"requirement": "Only the unfinished publisher-loss/recovery extension through router-7 is deferred until requested. Ordinary selftest and remaining hardware requirements stay current; no full publisher-loss proof is inferred."
+				}
+			],
+			"requirements": {
+				"Action": "Compare bmctl selftest procd.running replies for bm-agent and mwan3 with real service registration. Execute the distinct hardware requirements router-1 through router-15, including publisher loss in router-7.",
+				"Expected": "Selftest and direct observations agree on running/stopped/absent/unreadable states. Publisher recovery is recorded separately.",
+				"Evidence boundary": "A read-only selftest cannot prove a subscription survives removal of its publisher."
+			}
+		},
+		{
+			"id": "router-57",
+			"group": "M6",
+			"requirements": {
+				"Action": "Using retained real runtime artifacts, point the updater at a separately signed candidate manifest on the isolated test server and run bmctl check-update. Preserve a real trusted test key and package hashes in private evidence.",
+				"Expected": "The manifest signature is verified before installing packages; the reply identifies installed and available versions and the signing key. Reject wrong signatures and missing artifacts.",
+				"Evidence boundary": "The runtime 2.4.1 to 3.0.0 matrix uses methods actually available in each artifact. Lab signing does not prove a public release exists."
+			},
+			"automated": [
+				"packages/ci/probes/agent/ctl_update.uc"
+			]
+		},
+		{
+			"id": "router-58",
+			"group": "M6",
+			"requirements": {
+				"Action": "Upgrade real runtime 2.4.1 to the candidate by a supported installer path; record logs, PIDs, procd definitions and rules. On the candidate, exercise bmctl update against a signed local fixture.",
+				"Expected": "No destructive binding flush occurs during upgrade. All daemons publish the installed code, the update job completes, and no rule-free forwarding window or unexplained restart remains.",
+				"Evidence boundary": "Compare observed restart counts with the actual installed scripts. An API absent from the old runtime is not treated as tested; runtime 2.6.0 is unavailable."
+			},
+			"automated": [
+				"tests/unit/openwrt-init-wanbind.test.ts",
+				"packages/ci/probes/agent/ctl_update.uc"
+			]
+		},
+		{
+			"id": "router-59",
+			"group": "M6",
+			"requirements": {
+				"Action": "Observe the same upgrade for service disable/stop and config-forget effects; test intentional removal separately with its own restoration.",
+				"Expected": "Upgrade does not execute removal-only config-forget or service-disable behavior. Intentional uninstall follows the documented cleanup policy.",
+				"Evidence boundary": "Real apk lifecycle behavior must be observed; package recipes alone do not prove hook ordering."
+			}
+		},
+		{
+			"id": "router-60",
+			"group": "M6",
+			"requirements": {
+				"Action": "Reinstall byte-identical candidate APKs and compare current/previous stash contents, checksums, logs and daemon PIDs before and afterward.",
+				"Expected": "The intended deferred restart occurs without a redundant tracked-file restart. The previous rollback set is retained when all package filenames and SHA-256 values are unchanged. Unreadable checksums fail without rotating the stash.",
+				"Evidence boundary": "Real package execution and persistent stash contents are required, not only an injected installer."
+			},
+			"automated": [
+				"tests/unit/openwrt-init-agent-pppoe.test.ts",
+				"tests/unit/openwrt-init-wanbind.test.ts",
+				"packages/ci/probes/agent/ctl_stash.uc"
+			]
+		},
+		{
+			"id": "router-61",
+			"group": "M6",
+			"requirements": {
+				"Action": "Capture real read-method replies before and after the supported artifact upgrade. Compare common methods and separately validate candidate replies against packages/contract/baseline/2.5.0-replies.frozen.json and the current contract.",
+				"Expected": "Promised fields and semantics remain compatible; additive page/audit/support fields retain correct unread and total counts. Dynamic time, version and runtime values are compared semantically.",
+				"Evidence boundary": "The frozen 2.5.0 JSON is a protocol fixture, not proof of runtime 2.5.0 or 2.6.0 execution. An unavailable old method is recorded as unavailable rather than an empty reply."
+			}
+		},
+		{
+			"id": "router-62",
+			"group": "M6",
+			"requirements": {
+				"Action": "Load the retained LuCI 2.6.0 client against the candidate where its method contract applies; then verify the current app/module and embedded React UI. Exercise representative reads and writes under the default and automatic guard policies.",
+				"Expected": "The module API version and promised legacy shapes remain compatible. Default-off writes leave the guard unarmed; automatic policy arms and confirms correctly. Missing methods produce actionable diagnostics.",
+				"Evidence boundary": "Legacy client sources and protocol fixtures are distinct from unavailable runtime 2.6.0. Record the actual client and runtime versions used."
+			},
+			"automated": [
+				"packages/ci/probes/contract/guard_off_2_5_0.uc"
+			]
+		},
+		{
+			"id": "router-63",
+			"group": "M6",
+			"requirements": {
+				"#": "7",
+				"What a person does": "With the router idle, and separately with a `bm-pppoe-pool` up under real sessions: `uci commit bm_agent; /etc/init.d/bm-agent reload` and `uci commit bm_pppoe; /etc/init.d/bm-pppoe reload`, noting each daemon's pid before and after, and (for the pool case) `bmpppoe status`'s session counts before and after.",
+				"What is being settled": "That neither pid changes and no session drops - both scripts' `reload_service` is the same one line, `ubus -t 10 call bm.<name> reload '{}' || restart`, and only falls through to `restart` when that call fails. Automated half: `tests/unit/openwrt-init-agent-pppoe.test.ts:163-168` (`bm-agent`) and `:178-183` (`bm-pppoe`) run that exact line under a real shell with a stubbed `ubus`, proving the call is made and `restart` is never reached when it answers 0; `tests/unit/openwrt-init-wanbind.test.ts:182-187` is the same proof for `bm-wanbind`. A real daemon's pid, and real sessions on the other end of the call, are the router's own half."
+			}
+		},
+		{
+			"id": "router-64",
+			"group": "M6",
+			"requirements": {
+				"Action": "On the candidate, apply a signed test update through embedded LuCI or bm.agent update_apply while observing the updater process, durable job, staged APKs and subsequent UI reload.",
+				"Expected": "The durable job and files exist before apk can restart the daemon. Resume completes or reports a recoverable failure, successful packages become current, and the UI reads the actual final job state. Then test rollback.",
+				"Evidence boundary": "Use packages/bm-ui/src for the current React UI; the retired LuCI maintenance.js is not part of this release. A fake command runner does not prove process survival."
+			},
+			"automated": [
+				"packages/ci/probes/agent/ctl_update.uc"
+			]
+		},
+		{
+			"id": "router-65",
+			"group": "M6",
+			"requirements": {
+				"Action": "After the supported upgrade, run bmctl rollback and verify the restored APK checksums, configuration, daemon availability, binding state and traffic.",
+				"Expected": "The retained real previous runtime 2.4.1 set is restored rather than the failed or current candidate. All services required by that version work after rollback.",
+				"Evidence boundary": "State-machine tests complement real apk execution and kernel/traffic observations."
+			},
+			"automated": [
+				"packages/ci/probes/agent/ctl_update.uc"
+			]
+		},
+		{
+			"id": "router-66",
+			"group": "M6",
+			"requirements": {
+				"Action": "Exercise app/CLI installation, explicit stash of a real old set, replacement by a different candidate set, identical-set reinstall and rollback. Include an empty previous store and unreadable checksum faults.",
+				"Expected": "An empty previous store refuses rollback with an actionable reason. Different complete sets rotate atomically; identical filenames/checksums preserve the older rollback set. Checksum errors preserve the store and report failure.",
+				"Evidence boundary": "Stashing the same set twice must not be used to manufacture a previous set. Verify actual files and checksums, not directory names alone."
+			},
+			"automated": [
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/agent/ctl_update.uc"
+			]
+		},
+		{
+			"id": "router-67",
+			"group": "M6",
+			"requirements": {
+				"Action": "Run the applicable After installing checks in packages/CHANGELOG.md on the candidate in one session: stash/rollback, optional config defaults, complete paged assignments, snapshot retention, dependencies, restart/reload, API versions, identifiers and notify reconciliation.",
+				"Expected": "The combined runtime behavior matches the current contract and package recipes, including more than 500 assignments without losing rows. Record every unrun item and the artifacts used.",
+				"Evidence boundary": "Historical version headings describe feature provenance; they do not assert an unavailable runtime 2.6.0 was installed. Local probes and real service-router acceptance remain separate."
+			}
+		},
+		{
+			"id": "router-68",
+			"group": "M7",
+			"requirements": {
+				"Action": "Compare the candidate app Dashboard with bm.agent dashboard and LuCI Status/Interfaces on the same router and timestamp range.",
+				"Expected": "WAN/device counts and throughput agree with the router data, with unread, stale and missing-method states represented explicitly.",
+				"Evidence boundary": "A presentation fake cannot establish that the router arithmetic or physical traffic counters are correct."
+			},
+			"automated": [
+				"tests/unit/openwrt-poll-road.test.ts"
+			]
+		},
+		{
+			"id": "router-69",
+			"group": "M7",
+			"requirements": {
+				"Action": "With 1,000 managed LAN clients, traverse all table pages at sizes 50/100/500; filter/sort/search and change scope with a delayed reply. Exercise 501 WANs across pools for the warning boundary and verify every readable row.",
+				"Expected": "Each UI request sends offset/limit/filter/sort to the router. Across pages there are no lost or duplicate rows; total/filtered/capped/read/audit survive intact. Selection affects the current page/scope only. Exceeding support warns without truncation.",
+				"Evidence boundary": "UI queries do not eagerly gather every page. Full business scans retain their separate page-walk tests. Large fixtures do not imply a supported 5,000-WAN deployment."
+			},
+			"automated": [
+				"tests/unit/openwrt-ui-page.test.ts",
+				"tests/unit/openwrt-paging-contract.test.ts",
+				"tests/unit/openwrt-page-walk.test.ts"
+			]
+		},
+		{
+			"id": "router-70",
+			"group": "M7",
+			"requirements": {
+				"Action": "Observe calls with Dashboard, Monitor and readiness surfaces open, hidden and closed; disconnect/reconnect and delay one response before changing scope.",
+				"Expected": "UI-only polling stops when its surface is no longer subscribed, and stale responses cannot replace current data. Dashboard reads bm.agent dashboard; tables use paged router queries. No retired shell inventory sweep reappears.",
+				"Evidence boundary": "Background notification subscriptions are accounted separately from visible-page requests. Record real transport calls and timing instead of assuming one fixed call count for every view."
+			},
+			"automated": [
+				"tests/unit/openwrt-poll-road.test.ts",
+				"tests/unit/openwrt-scan-paging.test.ts"
+			]
+		},
+		{
+			"id": "router-71",
+			"group": "M7",
+			"requirements": {
+				"#": "4",
+				"What a person does": "Set `option guard 'auto'`, then create a PPPoE pool from the module and watch it through to the end.",
+				"What is being settled": "That every write inside the job lands. Before 3.6.0 the job armed the router's guard and then made its writes without naming it, so the daemon asked the agent to arm a second one, was told one was already armed, and refused the write - a job that armed a safety net could not do the work it armed the net for. Automated half: `tests/unit/openwrt-guard-ids.test.ts` proves the id is sent and the daemon lets it in; a real daemon, a real agent and a real pool are this row's own."
+			}
+		},
+		{
+			"id": "router-72",
+			"group": "M7",
+			"requirements": {
+				"#": "5",
+				"What a person does": "Still with `option guard 'auto'`, save a value on Connection → WAN Binding → Daemon settings, then leave the router alone for three minutes and read the value back.",
+				"What is being settled": "That it is still there. Before 3.6.0 the daemon armed its own guard around that write and nothing confirmed it, so the router put back the configuration it had - network, firewall, dhcp and this module's own - about two minutes later, with nothing on any page saying why. Then, with the connection pulled immediately after the save, that the module's event trail carries the line saying the router is going to undo it. Automated half: `tests/unit/openwrt-binding-settings.test.ts` proves the trail line; a real countdown really expiring is this row's own."
+			}
+		},
+		{
+			"id": "router-73",
+			"group": "M7",
+			"requirements": {
+				"#": "6",
+				"What a person does": "On a router where a device has been moved between WANs and another taken out of the queue by hand, open that instance's log.",
+				"What is being settled": "That the lines come from the daemon's own ring: a `moved` line names the WAN the device came OFF, and a device unassigned by hand reads *held out of the queue*. Neither is something a comparison of two `assignments` replies could produce - that is the whole reason the ring is read. Automated half: `tests/unit/openwrt-binding-events.test.ts` proves both against the fake ring; a daemon really recording a transition as it happens is this row's own."
+			}
+		},
+		{
+			"id": "router-74",
+			"group": "M7",
+			"requirements": {
+				"#": "7",
+				"What a person does": "Install the router packages from Module settings (pinned release or bundle), then on the router run `bmctl rollback --list`.",
+				"What is being settled": "That the release just installed is named as the rollback point. Before 3.6.0 an app-driven install left the router's record untouched, so a rollback months later reinstalled a release two updates old. Automated half: `tests/unit/openwrt-agent.test.ts` proves `bmctl stash` runs after the `apk add` with the staged directory quoted; a real store really rotating is this row's own."
+			}
+		},
+		{
+			"id": "router-75",
+			"group": "M7",
+			"requirements": {
+				"#": "8",
+				"What a person does": "Run every item of the module 3.6.0 After-installing list once, in order (`openwrt/CHANGELOG.md#anchor:after-installing-3.6.0`, items 1-7).",
+				"What is being settled": "The release-acceptance list end to end, on one router, rather than item by item."
+			}
+		},
+		{
+			"id": "router-76",
+			"group": "M8",
+			"requirements": {
+				"#": "1",
+				"What a person does": "After the packages are installed and rpcd has restarted (`/etc/init.d/rpcd restart`), run `ubus -v list bm.status`.",
+				"What is being settled": "The signature this task's rpcd script publishes is the one the contract names: `info` with no arguments and `config {\"package\":\"String\",\"type\":\"String\"}` - not a table a daemon built, one rpcd loaded from a file at its own start (`packages/bm-ui/files/usr/share/rpcd/ucode/bm_status.uc`)."
+			}
+		},
+		{
+			"id": "router-77",
+			"group": "M8",
+			"requirements": {
+				"#": "2",
+				"What a person does": "Stop all three daemons (`/etc/init.d/bm-agent stop`, `/etc/init.d/bm-pppoe stop`, `/etc/init.d/bm-wanbind stop`), then run `ubus call bm.status info`. Start the three again afterwards (`start` in place of `stop`) before moving on.",
+				"What is being settled": "That this object answers with every daemon it describes stopped - the page it exists for. `services` should show `running:false` for each of the three names (procd keeps a stopped service's entry with no running instance, which `bm.api.procd.running` reads as `false`, not `null` - `null` is for a name procd was never told about at all), never a refusal and never a hang: this call never reaches any of the three daemons over the bus, only procd's own service table."
+			}
+		},
+		{
+			"id": "router-78",
+			"group": "M8",
+			"requirements": {
+				"#": "3",
+				"What a person does": "With a PPPoE pool configured, run `ubus call bm.status config '{\"package\":\"bm_pppoe\",\"type\":\"pool\"}'`.",
+				"What is being settled": "The reply's `sections` carry `hasPassword` and never a `password` or `username` key anywhere in the reply, on a live router and not only against the fake uci this task's probe reads."
+			}
+		},
+		{
+			"id": "router-79",
+			"group": "M8",
+			"requirements": {
+				"#": "4",
+				"What a person does": "Run `ubus call bm.status config '{\"package\":\"bm_wanbind\",\"type\":\"direct\"}'`.",
+				"What is being settled": "The refusal: `{\"ok\":false,\"reason\":\"type-not-allowed\",...}`, never a list of bindings - the pair this task's design refuses before a single uci read, for the reason named in `bm/agent/ctl/status.uc`'s own header."
+			}
+		},
+		{
+			"id": "router-80",
+			"group": "M8",
+			"requirements": {
+				"#": "5",
+				"What a person does": "Run `ubus call bm.status config '{\"package\":\"bm_wanbind\",\"type\":\"instance\"}'`, then at a shell `uci set bm_wanbind.<an instance>.lan='otherlan'; uci commit bm_wanbind`, then run the same `ubus call` again.",
+				"What is being settled": "The second reply shows the new value: this controller opens a fresh uci cursor on every call rather than one rpcd would otherwise keep for its whole life, so an edit made between two calls is visible on the very next one."
+			}
+		},
+		{
+			"id": "router-81",
+			"group": "M8",
+			"requirements": {
+				"#": "6",
+				"What a person does": "Open `http://<router>/bm/` from the laptop.",
+				"What is being settled": "The sign-in page says \"This page came over plain HTTP, so the password crosses the network readable.\" and links \"Open it over HTTPS instead.\""
+			}
+		},
+		{
+			"id": "router-82",
+			"group": "M8",
+			"requirements": {
+				"#": "7",
+				"What a person does": "Follow that link, accept uhttpd's certificate once, and sign in with the router's `root` login.",
+				"What is being settled": "The Overview opens at `https://<router>/bm/`; the top bar names the router and the agent's release, 2.7.0."
+			}
+		},
+		{
+			"id": "router-83",
+			"group": "M8",
+			"requirements": {
+				"#": "8",
+				"What a person does": "Press the top bar's sign-out button, then reload the page.",
+				"What is being settled": "The sign-in page again: a reload does not sign back in, and nothing in the browser's storage holds the password."
+			}
+		},
+		{
+			"id": "router-84",
+			"group": "M8",
+			"requirements": {
+				"#": "9",
+				"What a person does": "Sign in, leave the tab untouched for five minutes, then press any button.",
+				"What is being settled": "A dialog titled \"Sign in again\" opens over the page; signing in carries on with the page as it was."
+			}
+		},
+		{
+			"id": "router-85",
+			"group": "M8",
+			"requirements": {
+				"#": "10",
+				"What a person does": "Switch the theme to dark from the top bar and open Binding → Instances → Add an instance.",
+				"What is being settled": "Every page reads in dark, and the ticked boxes in the editor show their tick."
+			}
+		},
+		{
+			"id": "router-86",
+			"group": "M8",
+			"requirements": {
+				"#": "11",
+				"What a person does": "On a router with a 500-session pool: PPPoE → that pool.",
+				"What is being settled": "Its sessions page 500 to a page; filtering and sorting answer from the router without the page stalling."
+			}
+		},
+		{
+			"id": "router-87",
+			"group": "M8",
+			"requirements": {
+				"#": "12",
+				"What a person does": "Overview → Requirements: install a package that takes about 300 seconds.",
+				"What is being settled": "The job panel keeps counting past the first 20 seconds and ends on \"Installed\"; nothing on the page times out while it runs."
+			}
+		},
+		{
+			"id": "router-88",
+			"group": "M8",
+			"requirements": {
+				"#": "13",
+				"What a person does": "Binding → Instances → Add an instance, naming a LAN that is not one.",
+				"What is being settled": "The refusal is a sentence under the LAN field, in the router's words; nothing is written."
+			}
+		},
+		{
+			"id": "router-89",
+			"group": "M8",
+			"requirements": {
+				"#": "14",
+				"What a person does": "Maintenance → Scaling: press \"Sized for this router\", then apply.",
+				"What is being settled": "The form fills from the capacity report, and the countdown arms in the top bar until Confirm is pressed."
+			}
+		},
+		{
+			"id": "router-90",
+			"group": "M8",
+			"requirements": {
+				"#": "15",
+				"What a person does": "PPPoE: press \"Enable flow offload\" on a router whose kernel has the flowtable.",
+				"What is being settled": "The countdown arms, and after Confirm the capacity card no longer offers the fix."
+			}
+		},
+		{
+			"id": "router-91",
+			"group": "M8",
+			"requirements": {
+				"#": "16",
+				"What a person does": "PPPoE on a router still carrying a pool from 2.1.x or earlier.",
+				"What is being settled": "Its runs are listed apart, under \"An earlier release made these as numbered runs of sessions. This release neither edits nor watches them: delete each one and create it again as a pool.\""
+			}
+		},
+		{
+			"id": "router-92",
+			"group": "M8",
+			"requirements": {
+				"#": "17",
+				"What a person does": "Monitor: press \"Run a pass now\", then \"Verify\", then \"Remove every rule…\" and cancel.",
+				"What is being settled": "A toast says the router has run a full pass; Verify answers beside its button; the Remove dialog names how many rules it would remove before anything is removed."
+			}
+		},
+		{
+			"id": "router-93",
+			"group": "M8",
+			"requirements": {
+				"#": "18",
+				"What a person does": "Stop `bm-agent` (`/etc/init.d/bm-agent stop`) and open the Overview; start it again afterwards.",
+				"What is being settled": "The fallback says \"bm-agent is not answering\" and lists the pool sections from the file with no username or password anywhere on the page."
+			}
+		},
+		{
+			"id": "router-94",
+			"group": "M8",
+			"requirements": {
+				"#": "19",
+				"What a person does": "Binding → Instances: edit an instance, setting a range and clients per WAN; save, close, and open it again.",
+				"What is being settled": "The editor reads back the same `range_from`, `range_to` and `clients_per_wan`."
+			}
+		},
+		{
+			"id": "router-95",
+			"group": "M8",
+			"requirements": {
+				"#": "20",
+				"What a person does": "LuCI → Services → Bored Manager.",
+				"What is being settled": "React remains inside the LuCI navigation, using its current login. Reload and Back/Forward preserve the subpage. Direct /bm/ visits return to Services; session data never appears in the URL."
+			}
+		},
+		{
+			"id": "router-96",
+			"group": "M8",
+			"requirements": {
+				"#": "21",
+				"What a person does": "Disable the browser cache, load Services → Bored Manager over LAN and Wi-Fi.",
+				"What is being settled": "Record transferred bytes, time to usable Overview, firmware, package hash, link conditions and browser."
+			}
+		},
+		{
+			"id": "router-97",
+			"group": "M8",
+			"requirements": {
+				"Action": "Upgrade the retained LuCI 2.6.0 package with real runtime 2.4.1 to the candidate packages and matching bm-ui. Verify the full Services path after upgrade, reload and navigation.",
+				"Expected": "LuCI upgrades in place and embeds React under Services; same-origin session bridging, English/Vietnamese labels, subpage history and expired-session handling work. Old gettext catalogs are not required.",
+				"Evidence boundary": "The old LuCI package is available; runtime 2.6.0 is not. Record both actual package versions rather than inferring they match."
+			}
+		},
+		{
+			"id": "router-98",
+			"group": "M8",
+			"requirements": {
+				"#": "23",
+				"What a person does": "Right after that install: `logread | grep rpcd`.",
+				"What is being settled": "rpcd restarting once - `bm-ui`'s own `/etc/init.d/rpcd reload` - and `ubus list bm.status` answering afterwards."
+			}
+		},
+		{
+			"id": "router-99",
+			"group": "M8",
+			"requirements": {
+				"#": "24",
+				"What a person does": "From the candidate app module, install packages on a clean router, then remove them.",
+				"What is being settled": "Installation includes luci-app-bm and bm-ui; removal removes both while preserving declared configuration."
+			}
+		},
+		{
+			"id": "router-100",
+			"group": "M8",
+			"requirements": {
+				"#": "25",
+				"What a person does": "Keyboard only, no mouse: on PPPoE, Tab to \"Create a pool\", press Enter, then Escape; then Tab to a pool's \"Actions\" button, press Enter, choose \"Edit…\" with the arrow keys and Enter, and press Escape.",
+				"What is being settled": "Each opens with the cursor in its first field and a visible ring on every control Tab reaches; Escape closes it and the ring is back on the button that opened it."
+			}
+		},
+		{
+			"id": "router-101",
+			"group": "M9",
+			"requirements": {
+				"#": "1",
+				"What a person does": "On a stock 3.0.0 router - no `option guard` anywhere in `/etc/config/bm_agent` - make one binding from the app, then run `ubus call bm.agent guard_status` within a few seconds.",
+				"What is being settled": "`armed:true`, with a snapshot named after the write. This is the new default arriving on a router nobody configured, and it is the row that proves the code default moved rather than the conffile."
+			}
+		},
+		{
+			"id": "router-102",
+			"group": "M9",
+			"requirements": {
+				"#": "2",
+				"What a person does": "Watch the same write to its end without touching anything else.",
+				"What is being settled": "The app confirms it: `guard_status` answers `armed:false` inside a second or two, and `logread -e bm-agent` carries the arm and the confirm as a pair. Nothing is put back."
+			}
+		},
+		{
+			"id": "router-103",
+			"group": "M9",
+			"requirements": {
+				"#": "3",
+				"What a person does": "Set `option guard 'off'` in `/etc/config/bm_agent`, commit, and repeat row 1.",
+				"What is being settled": "`armed:false` throughout: `off` is now the only word that turns it off, and a typo (`offf`, `OFF ` with a space is fine, `no`) reads as `auto`. Try one typo and confirm it still arms - the fold reversed at 3.0.0 and a typo must not leave a router unguarded."
+			}
+		},
+		{
+			"id": "router-104",
+			"group": "M9",
+			"requirements": {
+				"#": "4",
+				"What a person does": "With the default back, use the app to apply a Scaling change (`tune_set`), and run `guard_status` while it runs.",
+				"What is being settled": "`armed:false` the whole way. `tune_set` is on §5.2's never-arming list and stays there under `auto`: a sysctl is undone by a second write, and a module that predates apiVersion 4 cannot send the key at all."
+			}
+		},
+		{
+			"id": "router-105",
+			"group": "M9",
+			"requirements": {
+				"#": "5",
+				"What a person does": "On a router with more than 500 bindings, run `bmwan list --json` with no paging flags.",
+				"What is being settled": "500 rows and `capped:true`, not every row. Before 3.0.0 this answered the whole table. Then run it with `--limit 500 --offset 500` and confirm the second page carries the rest."
+			}
+		},
+		{
+			"id": "router-106",
+			"group": "M9",
+			"requirements": {
+				"#": "6",
+				"What a person does": "On the same router, run `ubus call bm.wanbind rules '{}'`.",
+				"What is being settled": "500 rules at most, and `tables` carries exactly one entry - the main table. Then run `ubus call bm.wanbind rules '{\"tables\":true}'` and confirm the routing-table panel comes back in full. This is the reply that used to carry one entry per routed table on every page."
+			}
+		},
+		{
+			"id": "router-107",
+			"group": "M9",
+			"requirements": {
+				"#": "7",
+				"What a person does": "With 500 WANs and 1000 LAN client IPs, open Services → Bored Manager inside LuCI and page/filter/sort the Monitor rules table. Verify counts, routing-table detail, cold load and keyboard/mobile operation.",
+				"What is being settled": "The table pages without stalling, the routing-table panel stays filled as you turn pages, and the reply never crosses ubus's message limit. Paste back the time to first paint."
+			}
+		},
+		{
+			"id": "router-108",
+			"group": "M9",
+			"requirements": {
+				"#": "8",
+				"What a person does": "`ubus -v list bm.agent`.",
+				"What is being settled": "No `requirements` and no `install_packages`. Then run `bmctl requirements` and `bmctl install-group pppoe --dry-run` at a shell and confirm both still answer - the console keeps them, the bus does not."
+			}
+		},
+		{
+			"id": "router-109",
+			"group": "M9",
+			"requirements": {
+				"#": "9",
+				"What a person does": "From the app, restore a configuration snapshot (`config_restore`), and run `guard_status` while it runs.",
+				"What is being settled": "`armed:true` during the restore and `armed:false` after. `config_restore` has been on §5.2's arming list since it was written and armed nothing until 3.0.0; this is the first release where the net exists."
+			}
+		},
+		{
+			"id": "router-110",
+			"group": "M9",
+			"requirements": {
+				"#": "10",
+				"What a person does": "Let a `config_restore` countdown expire without confirming (pull the laptop's network, or stop the app).",
+				"What is being settled": "The router puts the configuration back on its own and `logread -e bm-agent` says which snapshot. Then confirm the router did **not** arm a second guard while doing it - a cancel that armed its own would loop."
+			}
+		},
+		{
+			"id": "router-111",
+			"group": "M9",
+			"requirements": {
+				"#": "11",
+				"What a person does": "Upgrade 2.7.0 → 3.0.0 through the app's Maintenance page on a router whose `/etc/config/bm_agent` has never been edited.",
+				"What is being settled": "No restart before the deferred one (neither init script tracks a conffile at this hop), the staged set is promoted, and `bmctl update --status` reports `previous` as 2.7.0. Then `bmctl rollback` and confirm 2.7.0 comes back."
+			}
+		},
+		{
+			"id": "router-112",
+			"group": "M9",
+			"requirements": {
+				"#": "12",
+				"What a person does": "Point a module still at 3.6.0 at this router and press Update on its Maintenance page.",
+				"What is being settled": "It fails with a refusal naming the argument, not a silent rollback: `guard` is a bool in 3.6.0 and a string from apiVersion 4, and ubus refuses the call before any handler runs. Paste back the exact sentence - this is R5's floor, seen."
+			}
+		},
+		{
+			"id": "router-113",
+			"group": "M9",
+			"requirements": {
+				"#": "13",
+				"What a person does": "While an app job holds a guard, make a write from the router's own pages at `/bm/`.",
+				"What is being settled": "The second write is refused with `a guard is already armed - confirm or cancel it first`, not queued and not run unguarded."
+			}
+		},
+		{
+			"id": "router-114",
+			"group": "M9",
+			"requirements": {
+				"#": "14",
+				"What a person does": "Remove the packages two ways on two routers: `apk del bm-agent bm-wanbind bm-pppoe-pool bm-ui luci-app-bm`, and the app's own Remove.",
+				"What is being settled": "The same files gone and the same configuration left behind either way. Paste back anything either road leaves that the other does not."
+			}
+		},
+		{
+			"id": "support-counts",
+			"group": "supported deployment",
+			"releaseScope": "current",
+			"requirements": {
+				"Requirement": "Count distinct logical WANs across pools/instances and managed DHCP/static LAN client IPs; separate configured and active counts. Unread facts remain unknown. Forecast changes through the same calculation."
+			}
+		},
+		{
+			"id": "support-boundary",
+			"group": "supported deployment",
+			"releaseScope": "current",
+			"requirements": {
+				"Requirement": "At 501 WANs across multiple pools and at 1001 LAN IPs, warn without truncating, deleting or adding a support-limit refusal. Preserve existing resource and technical protections."
+			}
+		},
+		{
+			"id": "native-compatibility",
+			"group": "retained native regression",
+			"releaseScope": "current",
+			"requirements": {
+				"Requirement": "Keep ucode as the current default and automatic native qualification disabled. Preserve the already tested native components, exact architecture/ABI/rtnl checks, kernel parity evidence and regression tests for missing, disabled, corrupt or wrong-ABI native with explicit fallback reasons. Existing parity or short measurements do not establish full native load qualification."
+			}
+		},
+		{
+			"id": "native-ab",
+			"group": "future native qualification",
+			"releaseScope": "next",
+			"requirements": {
+				"Requirement": "Deferred to the next version: complete native implementation, three independent alternating A/B pairs with at least 100 distinct passes each, and 24 hours of native endurance at 500 WANs/1000 clients before automatic native qualification. Preserve existing results without relabeling missing or failed checks as passed."
+			}
+		},
+		{
+			"id": "support-soak",
+			"group": "supported deployment",
+			"releaseScope": "current",
+			"historicalRequirement": "Run ucode for 24 hours with 500 WANs/1000 clients, identified TCP/UDP traffic, lease renewals, reconnects and UI activity. Require correct WAN, stable handles/FD/memory, no accumulating owned rules and no manual recovery. Native endurance is deferred, not completed.",
+			"operationMode": "normal-operation",
+			"intentionalFaults": false,
+			"requirements": {
+				"Requirement": "Run ucode for 24 hours of normal operation with 500 WANs/1000 clients, identified TCP/UDP traffic, DHCP lease renewals and UI activity. Do not schedule intentional cold boots, outages, daemon/network restarts or disconnect/reconnect fault cycles. Keep each pass within 3000 ms, existing RSS/FD gates and at least max(15% of RAM,64 MiB) RAM reserve. Require current kernel/sticky mappings, correct WAN, no accumulating owned rules, stable process/source/lease identity and existing normal cleanup. Tested recovery stays active; new or unfinished after-fault acceptance and native endurance are deferred, not completed."
+			}
+		},
+		{
+			"id": "support-recovery",
+			"group": "supported deployment",
+			"releaseScope": "next",
+			"scopeNote": "Only new or unfinished after-fault acceptance is deferred until requested; this is not completed. Tested recovery remains active with regression coverage, and existing safety backup/watchdog/rollback and mandatory cleanup remain required.",
+			"requirements": {
+				"Requirement": "Run three cold boots, daemon restarts, network restarts and disconnect/reconnect cycles on the supported profile. Verify read/audit truth, mapping, foreign rules and exact test restoration."
+			}
+		},
+		{
+			"id": "support-resources",
+			"group": "supported deployment",
+			"releaseScope": "current",
+			"requirements": {
+				"Requirement": "Keep each measured pass within 3000 ms, existing RSS gates and at least max(15% of RAM,64 MiB) RAM reserve; no OOM/crash or exhausted/growing FD. Record CPU/throughput/connection counts with hardware and traffic conditions."
+			}
+		},
+		{
+			"id": "rtnl-backport",
+			"group": "supported deployment",
+			"requirements": {
+				"Requirement": "Build the minimal rtnl interface-name backport from pinned source/SDK as a separate compatibility artifact. Verify hashes, signatures for release, ABI, original→patched→original rollback and a valid ucode fallback after native removal."
+			}
+		}
+	],
+	"supportProfile": {
+		"id": "router-500-wan-1000-lan-ip",
+		"scope": "router-wide simultaneous",
+		"wanInterfaces": 500,
+		"lanClientIps": 1000,
+		"aboveLimit": "warning",
+		"qualificationTarget": "x86/64",
+		"referenceVcpus": 2,
+		"referenceRamMiB": 2048,
+		"stages": [
+			{
+				"wan": 50,
+				"lanIps": 100
+			},
+			{
+				"wan": 250,
+				"lanIps": 500
+			},
+			{
+				"wan": 500,
+				"lanIps": 1000
+			}
+		],
+		"topologies": [
+			"one PPPoE pool and one LAN",
+			"multiple pools, carriers, VLANs and LANs",
+			"mixed PPPoE and ordinary WANs; DHCP and static/direct clients; uneven allocation"
+		],
+		"defaultBackend": "ucode",
+		"requiredBackends": [
+			"ucode"
+		],
+		"nativeRequired": false,
+		"nativeAutoQualification": false,
+		"independentABPairs": 0,
+		"futureNativeQualification": {
+			"releaseScope": "next",
+			"independentABPairs": 3,
+			"distinctPassesPerRun": 100,
+			"soakHours": 24
+		},
+		"distinctPassesPerRun": 100,
+		"soakHoursPerBackend": 24,
+		"currentOperationMode": "normal-operation",
+		"futureRecoveryQualification": {
+			"releaseScope": "next",
+			"recoveryCycles": 3,
+			"note": "The retained recoveryCycles requirement describes new or unfinished after-fault acceptance only, deferred until requested and not completed. Tested recovery and mandatory normal cleanup remain active."
+		},
+		"recoveryCycles": 3,
+		"passBudgetMs": 3000,
+		"ramReservePercent": 15,
+		"ramReserveMinMiB": 64,
+		"throughput": "measured and reported per tested configuration; no universal Gbit/s promise",
+		"note": "These are acceptance requirements, not completed results. Larger automated fixtures remain useful regressions, not a supported deployment size."
+	},
+	"scope": {
+		"purpose": "Required acceptance inventory, not a record of passed tests. Runtime evidence must identify the source, firmware, machine and actual package artifacts used.",
+		"candidate": {
+			"app": "0.8.0",
+			"module": "3.7.0",
+			"packages": "3.0.0",
+			"defaultBackend": "ucode"
+		},
+		"compatibility": {
+			"runtimeArtifacts": [
+				"2.4.1",
+				"3.0.0"
+			],
+			"legacyLuciArtifact": "2.6.0",
+			"contractFixture": "packages/contract/baseline/2.5.0-replies.frozen.json",
+			"limitation": "The frozen 2.5.0 reply contract and LuCI 2.6.0 sources are not runtime 2.6.0. No complete runtime 2.6.0 source or artifact was available; no runtime acceptance is claimed for it."
+		},
+		"supportedLoad": {
+			"logicalWan": 500,
+			"managedLanClientIps": 1000,
+			"acrossRouter": true,
+			"exceedingTarget": "warn without truncating readable data; retain existing technical and resource protections"
+		},
+		"execution": "Reuse one measured run for matching requirements when provenance and all assertions match. Missing prerequisites stay untested. VM results do not prove acceptance on a service router. Historical group labels and IDs are retained for evidence links. Row releaseScope classifies current versus deferred next work. For mixed rows, acceptanceScopes separates current ordinary checks from only the new or unfinished after-fault obligations in the retained requirements; it does not disable tested recovery or grant hardware acceptance."
+	}
+}

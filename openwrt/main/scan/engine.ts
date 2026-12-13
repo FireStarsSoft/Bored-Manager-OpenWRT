@@ -22,16 +22,18 @@
  */
 import type { ModulePoller } from '@shared/modules'
 import type { OkResult } from '@shared/types'
+import type { DataPage } from '@shared/module-ui'
 import {
   wanbindRuleExplain,
   wanbindRules,
+  WANBIND_OBJECT, uiPage, hasUiProjection, legacyPage,
   type AgentDeps,
   type WanbindRulesReply
 } from '../agent'
 import { RULE_BOUNDS } from '../config'
 import { bindingDaemonProblem } from '../requirements'
 import { buildScanRows, emptyScanSummary } from './rows'
-import type { ScanEngineOptions, ScanSnapshot } from './types'
+import { OWNER_LABEL, type ScanEngineOptions, type ScanSnapshot, type ScanRow } from './types'
 
 const NOT_CONNECTED =
   'not connected to a router - connect this machine entry, then scan again'
@@ -90,23 +92,20 @@ const SCAN_MAX_PAGES = 10
 /**
  * Two pages of one reply, joined.
  *
- * Everything except the rules and the tables comes from the first page: the
- * bands, the main table and the counts describe the router, not the page. The
- * tables are merged because a rule on page four can point at a table page one
- * never mentioned, and a row whose table is missing renders as a rule going
- * nowhere.
+ * Everything except the rules comes from the first page: the bands, the main
+ * table, the counts and the routing tables all describe the router rather than
+ * the page.
+ *
+ * THE TABLES USED TO BE MERGED, and the comment here said it was because a
+ * rule on page four could point at a table page one never mentioned. That was
+ * not true: the daemon fills its table set from every classified rule before
+ * it windows anything (`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc`),
+ * so page one always named every table on the router. The merge cost nothing
+ * to run and everything to send - it was why all ten pages had to carry the
+ * array at all - and O120 took the array off every page but the first.
  */
 function joinPages(first: WanbindRulesReply, next: WanbindRulesReply): WanbindRulesReply {
-  const tables = [...first.tables]
-  const seen = new Set(tables.map((row) => row.table))
-
-  for (const row of next.tables) {
-    if (seen.has(row.table)) continue
-    seen.add(row.table)
-    tables.push(row)
-  }
-
-  return { ...first, rules: [...first.rules, ...next.rules], tables }
+  return { ...first, rules: [...first.rules, ...next.rules] }
 }
 
 export class ScanEngine {
@@ -142,6 +141,30 @@ export class ScanEngine {
 
   rows(): ScanSnapshot['rows'] {
     return this.payload.rows
+  }
+
+  async page(query: unknown): Promise<DataPage<ScanRow>> {
+    if (!hasUiProjection(this.deps())) {
+      const error = await this.sweep()
+      if (error) throw new Error(error)
+      if (this.payload.summary.rulesTruncated) throw new Error('Update the router packages to page through the complete rule table.')
+      return legacyPage(this.payload.rows, query, ['ip', 'wan', 'tableLabel', 'pref', 'owner'])
+    }
+    const generation = this.generation
+    const { page, reply } = await uiPage<WanbindRulesReply['rules'][number], WanbindRulesReply>(
+      this.deps(), WANBIND_OBJECT, 'rules', 'rules', { app_view: true, reasons: false, tables: true }, query, { tableLabel: 'table' })
+    if (!this.current(generation)) throw new Error(SCAN_STOPPED)
+    if (!page.read) {
+      this.fail(generation, UNREADABLE)
+      return { ...page, rows: [] }
+    }
+    if (!reply.appSummary || page.rows.some(row => typeof row.outranksModule !== 'boolean'))
+      throw new Error('The router packages did not return the complete rule projection. Update or reinstall them.')
+    const { rows, summary } = buildScanRows(reply)
+    Object.assign(summary, reply.appSummary, { rulesTruncated: false })
+    for (const entry of reply.owners ?? []) if (entry.owner !== 'kernel') summary.byOwner[OWNER_LABEL[entry.owner]] = entry.rules
+    this.publish({ t: Date.now(), ok: true, lastError: '', rows, summary })
+    return { ...page, rows }
   }
 
   /**
@@ -283,6 +306,14 @@ export class ScanEngine {
     const problem = bindingDaemonProblem(this.options.agent())
     if (problem) return this.fail(generation, problem)
 
+    // Modern pages carry whole-router summaries; no ten-page UI collection.
+    if (hasUiProjection(this.deps())) {
+      try {
+        const page = await this.page({ offset: 0, limit: 1, filter: '', sort: 'pref' })
+        return page.read ? '' : UNREADABLE
+      } catch (error) { return this.fail(generation, error instanceof Error ? error.message : REFUSED) }
+    }
+
     // Without the sentences, and page by page.
     //
     // At five hundred sessions and five hundred bindings the router carries
@@ -302,7 +333,14 @@ export class ScanEngine {
       const reply = await wanbindRules(this.deps(), {
         limit: SCAN_PAGE,
         offset,
-        reasons: false
+        reasons: false,
+        // ONLY THE FIRST PAGE ASKS FOR THE ROUTING TABLES (O120). The array
+        // never was a page: the daemon builds it off every rule in the table,
+        // before any window, so the first page's copy already names every
+        // table any later page could point at. Asking on all ten meant one
+        // entry per routed table ten times over - about 5,000 of them on a
+        // 5,000-session router, roughly half a megabyte per page.
+        tables: pages === 0
       })
       if (!this.current(generation)) return SCAN_STOPPED
       if (!reply.ok || !reply.data) return this.fail(generation, reply.error ?? REFUSED)

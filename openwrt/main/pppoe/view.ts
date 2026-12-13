@@ -8,7 +8,7 @@
  */
 import { hasPoolDaemon } from '../probe'
 import { badge, BADGE, countBadges, statusBadges } from '../badges'
-import { poolInfo, poolSessions, type PoolInfoEntry, type PoolRow } from '../agent'
+import { poolInfo, poolSessionsAll, releaseAtLeast, type PoolInfoEntry, type PoolRow } from '../agent'
 import { agentDeps, emptyCache, type PppoeRuntime } from './runtime'
 import type {
   PppoeDisplayRow,
@@ -36,15 +36,24 @@ export function compressVlans(vlans: readonly number[]): string {
   return parts.join(',')
 }
 
-/** The member editor's prefill: VLAN ranges in multi, `vlan,user,` lines in single. */
+/**
+ * The member editor's prefill: VLAN ranges in multi, `vlan,user,` lines in
+ * single.
+ *
+ * `memberList` is optional on the wire: the daemon drops it only for a caller
+ * that sends `members: false` (`packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:303`).
+ * `refreshCache` sends no `members` key, so every row here carries it; the
+ * empty default is for the type, not for a row that ever arrives without it.
+ */
 function memberText(pool: PoolInfoEntry): string {
+  const members = pool.memberList ?? []
   if (pool.mode === 'multi') {
-    return compressVlans(pool.memberList.map((member) => member.vlan))
+    return compressVlans(members.map((member) => member.vlan))
   }
   // The password column is left empty on purpose: an empty password on an
   // existing VLAN means "keep the stored one", so this text can be edited and
   // resubmitted without retyping five hundred secrets.
-  return pool.memberList.map((member) => `${member.vlan},${member.username},`).join('\n')
+  return members.map((member) => `${member.vlan},${member.username},`).join('\n')
 }
 
 function keepaliveParts(keepalive: string): { failure: string; interval: string } {
@@ -116,7 +125,7 @@ function poolRow(pool: PoolInfoEntry): PppoePoolRow {
   }
 }
 
-function displayRow(row: PoolRow, poolTitle: string, now: number): PppoeDisplayRow {
+export function displayRow(row: PoolRow, poolTitle: string, now: number): PppoeDisplayRow {
   return {
     name: row.section,
     poolId: row.pool,
@@ -182,6 +191,14 @@ export function refreshCache(runtime: PppoeRuntime, force = false): Promise<void
       return
     }
 
+    if (capability.features.some(feature => feature.provides.includes('pppoe') && releaseAtLeast(feature.version, '3.0.0'))) {
+      // Visible session tables now request one page. Bulk pool operations
+      // perform their own complete business read immediately before acting.
+      runtime.cache = { ...runtime.cache, info: info.data, truncated: [], blind: info.data.blind ?? null,
+        fetchedAt: Date.now(), stale: info.data.read === false, error: info.data.read === false ? info.data.reason ?? '' : '' }
+      return
+    }
+
     // A page of rows per pool, rather than one page for the router.
     //
     // The router's cap is per call: two pools of five hundred are a thousand
@@ -196,20 +213,27 @@ export function refreshCache(runtime: PppoeRuntime, force = false): Promise<void
     let failed = ''
 
     for (const pool of info.data.pools) {
-      const page = await poolSessions(deps, pool.id, 'all', 0)
+      // Walked, so "asked per pool" now means the whole of each pool rather
+      // than its first window: at 2.6.0 the cap is five hundred per CALL, and
+      // a pool with more members than that was answering about itself and
+      // still leaving rows out.
+      const page = await poolSessionsAll(deps, pool.id, 'all')
 
       if (generation !== runtime.generation) return
 
-      if (!page.ok || !page.data) {
+      if (!page.ok || !page.first) {
         failed = page.error ?? failed
         continue
       }
 
-      for (const row of page.data.sessions) rows.push(row)
+      for (const row of page.rows) rows.push(row)
 
-      limit = page.data.limit
-      if (page.data.truncated) truncated.push(pool.id)
-      if (page.data.blind) blind = page.data.blind
+      // Off the first page: these three describe the pool rather than the
+      // window. `truncated` is the daemon's own word for a list it had to cut
+      // short of its own limit, which a walk of every page can no longer be.
+      limit = page.first.limit ?? limit
+      if (page.first.truncated) truncated.push(pool.id)
+      if (page.first.blind) blind = page.first.blind
     }
 
     runtime.cache = {
@@ -242,7 +266,12 @@ export function refreshCache(runtime: PppoeRuntime, force = false): Promise<void
 // What the surfaces read.
 
 export function pools(runtime: PppoeRuntime): PppoePoolRow[] {
-  return (runtime.cache.info?.pools ?? []).map(poolRow)
+  return (runtime.cache.info?.pools ?? []).map(pool => {
+    const row = poolRow(pool)
+    return runtime.cache.info?.read === false
+      ? { ...row, up: null, dialing: null, down: null, error: null, stopped: null, unwritten: null, stateBadges: [badge('Not read')] }
+      : row
+  })
 }
 
 export function legacyRows(runtime: PppoeRuntime): PppoeLegacyRow[] {
@@ -320,18 +349,19 @@ export function snapshot(runtime: PppoeRuntime, now = Date.now()): PppoeSnapshot
 
   const error = sum((pool) => pool.error)
   const unwritten = sum((pool) => pool.unwritten)
+  const read = runtime.cache.info?.read !== false
 
   runtime.latestPayload = {
     t: now,
     pools: list.length,
     interfaces: sum((pool) => pool.members),
-    up: sum((pool) => pool.up),
-    dialing: sum((pool) => pool.dialing),
-    down: sum((pool) => pool.down),
-    error,
-    stopped: sum((pool) => pool.stopped),
-    unwritten,
-    attention: error + unwritten,
+    up: read ? sum((pool) => pool.up) : null,
+    dialing: read ? sum((pool) => pool.dialing) : null,
+    down: read ? sum((pool) => pool.down) : null,
+    error: read ? error : null,
+    stopped: read ? sum((pool) => pool.stopped) : null,
+    unwritten: read ? unwritten : null,
+    attention: read ? error + unwritten : null,
     legacyCount: runtime.cache.info?.legacy.length ?? 0,
     stale: runtime.cache.stale,
     notice: notice(runtime)
@@ -351,6 +381,8 @@ export function snapshot(runtime: PppoeRuntime, now = Date.now()): PppoeSnapshot
 function notice(runtime: PppoeRuntime): string {
   const parts: string[] = []
   const cut = runtime.cache.truncated
+
+  if (runtime.cache.stale && runtime.cache.error) parts.push(runtime.cache.error)
 
   if (cut.length === 1) {
     parts.push(

@@ -1,0 +1,114 @@
+[
+	{
+		"label": "the durable record written AFTER apk instead of before it - a restart inside the apk call leaves nothing that says an update was running (N3) - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "\t\t\tif (stateWrite(RECORD, record) !== true) {",
+		"replace": "\t\t\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "PROPERTY 1: and the durable record was already ON DISK at that same instant"
+	},
+	{
+		"label": "the staged directory trusted rather than swept - an archive from a dead attempt is installed and promoted into the rollback store beside the real one - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "\t\t\tif (type(left) == 'array' && length(left)) {\n\t\t\t\tfor (let name in left)\n\t\t\t\t\tunlink(dirs.staged + '/' + name);\n\n\t\t\t\tleft = listDir(dirs.staged, null);\n\t\t\t}\n\n\t\t\tif (type(left) != 'array' || length(left)) {",
+		"replace": "\t\t\tif (false) {\n\t\t\t\tfor (let name in left)\n\t\t\t\t\tunlink(dirs.staged + '/' + name);\n\n\t\t\t\tleft = listDir(dirs.staged, null);\n\t\t\t}\n\n\t\t\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "a staged directory full of an earlier attempt's debris is cleared rather than trusted"
+	},
+	{
+		"label": "finishInstall's closing state write back in statement position - the record says installing for ever and every boot waits ten minutes for an apk that will never appear - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "\t\t\tlet recorded = (stateWrite(RECORD, doneRecord) === true);",
+		"replace": "\t\t\tstateWrite(RECORD, doneRecord);\n\t\t\tlet recorded = true;",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "and the reply SAYS SO rather than reporting a clean done a later reader cannot square with the record"
+	},
+	{
+		"label": "the failed-record write back in statement position - a FAILED update also wedges the record at installing - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "\t\t\t\t\tif (stateWrite(RECORD, failedRecord) !== true) {",
+		"replace": "\t\t\t\t\tstateWrite(RECORD, failedRecord);\n\n\t\t\t\t\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "and the daemon is told, in the one place it can be told"
+	},
+	{
+		"label": "resume() breaking its wait on anything that is not a literal false - a refusal is TRUTHY, so it races apk to the rollback store - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "\t\tif (running === false)\n\t\t\tbreak;",
+		"replace": "\t\tif (running !== true)\n\t\t\tbreak;",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "PROPERTY 5: a null from processRunning (nothing to walk) is read as \"keep waiting\", not as \"apk is gone\""
+	},
+	{
+		"label": "D175: apply()'s own guard against a second call while `live` is still set - the ONE guard `jobPending()` cannot give, because the durable record does not exist until STEP_STAGE, so a concurrent apply() arriving during fetch or download would race straight past it - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "\t// (`finisher()`'s own header names this exact defect).\n\tif (live !== null) {",
+		"replace": "\t// (`finisher()`'s own header names this exact defect).\n\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "a second apply() while the first is still mid-job is refused, not queued"
+	},
+	{
+		"label": "D175: noteLive() stops updating the live step - status() would answer the same stale step for the whole walk, and a caller polling mid-job could never tell fetch from download from apk - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "function noteLive(step) {\n\tif (live)\n\t\tlive.step = step;\n}",
+		"replace": "function noteLive(step) {\n\tif (live)\n\t\tlive.step = null;\n}",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "status().step names the manifest fetch before any network call has actually run"
+	},
+	{
+		"label": "D175: the busy latch (live) never freed - every apply()/rollback()/resume() after the first one in this process is refused forever, even long after the walk that set it has actually finished - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "\t\tland: function(value) {\n\t\t\tsettle(value, clearsLive);\n\t\t},",
+		"replace": "\t\tland: function(value) {\n\t\t\tsettle(value, false);\n\t\t},",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "the busy latch (live) is freed once the deferred walk actually finishes"
+	},
+	{
+		"label": "O86: rollback()'s own durable record write skipped - a restart mid-apk during a rollback would leave nothing that says one was running - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "let record = jobStarting({ at: at, from: RELEASE, to: 'previous', packages: used, direction: 'rollback' });\n\n\tif (stateWrite(RECORD, record) !== true) {",
+		"replace": "let record = jobStarting({ at: at, from: RELEASE, to: 'previous', packages: used, direction: 'rollback' });\n\n\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "O86: the durable record already exists on disk at the instant addFiles runs"
+	},
+	{
+		"label": "O86: rollback()'s apk-failure slug swapped for an empty one - the record still fails, but with no-reason-given instead of the shared apk-add-failed slug apply() also writes - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "function completeRollback(installed) {\n\t\tif (!installed.ok) {\n\t\t\tlet failedRecord = jobFailed(record, 'apk-add-failed', {",
+		"replace": "function completeRollback(installed) {\n\t\tif (!installed.ok) {\n\t\t\tlet failedRecord = jobFailed(record, '', {",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "O86: with the same slug apply() uses for the identical apk-level failure"
+	},
+	{
+		"label": "O86: finishRollback()'s closing state write back in statement position - a rollback whose write fails also gets wedged at installing forever - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "\t\t// already.\n\t\tlet recorded = (stateWrite(RECORD, doneRecord) === true);",
+		"replace": "\t\t// already.\n\t\tstateWrite(RECORD, doneRecord);\n\t\tlet recorded = true;",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "O86: and the reply says the write did not land, rather than a clean done nothing can square with the record"
+	},
+	{
+		"label": "O86: resume() always finishing through finishInstall() regardless of direction - a pending rollback record would run migrate and promote a staged directory it never wrote - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "\tlet finishPending = (entry.direction == 'rollback') ? finishRollback : finishInstall;",
+		"replace": "\tlet finishPending = finishInstall;",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "O86: NO MIGRATE STEP RAN - finishRollback() never calls bmctl migrate"
+	},
+	{
+		"label": "apply() refusing a snapshot id silently - the caller is never told, because the refusal returns without landing an answer at all (T84 shipped this branch with no probe; T85 wrote one) - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "\t\tfinish({ ok: false, reason: 'guard: ' + opts.guard + ' names a snapshot to run inside, and an update cannot - ' +\n\t\t\t'it arms one of its own for the release it installs. Send guard:\"arm\", guard:\"off\", or no guard key at all.' });\n\n\t\treturn null;",
+		"replace": "\t\treturn null;",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "and options.done fired exactly once, with the refusal"
+	},
+	{
+		"label": "rollback() borrowing apply()'s refusal sentence - it claims a release it installs, and a rollback installs none - reds agent/ctl_update",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "\t\tfinish({ ok: false, reason: 'guard: ' + opts.guard + ' names a snapshot to run inside, and a rollback cannot - ' +\n\t\t\t'it arms one of its own. Send guard:\"arm\", guard:\"off\", or no guard key at all.' });",
+		"replace": "\t\tfinish({ ok: false, reason: 'guard: ' + opts.guard + ' names a snapshot to run inside, and an update cannot - ' +\n\t\t\t'it arms one of its own for the release it installs. Send guard:\"arm\", guard:\"off\", or no guard key at all.' });",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "and never claiming a release it installs"
+	}
+]

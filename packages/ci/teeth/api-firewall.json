@@ -1,0 +1,202 @@
+[
+	{
+		"label": "fw4Bool lowercasing the way a tidy helper would - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc",
+		"find": "\tif (value == '1' || value == 'on' || value == 'true' || value == 'yes')",
+		"replace": "\tif (lc(trim('' + value)) == '1' || lc(trim('' + value)) == 'on' || lc(trim('' + value)) == 'true' || lc(trim('' + value)) == 'yes')",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "parse_bool: TRUE IS NEITHER - fw4 does not lowercase"
+	},
+	{
+		"label": "fw4Family lowercasing, which is what prepare.uc:184 does today - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc",
+		"find": "\tif (value == 'any' || value == 'all' || value == '*')",
+		"replace": "\tif (lc('' + value) == 'any' || value == 'all' || value == '*')",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "parse_family: ANY is UNPARSABLE - the section goes"
+	},
+	{
+		"label": "fw4List keeping a whitespace option whole, as pppoe/firewall.uc does - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc",
+		"find": "\treturn length(one) ? split(one, /[ \\t]+/) : [];",
+		"replace": "\treturn length(one) ? [ one ] : [];",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "the guest zone read TWO members out of one whitespace option"
+	},
+	{
+		"label": "the trailing + left on the pattern, so no device ever matches it - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc",
+		"find": "\t\treturn { kind: 'prefix', value: m[1], invert: entry.invert };",
+		"replace": "\t\treturn { kind: 'prefix', value: entry.value, invert: entry.invert };",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "and the + is off the pattern"
+	},
+	{
+		"label": "a bare + read as any-device, which fw4 skips outright - reds api/firewall at the PARSE assertion; the membership assertion at probes/api/firewall.uc:179 survives this mutation and is a coverage gap for T28",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc",
+		"find": "\t\treturn { kind: 'none', value: entry.value, invert: entry.invert };",
+		"replace": "\t\treturn { kind: 'any', value: entry.value, invert: entry.invert };",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "a bare + matches NOTHING, because nftables has no wildcard-only match"
+	},
+	{
+		"label": "an inverted device entry read as a membership - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc",
+		"find": "\tif (type(one) != 'object' || one.invert !== false ||",
+		"replace": "\tif (type(one) != 'object' ||",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "an INVERTED device entry is a negative match, never a membership"
+	},
+	{
+		"label": "zoneOf dropping the netifd data.zone hint, the third source - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+		"find": "\t\tif (length(hint) && hint == zone.name)",
+		"replace": "\t\tif (false && length(hint) && hint == zone.name)",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "MEMBERSHIP THROUGH THE NETIFD HINT ALONE - nothing in /etc/config names it"
+	},
+	{
+		"label": "zoneOf awarding membership to a zone fw4 would not build - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+		"find": "\t\tif (type(zone) != 'object' || zone.renders !== true)\n\t\t\tcontinue;\n\n\t\tfor (let entry in zone.networks) {\n\t\t\tif (entry.invert === false && length(who) && entry.value == who)",
+		"replace": "\t\tif (type(zone) != 'object')\n\t\t\tcontinue;\n\n\t\tfor (let entry in zone.networks) {\n\t\t\tif (entry.invert === false && length(who) && entry.value == who)",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "a hint naming a zone fw4 would not build wins nothing"
+	},
+	{
+		"label": "a zone with no option name accepted anyway, as pppoe/firewall.uc:145-152 does - BOTH name branches have to go, or the invalid-value one catches the empty string and the probe reds on the wrong words - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+		"find": "\telse if (!length(name))\n\t\treason = \"option 'name' is mandatory but not set\";\n\telse if (!match(name, ZONE_NAME))\n\t\treason = \"option 'name' specifies invalid value '\" + name + \"'\";",
+		"replace": "\telse if (false)\n\t\treason = \"option 'name' is mandatory but not set\";\n\telse if (false)\n\t\treason = \"option 'name' specifies invalid value '\" + name + \"'\";",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "a zone with no option name RENDERS NOTHING - fw4 requires it"
+	},
+	{
+		"label": "zones() answering [] for a config that would not load - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+		"find": "\tif (snap.read !== true)\n\t\treturn null;\n\n\tlet out = [];",
+		"replace": "\tif (snap.read !== true)\n\t\treturn [];\n\n\tlet out = [];",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "with nothing written, the package would not load and zones() is NULL - not []"
+	},
+	{
+		"label": "the mtu_fix kernel floor removed, which drops the whole zone on 4.9 - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+		"find": "\treturn (major > 4 || (major == 4 && minor >= 10));",
+		"replace": "\treturn true;",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "kernel 4.9 is below fw4's floor, so mtu_fix is still refused"
+	},
+	{
+		"label": "an unreadable /proc/version failing OPEN instead of closed - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+		"find": "\tif (!m)\n\t\treturn false;",
+		"replace": "\tif (!m)\n\t\treturn true;",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "with no /proc/version, a zone asking for mtu_fix does not render"
+	},
+	{
+		"label": "ensureZone writing the four options fw4 ignores - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+		"find": "\t\tif (exists(shape, key))",
+		"replace": "\t\tif (false && exists(shape, key))",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "ensureZone refuses extra, which fw4 warns about and IGNORES"
+	},
+	{
+		"label": "removeZone deleting a zone somebody else is still in - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+		"find": "\tif (length(foreign))",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "a zone holding somebody else's member is NOT removed"
+	},
+	{
+		"label": "state() answering an empty shape instead of null while fw4 rebuilds - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+		"find": "\tif (type(parsed) != 'object' || type(parsed.zones) != 'array')\n\t\treturn null;",
+		"replace": "\tif (type(parsed) != 'object' || type(parsed.zones) != 'array')\n\t\treturn { zones: [], networks: {} };",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "with no /var/run/fw4.state, state() is NULL"
+	},
+	{
+		"label": "loaded() answering false for an nft that did not answer - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+		"find": "\t\tnotice('firewall.loaded: nft list tables inet did not answer; the ruleset state is unknown');\n\n\t\treturn null;",
+		"replace": "\t\tnotice('firewall.loaded: nft list tables inet did not answer; the ruleset state is unknown');\n\n\t\treturn false;",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "past the ten seconds, an nft that will not answer is NULL, never false"
+	},
+	{
+		"label": "loaded() spawning nft on every call, cache ignored - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc",
+		"find": "\tif (!fresh && tables !== null && (stamp - tables.at) < LOADED_TTL)",
+		"replace": "\tif (false && !fresh && tables !== null && (stamp - tables.at) < LOADED_TTL)",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "and nothing was spawned for it"
+	},
+	{
+		"label": "rendered() reading an absent enabled as off, not as fw4's default of 1 - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_forwardings.uc",
+		"find": "\tlet on = exists(section, 'enabled') ? fw4Bool(section.enabled) : true;",
+		"replace": "\tlet on = fw4Bool(section.enabled);",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "enabled ABSENT means 1"
+	},
+	{
+		"label": "rendered() skipping infer_family over the two zones - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_forwardings.uc",
+		"find": "\tlet family = inferFamily(want, [\n\t\t(src != '*') ? srcZone : null,\n\t\t(dest != '*') ? destZone : null\n\t]);",
+		"replace": "\tlet family = want;",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "A FORWARDING WITH NO FAMILY BETWEEN AN IPv6-ONLY ZONE IS NOT IPv4 COVER"
+	},
+	{
+		"label": "family any short-circuited to IPv4 cover, which infer_family does not do - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_forwardings.uc",
+		"find": "\tif (exists(section, 'family') && want === null)\n\t\treturn false;",
+		"replace": "\tif (exists(section, 'family') && want === null)\n\t\treturn false;\n\n\tif (want === 0)\n\t\treturn true;",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "and family any does not protect it - parse_family answers 0 and infer_family raises 0"
+	},
+	{
+		"label": "infer_family's conflict answered as a family instead of a refusal - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_forwardings.uc",
+		"find": "\t\treturn 'references IPv' + one.family + ' only but is restricted to IPv' + res;",
+		"replace": "\t\treturn res;",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "CONFLICTING FAMILIES DROP THE SECTION"
+	},
+	{
+		"label": "pairs counting a section fw4 does not render as cover - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_forwardings.uc",
+		"find": "\t\t\tif (row.owner == want && row.render === true && !exists(pairs, key))",
+		"replace": "\t\t\tif (row.owner == want && !exists(pairs, key))",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "so it claims no pair"
+	},
+	{
+		"label": "legacy winning a pair over one of our own numbered sections - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_forwardings.uc",
+		"find": "\tfor (let want in [ 'ours', 'legacy', 'foreign' ]) {",
+		"replace": "\tfor (let want in [ 'legacy', 'ours', 'foreign' ]) {",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "OURS wins the lan|pool pair over the legacy section covering it"
+	},
+	{
+		"label": "a classifier's answer taken as ownership instead of held to the three words - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_forwardings.uc",
+		"find": "\treturn (said == 'ours' || said == 'legacy') ? said : 'foreign';",
+		"replace": "\treturn (said == 'ours' || said == 'legacy') ? said : 'legacy';",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "and is reported as foreign"
+	},
+	{
+		"label": "flow offload defaulting to on where fw4 defaults it to 0 - reds api/firewall",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/firewall_forwardings.uc",
+		"find": "\tif (!exists(defaults.options, OFFLOAD))\n\t\treturn false;",
+		"replace": "\tif (!exists(defaults.options, OFFLOAD))\n\t\treturn true;",
+		"probe": "packages/ci/probes/api/firewall.uc",
+		"expect": "with no flow_offloading option, offload is OFF - fw4's own default of 0"
+	}
+]

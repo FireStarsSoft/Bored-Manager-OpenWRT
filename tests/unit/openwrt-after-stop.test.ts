@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import type { ModuleExecResult } from '@shared/modules'
 import activate from '../../openwrt/main/index'
 import { moduleHarness, sharedModuleConfig, type ModuleHarness } from '../helpers/module-harness'
-import { POOL_AGENT_INFO, routerProbeOutput } from '../helpers/router'
+import { fakeAgent } from '../helpers/agent'
+import { AGENT_INFO, POOL_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
 
 /**
  * A module stops using its context once it has been disposed.
@@ -26,47 +27,6 @@ const settle = async (rounds = 40): Promise<void> => {
   }
 }
 
-const PROBE = [
-  '===REL===',
-  "DISTRIB_ID='OpenWrt'",
-  "DISTRIB_RELEASE='25.12.0'",
-  '===BOARD===',
-  JSON.stringify({ model: 'Test Router', release: { distribution: 'OpenWrt', version: '25.12.0' } }),
-  '===TOOLS===',
-  '/sbin/ubus',
-  '/sbin/uci',
-  '/sbin/ip',
-  '/sbin/fw4',
-  '/sbin/logread',
-  '/sbin/netifd',
-  '/usr/sbin/nft',
-  '/usr/sbin/pppd',
-  '===PPP===',
-  'plugin',
-  'kmod',
-  '===PKG===',
-  'apkdb',
-  '===DONE==='
-].join('\n')
-
-const FAST = [
-  '===SYS===',
-  JSON.stringify({ uptime: 4_000, load: [0, 0, 0], memory: { total: 1, free: 1 } }),
-  '===DEV===',
-  'Inter-|   Receive                    |  Transmit',
-  ' face |bytes    packets errs drop fifo frame compressed multicast|bytes',
-  '  eth1: 100 1 0 0 0 0 0 0 200 2 0 0 0 0 0 0',
-  '===POOL=== 0 0 0',
-  '===LEASES===',
-  '===RULES===',
-  '===RULESOK===',
-  '1',
-  '===DUMP===',
-  JSON.stringify({ interface: [] })
-].join('\n')
-
-const SLOW = ['===LOG===', '===UCIMAP===', '===UCIOK===', '1', '===FWZONES===', ''].join('\n')
-
 function gate(): { held: Promise<void>; release: () => void } {
   let release = (): void => {}
   const held = new Promise<void>((resolve) => {
@@ -80,19 +40,22 @@ describe('a module the host has stopped', () => {
     // A fast tick awaits one `ctx.exec` that easily outlives the machine it was
     // started against. Publishing its answer afterwards would put one router's
     // numbers on a dashboard the app has moved off - and would emit, add
-    // history and write host data on the way.
+    // history and write host data on the way. `AGENT_INFO` publishes
+    // `dashboard`, so the tick that is worth parking mid-command is the ubus
+    // call for it rather than a shell command - there is no shell road left at
+    // all since T83.
     const { held, release } = gate()
+    const agent = fakeAgent()
     const harness = moduleHarness('openwrt', () => ok(), {
       config: sharedModuleConfig(null)
     })
     harness.exec.mockImplementation(async (command) => {
-      if (command.includes("echo '===REL==='")) return ok(PROBE)
-      if (command.includes("echo '===LOG==='")) return ok(SLOW)
-      if (command.includes("echo '===SYS==='")) {
+      if (isBootstrapCommand(command)) return ok(routerBootstrapOutput({ agent: AGENT_INFO }))
+      if (command.includes('bm.agent dashboard')) {
         await held
-        return ok(FAST)
+        return agent.answer(command) ?? ok('')
       }
-      return ok()
+      return agent.answer(command) ?? ok('')
     })
     const runtime = activate(harness.ctx)
     runtime.applyPollers?.()
@@ -112,12 +75,11 @@ describe('a module the host has stopped', () => {
   it('drops a poller tick that fires between dispose and the host stopping it', async () => {
     // The host stops the pollers it created, but not before the module's own
     // dispose has returned; a tick already scheduled runs in between.
+    const agent = fakeAgent()
     const harness = moduleHarness('openwrt', () => ok(), { config: sharedModuleConfig(null) })
     harness.exec.mockImplementation(async (command) => {
-      if (command.includes("echo '===REL==='")) return ok(PROBE)
-      if (command.includes("echo '===LOG==='")) return ok(SLOW)
-      if (command.includes("echo '===SYS==='")) return ok(FAST)
-      return ok()
+      if (isBootstrapCommand(command)) return ok(routerBootstrapOutput({ agent: AGENT_INFO }))
+      return agent.answer(command) ?? ok('')
     })
     const runtime = activate(harness.ctx)
     runtime.applyPollers?.()
@@ -140,9 +102,13 @@ describe('a module the host has stopped', () => {
     const harness = moduleHarness('openwrt', () => ok(), {
       config: sharedModuleConfig(null)
     })
+    const agentDaemon = fakeAgent()
     harness.exec.mockImplementation(async (command, options) => {
       if (command.includes("echo '===REL==='")) {
-        return ok(routerProbeOutput({ agent: POOL_AGENT_INFO }))
+        return ok(routerBootstrapOutput({ agent: POOL_AGENT_INFO }))
+      }
+      if (command.trimStart().startsWith('ubus -S call bm.agent')) {
+        return agentDaemon.answer(command) ?? ok('')
       }
       if (command.includes('mktemp /tmp/bm-pool.XXXXXX')) return ok('/tmp/bm-pool.abc123\n')
       if (command.includes("cat > '/tmp/bm-pool.")) {

@@ -28,6 +28,11 @@ export interface PppoeConfigStore {
 export interface PppoeJobs {
   start(spec: JobSpec): OpenWrtJob
   list(): OpenWrtJob[]
+  /**
+   * The snapshot id of the guard the running job armed, or `''`/absent. See
+   * `BindingJobs.guard` for why it is optional and what absent means.
+   */
+  guard?(): string
 }
 
 /**
@@ -62,6 +67,14 @@ export interface FrozenPoolChange {
   id: string
   spec: Readonly<PoolSpec>
   creating: boolean
+  /**
+   * Whether the operator ticked past the daemon's refusal, frozen with the rest.
+   *
+   * `pool_set` refuses an edit that drops a session a one-to-one binding names
+   * and says to pass `force`. Read at apply time from the request rather than
+   * from the check, it would be a decision nobody had been shown findings for.
+   */
+  force: boolean
 }
 
 /** The `pppoe` stream payload: totals over every pool, plus staleness. */
@@ -69,16 +82,16 @@ export interface PppoeSnapshot {
   t: number
   pools: number
   interfaces: number
-  up: number
-  dialing: number
-  down: number
-  error: number
-  stopped: number
-  unwritten: number
+  up: number | null
+  dialing: number | null
+  down: number | null
+  error: number | null
+  stopped: number | null
+  unwritten: number | null
   /** error + unwritten: the rows a person would act on. */
-  attention: number
+  attention: number | null
   legacyCount: number
-  /** True when the router stopped answering and these are the last numbers. */
+  /** True when the router cannot vouch for its current state. */
   stale: boolean
   /**
    * What is wrong with the rows below, in a sentence, or ''.
@@ -135,12 +148,12 @@ export interface PppoePoolRow {
   /** The member list in the form the members editor takes. */
   listText: string
   members: number
-  up: number
-  dialing: number
-  down: number
-  error: number
-  stopped: number
-  unwritten: number
+  up: number | null
+  dialing: number | null
+  down: number | null
+  error: number | null
+  stopped: number | null
+  unwritten: number | null
   stateBadges: ValueBadge[]
   rxBps: number
   txBps: number

@@ -1,0 +1,202 @@
+[
+	{
+		"label": "uci_text exporting a package outside the six-package allowlist - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (!known(pkg))\n\t\treturn denied('exportPackage',\n\t\t\tsprintf('%J is not one of the six packages a snapshot covers', pkg),\n\t\t\t'not-allowed', { package: pkg });",
+		"replace": "\tif (false)\n\t\treturn denied('exportPackage',\n\t\t\tsprintf('%J is not one of the six packages a snapshot covers', pkg),\n\t\t\t'not-allowed', { package: pkg });",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND NOTHING REACHED THE SHELL"
+	},
+	{
+		"label": "uci_text asking the builder for an argv BEFORE it checks the allowlist - the name reaches shell_argv's register - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (!known(pkg))\n\t\treturn denied('exportPackage',\n\t\t\tsprintf('%J is not one of the six packages a snapshot covers', pkg),\n\t\t\t'not-allowed', { package: pkg });\n\n\tlet asked = uciExport(pkg);",
+		"replace": "\tlet asked = uciExport(pkg);\n\n\tif (!known(pkg))\n\t\treturn denied('exportPackage',\n\t\t\tsprintf('%J is not one of the six packages a snapshot covers', pkg),\n\t\t\t'not-allowed', { package: pkg });",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND THE EXPORT BUILT NO ARGV BEFORE IT REFUSED - the bottom of a full register survived the call"
+	},
+	{
+		"label": "uci_text importing a package outside the allowlist - an argv built for a name nobody may replace - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (!known(pkg))\n\t\treturn denied('importPackage', sprintf('%J is not one of the six packages a snapshot covers', pkg),\n\t\t\t'not-allowed', { package: pkg });",
+		"replace": "\tif (false)\n\t\treturn denied('importPackage', sprintf('%J is not one of the six packages a snapshot covers', pkg),\n\t\t\t'not-allowed', { package: pkg });",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND NO ARGV WAS EVER BUILT FOR IT - the popen was not asked"
+	},
+	{
+		"label": "uci_text taking the export builder's own name check for the allowlist, so the name is built before it is refused - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (!known(pkg))\n\t\treturn denied('importPackage', sprintf('%J is not one of the six packages a snapshot covers', pkg),\n\t\t\t'not-allowed', { package: pkg });\n\n\tif (type(text) != 'string' || !length(trim(text)))\n\t\treturn denied('importPackage', 'a restore of ' + pkg + ' was asked for with no body to write',\n\t\t\t'empty-body', { package: pkg });",
+		"replace": "\tif (uciExport(pkg) === null || !known(pkg))\n\t\treturn denied('importPackage', sprintf('%J is not one of the six packages a snapshot covers', pkg),\n\t\t\t'not-allowed', { package: pkg });\n\n\tif (type(text) != 'string' || !length(trim(text)))\n\t\treturn denied('importPackage', 'a restore of ' + pkg + ' was asked for with no body to write',\n\t\t\t'empty-body', { package: pkg });",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND THE IMPORT BUILT NO ARGV BEFORE IT REFUSED EITHER"
+	},
+	{
+		"label": "bm.lib.uci_packages handing back the allowlist array itself, so any caller can grow it - reds api-uci-text through uci_text.packages()",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_packages.uc",
+		"find": "\treturn [ ...NAMES ];",
+		"replace": "\treturn NAMES;",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "WHAT packages() HANDS BACK IS A COPY - growing it does not grow the allowlist"
+	},
+	{
+		"label": "uci_text counting no sections at all, so every read-back agrees - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\t\tif (one == 'config' || match(one, /^config[ \\t]/))",
+		"replace": "\t\tif (false)",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "and says how many sections landed"
+	},
+	{
+		"label": "uci_text answering ok without reading the package back at all - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tlet back = exportPackage(pkg);\n\n\t// A REFUSAL IS TRUTHY, and `exportPackage` can answer one now: a re-export\n\t// that filled the read ceiling is `{ok:false, reason:'too-large'}`, and\n\t// `counted()` handed that object would split a non-string. Both roads mean\n\t// the same thing to this caller - the body landed and the check of it did\n\t// not happen.\n\tif (back === null || isRefusal(back))\n\t\treturn changed('read-back-failed', { package: pkg, wanted: wanted });\n\n\tlet got = counted(back);\n\n\tif (got != wanted)\n\t\treturn changed('section-count', { package: pkg, wanted: wanted, sections: got });\n\n\treturn ok({ package: pkg, sections: got });",
+		"replace": "\treturn ok({ package: pkg, sections: wanted });",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "A READ-BACK WHOSE SECTION COUNT DISAGREES IS ok:false"
+	},
+	{
+		"label": "uci_text reading the package back and not comparing the counts - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (got != wanted)\n\t\treturn changed('section-count'",
+		"replace": "\tif (false)\n\t\treturn changed('section-count'",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "with the disagreement named"
+	},
+	{
+		"label": "uci_text refusing a restore that DID reach /etc/config as though nothing had happened - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tdetail.committed = true;",
+		"replace": "\tdetail.committed = null;",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND IT SAYS THE ROUTER WAS CHANGED ANYWAY - the commit landed, only the check did not"
+	},
+	{
+		"label": "uci_text logging a refusal for a package that is simply not on this router - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (!length(trim(got.out)))\n\t\treturn null;\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND IT IS NOT LOGGED AS A REFUSAL - a router without bm_pppoe would say so on every snapshot it took"
+	},
+	{
+		"label": "uci_text taking a failed uci export as a snapshot - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (got.code != 0)",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND SO IS ONE THAT ANSWERED NON-ZERO BEHIND A BODY THAT READS LIKE A GOOD EXPORT"
+	},
+	{
+		"label": "uci_text snapshotting an export that filled the read ceiling and may be cut short - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (length(got.out) >= MAX_BYTES)",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AN EXPORT THAT FILLED THE READ CEILING IS REFUSED, not silently cut short"
+	},
+	{
+		"label": "uci_text snapshotting a body that is not an export - the stderr capture merges where snapshot.uc discarded it - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (declares(head) != pkg)",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AN EXPORT WHOSE FIRST LINE IS NOT ITS OWN package LINE IS NOT A SNAPSHOT"
+	},
+	{
+		"label": "uci_text committing after an import child that failed - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (status != 0)\n\t\treturn denied('importPackage', sprintf('uci import %s exited %d, so whatever it managed is left in /tmp/.uci', pkg, status),\n\t\t\t'import-failed', { package: pkg, status: status });\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND NOTHING WAS COMMITTED AFTER IT"
+	},
+	{
+		"label": "uci_text taking an import child that a signal killed for a success - a negated status is not a zero - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (status != 0)\n\t\treturn denied('importPackage', sprintf('uci import %s exited %d, so whatever it managed is left in /tmp/.uci', pkg, status),",
+		"replace": "\tif (status > 0)\n\t\treturn denied('importPackage', sprintf('uci import %s exited %d, so whatever it managed is left in /tmp/.uci', pkg, status),",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AN IMPORT CHILD KILLED BY A SIGNAL IS ok:false - a negated signal is not a zero"
+	},
+	{
+		"label": "uci_text reading a package back after a commit that never landed - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (!(type(landed) == 'object' && landed.ok === true))\n\t\treturn denied('importPackage', 'the ' + pkg + ' body was written into /tmp/.uci and the commit of it did not land',\n\t\t\t'commit-failed', { package: pkg, detail: (type(landed) == 'object') ? landed.reason : null });\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND THE PACKAGE WAS NOT RE-EXPORTED - a read-back of an uncommitted package agrees with itself"
+	},
+	{
+		"label": "uci_text committing somebody else's pending delta records as part of a restore - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (type(pending) == 'array' && length(pending))",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "A PACKAGE SOMEBODY ELSE HAS LEFT PENDING IS REFUSED, not swept into the restore"
+	},
+	{
+		"label": "uci_text refusing to restore a package that would not load - which is exactly the package a restore creates - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (type(pending) == 'array' && length(pending))",
+		"replace": "\tif (type(pending) != 'array' || length(pending))",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "BUT A PACKAGE THAT WOULD NOT LOAD AT ALL IS NOT PENDING - that is the package a restore creates"
+	},
+	{
+		"label": "uci_text importing a body that names a different package - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (other !== null)\n\t\treturn denied('importPackage', sprintf('the body handed to uci import %s declares %J, so importing it would rewrite that package instead', pkg, other),\n\t\t\t'wrong-package', { package: pkg, names: other });\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "and it never reached the shell"
+	},
+	{
+		"label": "uci_text knowing only the quoting uci export emits, so a hand-edited package line walks past - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tlet found = match(one, /^package[ \\t]+[\"']?([A-Za-z0-9_]+)/);",
+		"replace": "\tlet found = match(one, /^package[ \\t]+'?([A-Za-z0-9_]+)'?/);",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND THE PACKAGE IT NAMED IS READ OUT OF IT, not merely reported as unreadable"
+	},
+	{
+		"label": "uci_text skipping a package line no name can be read from instead of failing closed on it - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\treturn found ? found[1] : substr(one, 0, 60);",
+		"replace": "\treturn found ? found[1] : null;",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND IT NEVER REACHED THE SHELL EITHER - the read-back was armed to agree, so only the guard can be what refused"
+	},
+	{
+		"label": "uci_text reading only the FIRST line of a body for its package name, so two concatenated snapshots pass - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tfor (let line in split(text, '\\n')) {\n\t\tlet name = declares(line);",
+		"replace": "\tfor (let line in [ split(text, '\\n')[0] ]) {\n\t\tlet name = declares(line);",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "AND NOTHING WAS HANDED TO uci import FOR IT"
+	},
+	{
+		"label": "uci_text handing an empty body to uci import - reds api-uci-text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\tif (type(text) != 'string' || !length(trim(text)))\n\t\treturn denied('importPackage', 'a restore of ' + pkg + ' was asked for with no body to write',\n\t\t\t'empty-body', { package: pkg });\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-uci-text.uc",
+		"expect": "as an empty body, by name"
+	},
+	{
+		"label": "the api door taking any package name at all - a hand-edited meta.json turns a package name into a command - reds lib-packages",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc",
+		"find": "\treturn knownPackage(pkg);",
+		"replace": "\treturn true;",
+		"probe": "packages/ci/probes/lib-packages.uc",
+		"expect": "a name none of them should take is refused at the api door"
+	},
+	{
+		"label": "the model reading its own exported copy again, so one push grows the allowlist (O78) - reds lib-packages",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\treturn knownPackage(name);",
+		"replace": "\treturn (name in PACKAGES);",
+		"probe": "packages/ci/probes/lib-packages.uc",
+		"expect": "pushing into the model export does not make the name known there"
+	}
+]

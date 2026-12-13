@@ -1,0 +1,146 @@
+[
+	{
+		"label": "the no-state flush recognising no fence nobody names - the classifier still takes the stranded instance's catch-all, but its CLIENT rules stay, pointing addresses at a WAN table nothing maintains, because only a recognised fence makes that band this package's - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc",
+		"find": "\t\tif (held == null || held.unreachable !== true)\n\t\t\tcontinue;\n\n\t\tfences[key(one.pref)] = true;",
+		"replace": "\t\tcontinue;\n\n\t\tfences[key(one.pref)] = true;",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "and its client, which nothing in the file names"
+	},
+	{
+		"label": "a full flush that no longer takes client rules - an address this package seated keeps a rule into a WAN's table after the package is gone - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc",
+		"find": "const TAKEN = { client: true, local: true, hold: true, manual: true };",
+		"replace": "const TAKEN = { local: true, hold: true, manual: true };",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "and its client, which nothing in the file names"
+	},
+	{
+		"label": "the fences left for last never taken at all - every LAN stays fenced into an unreachable table after the uninstall - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc",
+		"find": "\tfor (let row in fences) {\n\t\tif (dropRule(row))\n\t\t\tremoved++;\n\t}",
+		"replace": "\tfor (let row in []) {\n\t\tif (dropRule(row))\n\t\t\tremoved++;\n\t}",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "a no-state full flush takes a stranded instance's catch-all off"
+	},
+	{
+		"label": "the catch-all tables never emptied - the unreachable default stays behind a rule that is gone, a blackhole for whatever falls that far - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc",
+		"find": "\tfor (let at in keys(empty))\n\t\truleset.removeUnreachableDefault",
+		"replace": "\tfor (let at in [])\n\t\truleset.removeUnreachableDefault",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "and the unreachable default its fence pointed into"
+	},
+	{
+		"label": "a full flush that takes strangers' rules too - the classifier's `foreign` is somebody else's routing, and netifd's own rules are foreign to a flush that has no interface list - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc",
+		"find": "const TAKEN = { client: true, local: true, hold: true, manual: true };",
+		"replace": "const TAKEN = { client: true, local: true, hold: true, manual: true, foreign: true };",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "a planted foreign rule is left exactly where it is"
+	},
+	{
+		"label": "a named flush that cannot use netifd's subnet - with no daemon state the second rung is the only one, and without it the flush answers ok and leaves the named instance's clients on the router, every rule in the band read as a sibling's - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc",
+		"find": "\tlet named = (list !== null) ? wans.lanCidr(list, instance.lan) : null;",
+		"replace": "\tlet named = null;",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "and takes home's client"
+	},
+	{
+		"label": "the daemon's full flush keeping its stranded book - an entry owed a flush for rules that are gone is retried on every later flush for ever - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc",
+		"find": "\t\tbook.stranded = {};\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "and the daemon clears the book it no longer needs"
+	},
+	{
+		"label": "reload forgetting to take a renumbered instance's rules off first - the old fence stays under the new one with nothing left that can name it - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reload.uc",
+		"find": "\t\tlet moved = flushCtl.flush({ instance: one.id });",
+		"replace": "\t\tlet moved = { ok: true };",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "a renumbered instance's old rules are gone once reload answers"
+	},
+	{
+		"label": "reload not remembering what it could not take off - a dropped instance's rules become unnameable by anything this package offers - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reload.uc",
+		"find": "\t\t\tflushCtl.strand(id, held.instance, held.lanCidr);\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "the reload could not take side off, so it is owed a flush"
+	},
+	{
+		"label": "bind no longer arming - a write on the closed arming list runs with no snapshot to fall back to under the policy that promises one - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\treturn withGuardAsync(guardFor(sent, arms), 'bind', () => write(sent), caller, done);",
+		"replace": "\treturn withGuardAsync('off', 'bind', () => write(sent), caller, done);",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "bind arms a guard under auto"
+	},
+	{
+		"label": "bind arming before the plan has refused - a typo costs bm.agent a snapshot and a live countdown, and the corrected call is refused because one is armed (O102) - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\tif (arms) {\n\t\tlet snap = cfg.snapshot();\n\t\tlet planned = planModel.plan(sent, context(sent, { snap: snap }));",
+		"replace": "\tif (false) {\n\t\tlet snap = cfg.snapshot();\n\t\tlet planned = planModel.plan(sent, context(sent, { snap: snap }));",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "a refused bind arms nothing"
+	},
+	{
+		"label": "an unbind of a name that is not there arming anyway (O102) - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\t\tif (!configuredBinding(id, cfg.snapshot()))",
+		"replace": "\t\tif (false)",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "an unbind naming nothing arms nothing"
+	},
+	{
+		"label": "an empty batch arming before its shape is refused (O102) - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_many.uc",
+		"find": "\tif (no)\n\t\treturn refusedBeforeGuard(no, null, done);\n\n\tlet arms = wouldArm(sent.guard);\n\n\treturn withGuardAsync(bindCtl.guardFor(sent, arms), 'bind_many'",
+		"replace": "\tlet arms = wouldArm(sent.guard);\n\n\treturn withGuardAsync(bindCtl.guardFor(sent, arms), 'bind_many'",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "an empty batch arms nothing"
+	},
+	{
+		"label": "an instance spec the findings refuse arming before it is refused (O102) - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc",
+		"find": "\t\tif (hasError(ready.findings)) {",
+		"replace": "\t\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "a refused instance_set arms nothing"
+	},
+	{
+		"label": "an instance delete naming nothing arming anyway (O102) - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc",
+		"find": "\t\tif (!findingsCtl.configuredInstance(id, cfg.snapshot())) {",
+		"replace": "\t\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "a delete naming nothing arms nothing"
+	},
+	{
+		"label": "settings_set no longer arming - the one T63 verb on the closed list switches the pools off with nothing to roll back to - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc",
+		"find": "\treturn withGuardAsync(sent.guard, 'settings_set', () => apply(sent), caller, done);",
+		"replace": "\treturn withGuardAsync('off', 'settings_set', () => apply(sent), caller, done);",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "settings_set arms"
+	},
+	{
+		"label": "settings_set arming before its own range check refuses (O102) - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc",
+		"find": "\tif (no)\n\t\treturn refusedBeforeGuard(no, { settings: previous }, done);\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "and arms nothing"
+	},
+	{
+		"label": "the door asking bm.agent over the asynchronous caller on a request it cannot hold open - the arm answer arrives after the handler has returned, and the write runs unguarded with a sentence nobody reads - reds wanbind/ctl_flush",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/router.uc",
+		"find": "\tfn(args, (answer) => {\n\t\theld = answer;\n\n\t\treturn answer;\n\t}, directCaller());",
+		"replace": "\tfn(args, (answer) => {\n\t\theld = answer;\n\n\t\treturn answer;\n\t}, deferredCaller());",
+		"probe": "packages/ci/probes/wanbind/ctl_flush.uc",
+		"expect": "bind arms a guard under auto"
+	}
+]

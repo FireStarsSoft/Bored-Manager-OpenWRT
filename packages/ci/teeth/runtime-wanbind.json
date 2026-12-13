@@ -1,0 +1,82 @@
+[
+	{
+		"label": "the daemon never wiring apiUbus.onLost, so a bus the ubus client itself lost is never told to the rejoin timer and bm.wanbind stays off the bus for ever once it is - reds runtime-wanbind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/daemon.uc",
+		"find": "\tapiUbus.onLost(rejoin.onLost);",
+		"replace": "\t// apiUbus.onLost(rejoin.onLost);",
+		"probe": "packages/ci/probes/runtime/wanbind_daemon.uc",
+		"expect": "and the running daemon put bm.wanbind back on the bus by itself"
+	},
+	{
+		"label": "the daemon dropping rejoin.markServed(), so the timer's own served flag starts false and the very next tick spends a re-serve attempt on a name nothing had let go of - reds runtime-wanbind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/daemon.uc",
+		"find": "\trejoin.markServed();\n\tnotice('published bm.wanbind, release ' + RELEASE);",
+		"replace": "\tnotice('published bm.wanbind, release ' + RELEASE);",
+		"probe": "packages/ci/probes/runtime/wanbind_daemon.uc",
+		"expect": "no re-serve was attempted for a loss that never touched served"
+	},
+	{
+		"label": "the P6 wire dropped from the boot, so a notify for an interface a direct binding names never pulls the reconcile pass forward and every early trigger the iface hotplug hook used to give is gone with it - reds runtime-wanbind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/daemon.uc",
+		"find": "\twansCtl.onFold(function(name, before, after) {\n\t\tif (triggers.shouldPass(name, before, after))\n\t\t\tpassCtl.soon('netifd');\n\t});",
+		"replace": "",
+		"probe": "packages/ci/probes/runtime/wanbind_daemon.uc",
+		"expect": "a notify for an interface a direct binding names arms the pass coalescer"
+	},
+	{
+		"label": "wansCtl.attachApi() dropped from the boot, so ctl/wans's own subscription bookkeeping never resets between two different boots in the same process and a later boot reads itself already subscribed before it ever asked netifd anything - reds runtime-wanbind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/daemon.uc",
+		"find": "\twansCtl.attachApi();",
+		"replace": "\t// wansCtl.attachApi();",
+		"probe": "packages/ci/probes/runtime/wanbind_daemon.uc",
+		"expect": "and bm.wanbind answers layout with the router's own interfaces, not the no-bus refusal attachApi() alone prevents"
+	},
+	{
+		"label": "the compatibility refusal answering 1 instead of 0, so procd's unlimited respawn turns a correct refusal into a crash loop it was written to avoid - reds runtime-wanbind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/daemon.uc",
+		"find": "\tif (!compat.ok) {\n\t\terr(compat.reason);\n\n\t\treturn 0;\n\t}",
+		"replace": "\tif (!compat.ok) {\n\t\terr(compat.reason);\n\n\t\treturn 1;\n\t}",
+		"probe": "packages/ci/probes/runtime/wanbind_daemon.uc",
+		"expect": "data written by a newer build refuses the boot"
+	},
+	{
+		"label": "the rejoin timer's serve test inverted, so a re-serve that actually landed is logged and treated as the failure and one that never happened is credited as the recovery - reds runtime-wanbind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/rejoin.uc",
+		"find": "\t\t\tif (handle !== null) {",
+		"replace": "\t\t\tif (handle === null) {",
+		"probe": "packages/ci/probes/runtime/wanbind_daemon.uc",
+		"expect": "and it says so on the log, once"
+	},
+	{
+		"label": "the rejoin timer's cancel condition losing its served half, so a rival still holding bm.wanbind's name the instant netifd answers again silences the timer for ever and nothing ever tries to win the name back - reds runtime-wanbind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/rejoin.uc",
+		"find": "\t\tif (served && subscribed && timer !== null) {",
+		"replace": "\t\tif (subscribed && timer !== null) {",
+		"probe": "packages/ci/probes/runtime/wanbind_daemon.uc",
+		"expect": "served again once the rival let go"
+	},
+	{
+		"label": "onLost not clearing subscribed, so a lost ubus client is read as still holding a live netifd subscription and the tick never re-asks wansCtl.begin() - the WAN facts store stays stuck at read:false long after the daemon looks recovered - reds runtime-wanbind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/rejoin.uc",
+		"find": "\tonLost = function(where) {\n\t\tstoreLost();\n\t\tserved = false;\n\t\tsubscribed = false;\n\t\tserveFailLogged = false;\n\t\tarm();\n\t};",
+		"replace": "\tonLost = function(where) {\n\t\tstoreLost();\n\t\tserved = false;\n\t\tserveFailLogged = false;\n\t\tarm();\n\t};",
+		"probe": "packages/ci/probes/runtime/wanbind_daemon.uc",
+		"expect": "and the WAN facts are read whole again too"
+	},
+	{
+		"label": "onRemove's own declaration moved below tick()'s text, so ucode's no-hoist rule leaves tick()'s own read of it undeclared - every tick raises, bm.api.loop.rearming's own try/catch swallows it, and the timer spins for ever without ever subscribing to anything - reds runtime-wanbind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/rejoin.uc",
+		"find": "\tlet tick = null;\n\tlet arm = null;\n\tlet onRemove = null;\n\tlet onLost = null;\n\n\ttick = function() {\n\t\tif (!served) {\n\t\t\tlet handle = (serve !== null) ? serve() : null;\n\n\t\t\tif (handle !== null) {\n\t\t\t\tserved = true;\n\t\t\t\tserveFailLogged = false;\n\t\t\t\tnotice('runtime: bm.wanbind re-served after the connection to ubusd came back');\n\t\t\t}\n\t\t\telse if (!serveFailLogged) {\n\t\t\t\terr('runtime: bm.wanbind could not be re-served - the name is still held; the rejoin timer keeps trying');\n\t\t\t\tserveFailLogged = true;\n\t\t\t}\n\t\t}\n\n\t\tif (!subscribed) {\n\t\t\tlet began = storeBegin(onRemove);\n\n\t\t\tif (began.subscribed === true)\n\t\t\t\tsubscribed = true;\n\t\t}\n\n\t\tif (served && subscribed && timer !== null) {\n\t\t\ttimer.cancel();\n\t\t\ttimer = null;\n\t\t}\n\t};\n\n",
+		"replace": "\tlet tick = null;\n\tlet arm = null;\n\tlet onLost = null;\n\n\ttick = function() {\n\t\tif (!served) {\n\t\t\tlet handle = (serve !== null) ? serve() : null;\n\n\t\t\tif (handle !== null) {\n\t\t\t\tserved = true;\n\t\t\t\tserveFailLogged = false;\n\t\t\t\tnotice('runtime: bm.wanbind re-served after the connection to ubusd came back');\n\t\t\t}\n\t\t\telse if (!serveFailLogged) {\n\t\t\t\terr('runtime: bm.wanbind could not be re-served - the name is still held; the rejoin timer keeps trying');\n\t\t\t\tserveFailLogged = true;\n\t\t\t}\n\t\t}\n\n\t\tif (!subscribed) {\n\t\t\tlet began = storeBegin(onRemove);\n\n\t\t\tif (began.subscribed === true)\n\t\t\t\tsubscribed = true;\n\t\t}\n\n\t\tif (served && subscribed && timer !== null) {\n\t\t\ttimer.cancel();\n\t\t\ttimer = null;\n\t\t}\n\t};\n\n\tlet onRemove = null;\n\n",
+		"probe": "packages/ci/probes/runtime/wanbind_daemon.uc",
+		"expect": "the rejoin tick re-subscribed once the object was back"
+	},
+	{
+		"label": "prefix('bm-wanbind') dropped from the top of main(), so every line this daemon logs stays tagged bm-agent and logread -e bm-wanbind finds none of them - reds runtime-wanbind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/daemon.uc",
+		"find": "\tprefix('bm-wanbind');",
+		"replace": "",
+		"probe": "packages/ci/probes/runtime/wanbind_daemon.uc",
+		"expect": "and the banner line carries bm-wanbind's own tag"
+	}
+]

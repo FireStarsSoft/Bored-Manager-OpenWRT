@@ -1,0 +1,154 @@
+[
+	{
+		"label": "has() answering false for a tool list nobody read - an unread PATH reported as four missing base tools - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\tif (type(tools) != 'array')\n\t\treturn null;",
+		"replace": "\tif (type(tools) != 'array')\n\t\treturn false;",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "a tool list nobody read is unknown, not missing"
+	},
+	{
+		"label": "the core-tool gate reading null as absent - a router that could not be asked is told its base system is gone - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\t\t\tif (has(f.tools, name) === false)",
+		"replace": "\t\t\tif (!has(f.tools, name))",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "and a tool nobody looked for blocks nothing"
+	},
+	{
+		"label": "the OpenWRT blocker firing on anything that is not true - a router that never said what it runs is told nothing about it can be trusted - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\tif (f.isOpenwrt === false)\n\t\tproblem = NOT_OPENWRT;",
+		"replace": "\tif (f.isOpenwrt !== true)\n\t\tproblem = NOT_OPENWRT;",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "and nothing is claimed to stop it"
+	},
+	{
+		"label": "the apk blocker firing on a package database nobody could open - a working 25.12 router refused outright because one read failed - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\tif (!length(problem) && pkgDb.apk === false) {",
+		"replace": "\tif (!length(problem) && pkgDb.apk !== true) {",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "and a database nobody read does not block"
+	},
+	{
+		"label": "an unreachable netlink read as a kernel with no policy routing - the router is told its firmware cannot do WAN binding on the strength of one refused socket - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "'Policy routing (numeric tables)', 'unknown',",
+		"replace": "'Policy routing (numeric tables)', 'bad',",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "netlink unreached is unknown, not bad"
+	},
+	{
+		"label": "the capability test widened from 'the kernel answered' to 'the fact is not null' - a policyRouting value no controller can produce is then read as the capability being PRESENT, which is the one direction this row must never fail in (O92) - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\tif (facts.policyRouting === true) {",
+		"replace": "\tif (facts.policyRouting !== null) {",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "and it is never read as the capability being present"
+	},
+	{
+		"label": "missingGroups offering a group whose capability is null - a router nobody could ask is sent to install ppp, ppp-mod-pppoe and kmod-pppoe it may already have - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\t\tif (answer === true || answer === null)\n\t\t\tcontinue;",
+		"replace": "\t\tif (answer === true)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "a fact object with no facts offers nothing"
+	},
+	{
+		"label": "any uid at all read as root - a login that cannot install anything is told it can, and the apk add is refused at the router instead - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\telse if (f.uid == 0) {",
+		"replace": "\telse if (f.uid >= 0) {",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "a login that is not root warns"
+	},
+	{
+		"label": "a bad row no longer raising attention - a router whose firewall4 is missing reads as ready and every rule this daemon writes goes nowhere - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\telse if (bad || unread || length(groups))\n\t\tstate = 'attention';",
+		"replace": "\telse if (unread || length(groups))\n\t\tstate = 'attention';",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "a bad row and nothing else still asks for attention"
+	},
+	{
+		"label": "a pending install no longer raising attention - a router with no dnsmasq reads as ready and its device table stays empty with nothing said - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\telse if (bad || unread || length(groups))\n\t\tstate = 'attention';",
+		"replace": "\telse if (bad || unread)\n\t\tstate = 'attention';",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "a router with gaps needs attention"
+	},
+	{
+		"label": "the core tool list one tool short - a router with no ip is never blocked by it and every route write fails later instead - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "export const CORE_TOOLS = [ 'ubus', 'uci', 'ip', 'netifd' ];",
+		"replace": "export const CORE_TOOLS = [ 'ubus', 'uci', 'netifd' ];",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "four tools a router has to have"
+	},
+	{
+		"label": "the warn threshold made inclusive - 2048 KB, the figure the install gate calls enough room, is warned about on this page - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\tif (freeKb < SPACE_WARN_KB) {",
+		"replace": "\tif (freeKb <= SPACE_WARN_KB) {",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "2048 KB is enough room"
+	},
+	{
+		"label": "free space no longer harder when an install is pending - 511 KB with a package still to add warns instead of refusing, and the apk add runs out of room part way - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\t\treturn row('install', 'space', 'Free space', needed ? 'bad' : 'warn',",
+		"replace": "\t\treturn row('install', 'space', 'Free space', 'warn',",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "too little room with something to install is bad"
+	},
+	{
+		"label": "oldRelease refusing the first release it is tested on - every 25.12 router carries an untested-build warning it does not deserve - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\treturn found.minor < MIN_RELEASE_MINOR;",
+		"replace": "\treturn found.minor <= MIN_RELEASE_MINOR;",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "25.12 is the first that is not old"
+	},
+	{
+		"label": "a build with no release number counted as old - the snapshot refusal the comment above releaseNumber exists to forbid, warning every SNAPSHOT and r28417 router - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\tif (found == null)\n\t\treturn false;",
+		"replace": "\tif (found == null)\n\t\treturn true;",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "a snapshot is not old, it is unnumbered"
+	},
+	{
+		"label": "the dead ip-full offer put back on the policy-routing row - a router whose netlink could not be read is sent to install a package that changes nothing about it, which is the offer R21 retired (O92 left this row as the only one that can carry it) - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "`ip` binary is installed.',\n\t\t'');",
+		"replace": "`ip` binary is installed.',\n\t\t'ipfull');",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "and still offers no package"
+	},
+	{
+		"label": "the optional guard dropped from missingGroups - a VLAN-only router without kmod-macvlan is reported as unfinished and never reaches ready - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\t\tif (one.optional === true)\n\t\t\tcontinue;\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "but an optional group is never missing"
+	},
+	{
+		"label": "an unknown row no longer raising attention - a router that answered not one question comes back ready, which is the app's own shipped defect in the same shape - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\telse if (bad || unread || length(groups))\n\t\tstate = 'attention';",
+		"replace": "\telse if (bad || length(groups))\n\t\tstate = 'attention';",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "which is not ready, because nothing was read"
+	},
+	{
+		"label": "a definitively absent pppd read as unknown because another part is - the row names a fault the install list beside it refuses to fix - reds agent/readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc",
+		"find": "\tif (pppd === false || ppp.plugin === false || ppp.kmod === false)\n\t\tstack = false;",
+		"replace": "\tif (pppd === false && ppp.plugin === false && ppp.kmod === false)\n\t\tstack = false;",
+		"probe": "packages/ci/probes/agent/readiness.uc",
+		"expect": "pppd absent, the kernel unread, the group offered"
+	}
+]

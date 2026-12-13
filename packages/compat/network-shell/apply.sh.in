@@ -1,0 +1,68 @@
+#!/bin/sh
+# The operator must verify the signed manifest and this file before execution.
+# No service restart or APK ownership change is performed by this tool.
+set -eu
+if [ "$#" -lt 1 ] || [ "$#" -gt 2 ]; then echo 'expected action and optional trusted-key-directory' >&2; exit 2; fi
+action=$1
+case "$action" in check|apply|rollback) ;; *) echo 'usage: sh apply-network-backport.sh check|apply|rollback [trusted-key-directory]' >&2; exit 2;; esac
+keys=@KEYS@
+if [ "$#" -gt 1 ]; then keys=$2; fi
+cd "$(dirname "$0")"
+manifest=bm-network-backport.json
+trusted=0
+for key in "$keys"/*.pub; do
+    [ -f "$key" ] || continue
+    if usign -V -p "$key" -m "$manifest" -x "$manifest.sig"; then trusted=1; break; fi
+done
+[ "$trusted" = 1 ] || { echo 'No trusted key verifies the manifest' >&2; exit 3; }
+get() { jsonfilter -i "$manifest" -e "$1"; }
+[ "$(get '@.schema')" = 1 ]
+[ "$(get '@.id')" = '@ID@' ]
+[ "$(get '@.portable')" = false ]
+[ "$(get '@.owner')" = '@OWNER@' ]
+[ "$(get '@.path')" = /lib/functions/network.sh ]
+[ "$(get '@.firmware.version')" = '@VERSION@' ]
+[ "$(get '@.firmware.revision')" = '@REVISION@' ]
+[ "$(get '@.firmware.target')" = '@TARGET@' ]
+[ "$(get '@.firmware.architecture')" = '@ARCH@' ]
+[ "$(get '@.originalSha256')" = '@ORIGINAL@' ]
+[ "$(get '@.patchedSha256')" = '@PATCHED@' ]
+for file in original.sh patched.sh apply-network-backport.sh; do
+    [ -f "$file" ] && [ ! -L "$file" ]
+    expected="$(get "@.files['$file'].sha256")"
+    case "$expected" in *[!0-9a-f]*|'') exit 3;; esac
+    [ "$(printf '%s' "$expected" | wc -c)" = 64 ]
+    printf '%s  %s\n' "$expected" "$file" | sha256sum -c -
+done
+[ "$(sha256sum original.sh | cut -d ' ' -f 1)" = '@ORIGINAL@' ]
+[ "$(sha256sum patched.sh | cut -d ' ' -f 1)" = '@PATCHED@' ]
+board="$(ubus call system board)"
+[ "$(printf '%s' "$board" | jsonfilter -e '@.release.version')" = '@VERSION@' ]
+[ "$(printf '%s' "$board" | jsonfilter -e '@.release.revision')" = '@REVISION@' ]
+[ "$(printf '%s' "$board" | jsonfilter -e '@.release.target')" = '@TARGET@' ]
+[ "$(apk --print-arch)" = '@ARCH@' ]
+file=/lib/functions/network.sh
+[ ! -L "$file" ] && [ -f "$file" ]
+[ "$(apk info -W "$file")" = "$file is owned by @OWNER@" ]
+current="$(sha256sum "$file" | cut -d ' ' -f 1)"
+case "$current" in @ORIGINAL@|@PATCHED@) ;; *) echo 'Unknown network.sh; refusing replacement' >&2; exit 4;; esac
+if [ "$action" = check ]; then printf 'Compatible network.sh: %s\n' "$current"; exit 0; fi
+[ "$(id -u)" = 0 ]
+# Serialise this operation; compare the source again immediately before rename.
+exec 9>/var/lock/bm-network-backport.lock
+flock -n 9
+from='@ORIGINAL@'; to='@PATCHED@'; payload=patched.sh
+if [ "$action" = rollback ]; then from='@PATCHED@'; to='@ORIGINAL@'; payload=original.sh; fi
+[ "$current" != "$to" ] || { echo 'Already at requested network.sh'; exit 0; }
+[ "$current" = "$from" ]
+stage="$(mktemp /lib/functions/.bm-network.XXXXXX)"
+trap 'rm -f "$stage"' EXIT
+trap 'exit 1' HUP INT TERM
+cp -p "$file" "$stage"
+cat "$payload" > "$stage"
+[ "$(sha256sum "$stage" | cut -d ' ' -f 1)" = "$to" ]
+sh -n "$stage"
+[ ! -L "$file" ] && [ "$(sha256sum "$file" | cut -d ' ' -f 1)" = "$from" ]
+mv -f "$stage" "$file"
+trap - EXIT HUP INT TERM
+printf 'Installed network.sh %s; verify and restart affected services in maintenance.\n' "$to"

@@ -1,0 +1,210 @@
+/*
+ * The router UI's design tokens - the one file under packages/bm-ui/src/ that
+ * may name a colour (scripts/check-layering.mjs refuses one anywhere else).
+ * Every value is packages/bm-ui/design-tokens.json §3's, light under :root and
+ * dark under .dark, and `npm run ui:check` (check 6) holds the two files to
+ * each other both ways: a token changed here and not there is a red gate.
+ * The values are the desktop app's own (BoredManager-Main/src/styles.css at
+ * app 0.7.0), so the two surfaces repaint together; the three `*-text` tokens
+ * and `--overlay` are this package's additions, and two dark foregrounds differ
+ * from the app's for contrast (design-tokens.json §3.2 says why).
+ */
+
+/* The theme is a class on <html>, chosen from prefers-color-scheme on a first
+   visit and remembered (src/app/theme.ts) - the app's own mechanism. */
+@custom-variant dark (&:is(.dark *));
+
+:root {
+  --background: #f6f8fa;
+  --foreground: #0d1520;
+  --card: #ffffff;
+  --card-foreground: #0d1520;
+  --popover: #ffffff;
+  --popover-foreground: #0d1520;
+  --muted: #eef1f6;
+  --muted-foreground: #5a6a7d;
+  --secondary: #e8edf3;
+  --secondary-foreground: #0d1520;
+  --accent: #e8edf3;
+  --accent-foreground: #0d1520;
+  --border: #d8e0e9;
+  --input: #cbd5e1;
+  --field: #ffffff;
+  --ring: #1d6ae5;
+  --overlay: #0d1520;
+
+  --primary: #1d6ae5;
+  --primary-foreground: #ffffff;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --success: #059669;
+  --success-foreground: #ffffff;
+  --warning: #b45309;
+  --warning-foreground: #ffffff;
+  --ok-text: #047857;
+  --warn-text: #92400e;
+  --bad-text: #b91c1c;
+
+  --metric-download: #059669;
+  --metric-upload: #ea580c;
+  --metric-net: #db2777;
+  --metric-cpu: #0284c7;
+  --metric-mem: #7c3aed;
+  --metric-disk: #b45309;
+  --metric-gpu: #4d7c0f;
+
+  --sidebar: #eef1f6;
+  --sidebar-foreground: #0d1520;
+  --sidebar-primary: #1d6ae5;
+  --sidebar-accent: #e0e7ef;
+  --sidebar-border: #d8e0e9;
+  --scrollbar-thumb: #c2ccd8;
+  --scrollbar-thumb-hover: #9aa9ba;
+
+  --chart-1: var(--metric-cpu);
+  --chart-2: var(--metric-mem);
+  --chart-3: var(--metric-net);
+  --chart-4: var(--metric-disk);
+  --chart-5: var(--metric-gpu);
+
+  --radius: 0.5rem;
+}
+
+.dark {
+  --background: #0b0f14;
+  --foreground: #e6edf3;
+  --card: #121923;
+  --card-foreground: #e6edf3;
+  --popover: #121923;
+  --popover-foreground: #e6edf3;
+  --muted: #16202d;
+  --muted-foreground: #8b98a9;
+  --secondary: #16202d;
+  --secondary-foreground: #e6edf3;
+  --accent: #16202d;
+  --accent-foreground: #e6edf3;
+  --border: #1f2b3a;
+  --input: #1f2b3a;
+  --field: #0c121b;
+  --ring: #3b82f6;
+  --overlay: #000000;
+
+  --primary: #3b82f6;
+  --primary-foreground: #0b0f14;
+  --destructive: #f87171;
+  --destructive-foreground: #0b0f14;
+  --success: #34d399;
+  --success-foreground: #06251b;
+  --warning: #fbbf24;
+  --warning-foreground: #2a1c00;
+  --ok-text: #34d399;
+  --warn-text: #fbbf24;
+  --bad-text: #f87171;
+
+  --metric-download: #34d399;
+  --metric-upload: #f97316;
+  --metric-net: #f472b6;
+  --metric-cpu: #38bdf8;
+  --metric-mem: #a78bfa;
+  --metric-disk: #fb923c;
+  --metric-gpu: #76b900;
+
+  --sidebar: #0f141b;
+  --sidebar-foreground: #e6edf3;
+  --sidebar-primary: #3b82f6;
+  --sidebar-accent: #16202d;
+  --sidebar-border: #1f2b3a;
+  --scrollbar-thumb: #2a3a4e;
+  --scrollbar-thumb-hover: #4d6884;
+}
+
+/*
+ * `inline` so every utility resolves to the custom property itself rather than
+ * to its build-time value - which is what lets .dark repaint the page without a
+ * second copy of every class (the app's styles.css does the same).
+ */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-field: var(--field);
+  --color-ring: var(--ring);
+  --color-overlay: var(--overlay);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-ok-text: var(--ok-text);
+  --color-warn-text: var(--warn-text);
+  --color-bad-text: var(--bad-text);
+
+  --color-metric-download: var(--metric-download);
+  --color-metric-upload: var(--metric-upload);
+  --color-metric-net: var(--metric-net);
+  --color-metric-cpu: var(--metric-cpu);
+  --color-metric-mem: var(--metric-mem);
+  --color-metric-disk: var(--metric-disk);
+  --color-metric-gpu: var(--metric-gpu);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-border: var(--sidebar-border);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/*
+ * design-tokens.json §4's type: the system stacks (no web font - the router's LAN may
+ * have no way out) and the scale, in rem at the 14 px medium root, so the
+ * three densities scale it together. Titles and figures sit at 1.25, body at
+ * 1.5. §3.5's one shadow, on floating surfaces only: `shadow-md`/`shadow-lg`
+ * are what the copied menus and dialogs ask for; panels carry a border.
+ */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
+
+  --text-xs: 0.786rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.857rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1rem;
+  --text-base--line-height: 1.5;
+  --text-lg: 1.143rem;
+  --text-lg--line-height: 1.25;
+  --text-xl: 1.429rem;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 1.714rem;
+  --text-2xl--line-height: 1.25;
+  --text-3xl: 2.143rem;
+  --text-3xl--line-height: 1.25;
+
+  --shadow-md: 0 8px 24px rgb(0 0 0 / 0.18);
+  --shadow-lg: 0 8px 24px rgb(0 0 0 / 0.18);
+}

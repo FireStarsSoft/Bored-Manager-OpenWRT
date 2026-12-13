@@ -1,0 +1,290 @@
+[
+ {
+  "label": "a cleared error slot read as a failure - every answered call becomes a refusal - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\t\tcode = 0;",
+  "replace": "\t\tcode = STATUS_UNKNOWN_ERROR;",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "a call that worked is ok"
+ },
+ {
+  "label": "the deferred marker returned to the bus instead of consumed - the request is answered, not left open - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "out.deferred === true",
+  "replace": "out.deferred === false",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "AND THE WRAPPER RETURNED NOTHING - the request is left open, not answered"
+ },
+ {
+  "label": "the settle hook never picked up off opts - the busy latch is never cleared - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tlet settle = (type(opts) == 'object' && type(opts.settle) == 'function') ? opts.settle : null;",
+  "replace": "\tlet settle = null;",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "and settle() ran after it"
+ },
+ {
+  "label": "the reply callback's raise reported the wrong way round - the U2 throw goes unlogged - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": ") })) === RAISED)",
+  "replace": ") })) !== RAISED)",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "THE THROW WAS LOGGED, not erased the way uc_vm_call would erase it"
+ },
+ {
+  "label": "onLost unlatched - fifty calls into a dead bus report fifty losses - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tif (!live)",
+  "replace": "\tif (false)",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "a second call reports no second loss - the daemon reconnects, it does not exit"
+ },
+ {
+  "label": "patterns not defaulted to [object] - a new_obj_cb build never re-attaches - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "let pats = (type(patterns) == 'array' && length(patterns) > 0) ? patterns : [ object ];",
+  "replace": "let pats = (type(patterns) == 'array' && length(patterns) > 0) ? patterns : [ 'nothing' ];",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "and patterns default to [object] so a new_obj_cb build can re-attach"
+ },
+ {
+  "label": "ubus_rpc_session handed straight to the handler - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "if (key != 'ubus_rpc_session')",
+  "replace": "if (key != 'nothing_at_all')",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "AND NEVER SEES ubus_rpc_session ITSELF"
+ },
+ {
+  "label": "the handler called outside the fence - an exception crosses the boundary the way it would end uloop - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "let out = attempt(() => def.call(inbound(request)));",
+  "replace": "let out = def.call(inbound(request));",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "a throwing handler still answers the caller"
+ },
+ {
+  "label": "an empty reply read as a failure - wans.uc:155-161's mistake put back - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "return (code == 0) ? cleared({ ok: true, data: data })",
+  "replace": "return (code == 0 && data !== null) ? cleared({ ok: true, data: data })",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "A NULL REPLY WITH NO ERROR IS A SUCCESS"
+ },
+ {
+  "label": "subscribe never attaching to its object - api/uci hears no config.change - reds the api/uci wiring",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\t\treturn attempt(() => sub.subscribe(object)) === true;",
+  "replace": "\t\treturn true;",
+  "probe": "packages/ci/probes/api/ubus_uci.uc",
+  "expect": "CONFIG.CHANGE ON THIS PACKAGE INVALIDATES THE CACHE"
+ },
+ {
+  "label": "event() answering the wrong way round - api/uci.commit believes nothing was emitted - reds the api/uci wiring",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tif (attempt(() => c.event(kind, objectOr(data))) === true)",
+  "replace": "\tif (attempt(() => c.event(kind, objectOr(data))) !== true)",
+  "probe": "packages/ci/probes/api/ubus_uci.uc",
+  "expect": "the event goes out through api/ubus.event"
+ },
+ {
+  "label": "listen() never registering - api/uci never hears another daemon's commit - reds the api/uci wiring",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tlet handle = orNull(attempt(() => c.listener(pattern, fenced('listen(' + pattern + ') callback', cb))));",
+  "replace": "\tlet handle = null;",
+  "probe": "packages/ci/probes/api/ubus_uci.uc",
+  "expect": "and listened THROUGH api/ubus.listen"
+ },
+ {
+  "label": "the per-timeout connection cap raised - a process opens a connection per timeout it names - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "const MAX_CONNS = 4;",
+  "replace": "const MAX_CONNS = 40;",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "and no more than four - a fifth rides the main one"
+ },
+ {
+  "label": "timeoutSec ignored - every call rides the default connection - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\treturn (type(want) == 'int' && want >= 1 && want <= 300) ? want : mainSec;",
+  "replace": "\treturn mainSec;",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "a call asking a different timeout rides its own connection"
+ },
+ {
+  "label": "serve() not declaring ubus_rpc_session - every LuCI call to a bm object is refused with status 2 before the handler runs, the defect fixed on hardware at agent.uc:127 - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tout.ubus_rpc_session = '';",
+  "replace": "\tout.nothing_at_all = '';",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "A CALL CARRYING ubus_rpc_session IS ANSWERED, not refused with status 2"
+ },
+ {
+  "label": "serve() editing the caller's own method table instead of copying it - a shared generated table grows a key its author never wrote - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\t\targs: template(def.args),",
+  "replace": "\t\targs: (def.args.ubus_rpc_session = '') || def.args,",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "and the caller's own table was not edited on the way past - serve copies it"
+ },
+ {
+  "label": "defer() handing back the marker without checking the request actually deferred - the C finishes it NO_DATA while the handler waits to reply - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tif (attempt(() => raw.defer()) !== true) {",
+  "replace": "\tif (attempt(() => raw.defer()) === RAISED) {",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "a request whose defer() answers null gets NO marker"
+ },
+ {
+  "label": "reply() dropping the rcode - the one channel a bm handler has for a ubus status goes nowhere - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\t\t: attempt(() => raw.reply(objectOr(value), rcode));",
+  "replace": "\t\t: attempt(() => raw.reply(objectOr(value)));",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "AND IT REACHES THE REQUEST'S OWN rcode"
+ },
+ {
+  "label": "a negative rcode passed through - the C sets more and leaves the request open for a reply nothing sends - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tif (rcode != null && (type(rcode) != 'int' || rcode < 0))",
+  "replace": "\tif (rcode != null && type(rcode) != 'int')",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "a negative status is refused before the C can leave the request open"
+ },
+ {
+  "label": "a non-object args coerced instead of refused - a caller bug becomes a successful zero-argument write - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\treturn (args == null) ? {} : ((type(args) == 'object') ? args : null);",
+  "replace": "\treturn objectOr(args);",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "with the status the C would have given it"
+ },
+ {
+  "label": "callAsync refusing bad args without going through wrapped - the caller's busy latch stays set for the life of the process - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\t\twrapped(STATUS_INVALID_ARGUMENT, null);",
+  "replace": "\t\tnull;",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "callAsync refuses one too"
+ },
+ {
+  "label": "settle skipped on a failed deferred call - the busy latch is cleared only when the call worked - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\t\tif (settle !== null && attempt(settle) === RAISED)",
+  "replace": "\t\tif (code == 0 && settle !== null && attempt(settle) === RAISED)",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "THROUGH THE CALLBACK, so a busy latch is still cleared"
+ },
+ {
+  "label": "the connection epoch not bumped on a loss - resubscribe() reaches into a struct ubus_context free_connection has already freed - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tepoch++;\n\tcounts.lost++;",
+  "replace": "\tcounts.lost++;",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "RESUBSCRIBE ON A HANDLE FROM BEFORE THE LOSS IS REFUSED"
+ },
+ {
+  "label": "subscribe() registering with no callbacks at all - fenced() hides the C's own guard, so the subscription answers nothing forever - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tif (type(onNotify) != 'function' && type(onRemove) != 'function') {",
+  "replace": "\tif (false) {",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "A SUBSCRIPTION WITH NO CALLBACKS AT ALL IS REFUSED HERE"
+ },
+ {
+  "label": "connect() claiming a connection it never got - every runtime/daemon bootstrap branches on that boolean - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\treturn (connFor(mainSec) !== null);",
+  "replace": "\tconnFor(mainSec);\n\n\treturn true;",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "connect() on a severed bus says so rather than claiming a connection"
+ },
+ {
+  "label": "event() answering true with no connection - api/uci.commit records an emit that never left the process - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tif (c === null)\n\t\treturn false;\n\n\tif (attempt(() => c.event(kind, objectOr(data))) === true)",
+  "replace": "\tif (c === null)\n\t\treturn true;\n\n\tif (attempt(() => c.event(kind, objectOr(data))) === true)",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "event() on a severed bus answers false, which is what api/uci.commit reads"
+ },
+ {
+  "label": "has() reading a status it cannot interpret as a plain no - the bus not saying becomes the bus saying nobody - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\treturn (failedOn(c, 'has ' + object) == STATUS_NOT_FOUND) ? false : null;",
+  "replace": "\treturn (failedOn(c, 'has ' + object) == STATUS_NOT_FOUND) ? false : false;",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "AND ANY OTHER STATUS IS null - the bus did not say, which is not \"no\""
+ },
+ {
+  "label": "the REASON fallback removed - a status this table does not carry has no sentence at all in a log line - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\treturn exists(REASON, key) ? REASON[key] : ('ubus status ' + key);",
+  "replace": "\treturn exists(REASON, key) ? REASON[key] : '';",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "a status with no sentence still reads as one"
+ },
+ {
+  "label": "the build-dependent statuses missing from REASON - 11, 12 and 13 read as bare numbers on any current libubus - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\t'11': 'the router ran out of memory',",
+  "replace": "\t'110': 'the router ran out of memory',",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "status 11 reads as a sentence on a build that has it"
+ },
+ {
+  "label": "the deferred marker matched loosely - a handler answering deferred:false is swallowed and its caller gets NO_DATA - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\t\t\tif (type(out) == 'object' && out.deferred === true)",
+  "replace": "\t\t\tif (type(out) == 'object' && exists(out, 'deferred'))",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "A REPLY CARRYING deferred:false IS STILL SENT"
+ },
+ {
+  "label": "serve() publishing whatever it is handed - a name that is not a string reaches the C module - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tif (type(name) != 'string' || type(table) != 'object') {",
+  "replace": "\tif (false) {",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "a name that is not a string is refused"
+ },
+ {
+  "label": "the timeout ceiling removed - an absurd timeoutSec opens a connection of its own against the four-connection cap - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\treturn (type(want) == 'int' && want >= 1 && want <= 300) ? want : mainSec;",
+  "replace": "\treturn (type(want) == 'int' && want >= 1) ? want : mainSec;",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "still one connection"
+ },
+ {
+  "label": "the fake running a served handler before checking the policy - 'refused whole before the handler' becomes 'refused, eventually' - reds api/ubus",
+  "file": "packages/ci/fakes/ubus.uc",
+  "find": "\tif (!argsOk(m.args, given)) {\n\t\tsetErr(STATUS_INVALID_ARGUMENT, 'Invalid arguments');\n\t\treturn null;\n\t}\n\n\tcalls++;\n\n\tlet res = m.call({ args: given, info: callInfo(object, obj, method) });",
+  "replace": "\tcalls++;\n\n\tlet res = m.call({ args: given, info: callInfo(object, obj, method) });\n\n\tif (!argsOk(m.args, given)) {\n\t\tsetErr(STATUS_INVALID_ARGUMENT, 'Invalid arguments');\n\t\treturn null;\n\t}",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "AND THE HANDLER NEVER RAN - the whole call is refused before it"
+ },
+ {
+  "label": "the fake telling every subscriber on the bus that one object went away - onRemove stops meaning this object - reds api/ubus",
+  "file": "packages/ci/fakes/ubus.uc",
+  "find": "\tlet subs = obj.subscribers;",
+  "replace": "\tlet subs = allSubscribers;",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "AND ONLY THIS OBJECT'S SUBSCRIBER HEARD IT - the service one did not"
+ },
+ {
+  "label": "rawOf's scalar guard removed - defer() on an int raises out of the api layer instead of refusing - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tif (request == null || (kind != 'object' && kind != 'resource'))",
+  "replace": "\tif (request == null)",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "defer() on an integer is refused rather than raised through"
+ },
+ {
+  "label": "the same guard removed, read at the other door - reply() on a string raises rather than answering ok:false - reds api/ubus",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+  "find": "\tif (request == null || (kind != 'object' && kind != 'resource'))",
+  "replace": "\tif (request == null)",
+  "probe": "packages/ci/probes/api/ubus.uc",
+  "expect": "and reply() on a string answers a refusal rather than raising"
+ }
+]

@@ -1,0 +1,97 @@
+--- a/ubusd.c
++++ b/ubusd.c
+@@ -12,6 +12,7 @@
+  */
+ 
+ #include <sys/socket.h>
++#include <sys/mman.h>
+ #ifdef FreeBSD
+ #include <sys/param.h>
+ #endif
+@@ -19,6 +20,9 @@
+ #include "ubusd.h"
+ 
+ #define USES_EXTERNAL_BUFFER ~0U
++
++/* Release large transient messages without retaining allocator size classes. */
++#define UBUS_MSG_MMAP_THRESHOLD 2048U
+ 
+ static struct ubus_msg_buf *ubus_msg_ref(struct ubus_msg_buf *ub)
+ {
+@@ -39,14 +43,24 @@
+ struct ubus_msg_buf *ubus_msg_new(void *data, int len, bool shared)
+ {
+ 	struct ubus_msg_buf *ub;
+-	int buflen = sizeof(*ub);
+-
++	size_t buflen = sizeof(*ub);
++
++	if (len < 0)
++		return NULL;
+ 	if (!shared)
+-		buflen += len;
+-
+-	ub = calloc(1, buflen);
+-	if (!ub)
+-		return NULL;
++		buflen += (size_t) len;
++
++	if (buflen >= UBUS_MSG_MMAP_THRESHOLD) {
++		ub = mmap(NULL, buflen, PROT_READ | PROT_WRITE,
++			  MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
++		if (ub == MAP_FAILED)
++			return NULL;
++		ub->mapped_len = buflen;
++	} else {
++		ub = calloc(1, buflen);
++		if (!ub)
++			return NULL;
++	}
+ 
+ 	ub->fd = -1;
+ 
+@@ -72,7 +86,10 @@
+ 		if (ub->fd >= 0)
+ 			close(ub->fd);
+ 
+-		free(ub);
++		if (ub->mapped_len)
++			munmap(ub, ub->mapped_len);
++		else
++			free(ub);
+ 		break;
+ 	default:
+ 		ub->refcount--;
+--- a/ubusd.h
++++ b/ubusd.h
+@@ -35,6 +35,7 @@
+ 	struct blob_attr *data;
+ 	int fd;
+ 	int len;
++	size_t mapped_len; /* private backing length; zero for heap allocation */
+ };
+ 
+ struct ubus_msg_buf_list {
+--- a/ubusd_main.c
++++ b/ubusd_main.c
+@@ -20,11 +20,20 @@
+ 
+ #include "ubusd.h"
+ 
++static void ubus_client_cmd_free(struct ubus_client_cmd *cmd);
++
+ static void handle_client_disconnect(struct ubus_client *cl)
+ {
+ 	struct ubus_msg_buf_list *ubl, *ubl2;
++	struct ubus_client_cmd *cmd, *cmd2;
+ 	list_for_each_entry_safe(ubl, ubl2, &cl->tx_queue, list)
+ 		ubus_msg_list_free(ubl);
++
++	if (cl->pending_msg)
++		ubus_msg_free(cl->pending_msg);
++
++	list_for_each_entry_safe(cmd, cmd2, &cl->cmd_queue, list)
++		ubus_client_cmd_free(cmd);
+ 
+ 	ubusd_monitor_disconnect(cl);
+ 	ubusd_proto_free_client(cl);

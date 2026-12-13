@@ -6,13 +6,15 @@ import activate from '../../openwrt/main/index'
 import { ConfigStore } from '../../openwrt/main/config'
 import { FastSweep } from '../../openwrt/main/service'
 import { HostStore } from '../../openwrt/main/store'
-import type { OpenWrtOverview, OpenWrtSeriesPoint } from '../../openwrt/main/types'
+import type { OpenWrtSeriesPoint } from '../../openwrt/main/types'
 import type { DirectRow } from '../../openwrt/main/wanbind'
+import { agentOverview, fakeAgent, type AgentInterfaceRow } from '../helpers/agent'
 import { moduleHarness, sharedModuleConfig } from '../helpers/module-harness'
-import { BINDING_AGENT_INFO, isProbeCommand, routerProbeOutput } from '../helpers/router'
+import { BINDING_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
 import {
   assignment,
   binding,
+  bindingCapability,
   fakeWanbind,
   instanceConfig,
   instanceState,
@@ -355,39 +357,7 @@ describe('the create form table base', () => {
  * cache and a table that is empty for a reason none of these cases are about.
  */
 function probeAnswer(): ModuleExecResult {
-  return ok(routerProbeOutput({ agent: BINDING_AGENT_INFO }))
-}
-
-interface SweepShape {
-  dump?: string | null
-  leases?: string
-}
-
-function sweepOutput(shape: SweepShape = {}): string {
-  const { dump = null, leases = '' } = shape
-  return [
-    '===SYS===',
-    JSON.stringify({ uptime: 4_000, load: [0, 0, 0], memory: { total: 1_000, free: 400 } }),
-    '===DEV===',
-    '===POOL=== 0 0 0',
-    '===LEASES===',
-    leases,
-    '===RULES===',
-    '===RULESOK===',
-    '1',
-    ...(dump === null ? [] : ['===DUMP===', dump])
-  ].join('\n')
-}
-
-function lanIface(name: string, third: number): unknown {
-  return {
-    interface: name,
-    up: true,
-    pending: false,
-    proto: 'static',
-    device: `br-${name}`,
-    'ipv4-address': [{ address: `192.168.${third}.1`, mask: 24 }]
-  }
+  return ok(routerBootstrapOutput({ agent: BINDING_AGENT_INFO }))
 }
 
 /**
@@ -404,7 +374,7 @@ function waitingDaemon(): ReturnType<typeof fakeWanbind> {
   return fakeWanbind({
     configured: [
       instanceConfig({ id: 'bind1', name: 'Front of house', lan: 'lan' }),
-      instanceConfig({ id: 'bind2', name: 'Back office', lan: 'lan2', slot: 1 })
+      instanceConfig({ id: 'bind2', name: 'Back office', lan: 'lan2' })
     ],
     instances: [
       instanceState({ id: 'bind1', waiting: 2, devices: 2 }),
@@ -420,15 +390,19 @@ function waitingDaemon(): ReturnType<typeof fakeWanbind> {
 }
 
 function waitingHarness(): ReturnType<typeof moduleHarness> {
-  const dump = JSON.stringify({ interface: [lanIface('lan', 1), lanIface('lan2', 2)] })
   const daemon = waitingDaemon()
+  // Every agent-info fixture publishes `dashboard` now, so the fast tick
+  // takes the ubus road and needs `bm.agent dashboard` answered for
+  // `onSample` to run at all and read the daemon above. The waiting queue is
+  // the daemon's own, not the model half's, so there is nothing to seed on
+  // `bm.agent interfaces`/`devices` for this fixture.
+  const agentDaemon = fakeAgent()
   const harness = moduleHarness('openwrt', () => ok(), { config: sharedModuleConfig(null) })
   harness.exec.mockImplementation(async (command) => {
-    if (isProbeCommand(command)) return probeAnswer()
+    if (isBootstrapCommand(command)) return probeAnswer()
     const answered = daemon.answer(command)
     if (answered) return answered
-    if (command.includes("echo '===SYS==='")) return ok(sweepOutput({ dump }))
-    return ok()
+    return agentDaemon.answer(command) ?? ok('')
   })
   return harness
 }
@@ -442,20 +416,23 @@ describe('the assignments a binding drawer asks for', () => {
     // A dead WAN is never handed out in the first place, so the only way a row
     // carries a status other than `bound` is a link that dropped after the
     // daemon put the device on it. Which is why the seat comes from the daemon
-    // and the WAN's condition comes from the sweep: the daemon answers for its
-    // own rules, not for the state of a line.
-    const wan = (up: boolean): unknown => ({
-      interface: 'pd00001',
+    // and the WAN's condition comes from the model half: the daemon answers
+    // for its own rules, not for the state of a line.
+    const wanRow = (up: boolean): AgentInterfaceRow => ({
+      name: 'pd00001',
+      proto: 'pppoe',
+      device: 'pppoe-pd00001',
+      mainDevice: 'eth1',
       up,
       pending: false,
-      proto: 'pppoe',
-      device: 'eth1',
-      l3_device: 'pppoe-pd00001',
-      ip4table: 10_001,
-      uptime: 3_000,
-      ...(up ? { 'ipv4-address': [{ address: '198.51.100.1', mask: 32 }] } : {})
+      errorCode: '',
+      table: 10_001,
+      l3Device: 'pppoe-pd00001',
+      ipv4: up ? '198.51.100.1/32' : '',
+      uptimeSec: up ? 3_000 : 0,
+      rxRate: 0,
+      txRate: 0
     })
-    let healthy = true
     const daemon = fakeWanbind({
       configured: [instanceConfig({ id: 'bind1', name: 'Front of house', lan: 'lan' })],
       instances: [instanceState({ id: 'bind1', bound: 1, devices: 1 })],
@@ -469,20 +446,16 @@ describe('the assignments a binding drawer asks for', () => {
         })
       ]
     })
+    // `BINDING_AGENT_INFO` publishes `dashboard` now, so the fast tick takes
+    // the ubus road and needs `bm.agent dashboard` answered for `onSample`
+    // to run and this daemon's rows to be read at all.
+    const agentDaemon = fakeAgent({ interfaces: [wanRow(true)] })
     const harness = moduleHarness('openwrt', () => ok(), { config: sharedModuleConfig(null) })
     harness.exec.mockImplementation(async (command) => {
-      if (isProbeCommand(command)) return probeAnswer()
+      if (isBootstrapCommand(command)) return probeAnswer()
       const answered = daemon.answer(command)
       if (answered) return answered
-      if (command.includes("echo '===SYS==='")) {
-        return ok(
-          sweepOutput({
-            dump: JSON.stringify({ interface: [lanIface('lan', 1), wan(healthy)] }),
-            leases: '0 aa:bb:cc:dd:ee:01 192.168.1.20 desk *'
-          })
-        )
-      }
-      return ok()
+      return agentDaemon.answer(command) ?? ok('')
     })
     const runtime = activate(harness.ctx)
     runtime.applyPollers?.()
@@ -498,7 +471,9 @@ describe('the assignments a binding drawer asks for', () => {
     expect(rows().map((row) => row.wanStatus)).toEqual(['bound'])
     expect(rows('attention')).toEqual([])
 
-    healthy = false
+    // `sweepNow` forces the model half to walk again regardless of its own
+    // pacing, so the next call sees this line down.
+    agentDaemon.state.interfaces = [wanRow(false)]
     expect(await harness.handlers.get('sweepNow')?.()).toMatchObject({ ok: true })
     await settle()
 
@@ -513,7 +488,7 @@ describe('a device no binding instance manages', () => {
   it('is refused by name, with the thing to do next', async () => {
     const harness = moduleHarness(
       'openwrt',
-      (command) => (isProbeCommand(command) ? probeAnswer() : ok()),
+      (command) => (isBootstrapCommand(command) ? probeAnswer() : ok()),
       { config: sharedModuleConfig(null) }
     )
     const runtime = activate(harness.ctx)
@@ -587,43 +562,14 @@ describe('why an install is not offered', () => {
   })
 })
 
+// The flat row cap and the byte budget this described - a router with a
+// large pool drew a table of sixty-odd interfaces that read as the whole
+// router - were `overview.ts` `buildOverview`'s own cuts over the shell
+// sweep's interface dump. T83 removed that projection along with the sweep:
+// `ifaces`/`ifTotal`/`ifOmitted` are `bm.agent dashboard`'s own payload now,
+// already cut to size on the router, so there is nothing left on this side to
+// cut and nothing left here to prove about it.
 describe('the interfaces the dashboard table cannot list', () => {
-  it('counts them instead of stopping mid-list in silence', async () => {
-    // Two cuts happen to this list and neither used to be visible anywhere: a
-    // flat cap on how many rows are pushed, and a byte budget that pops more
-    // off after it. A router with a large pool drew a table of sixty-odd
-    // interfaces that read as the whole router.
-    const many = Array.from({ length: 90 }, (_, index) => ({
-      interface: `lan${String(index).padStart(3, '0')}`,
-      up: true,
-      pending: false,
-      proto: 'static',
-      device: `br-lan${index}`,
-      'ipv4-address': [{ address: `10.${index}.0.1`, mask: 24 }]
-    }))
-    const harness = moduleHarness(
-      'openwrt',
-      () => ok(sweepOutput({ dump: JSON.stringify({ interface: many }) })),
-      { config: sharedModuleConfig(null) }
-    )
-    const config = new ConfigStore(harness.ctx)
-    const store = new HostStore(harness.ctx, () => config.effectiveRules())
-    const sweep = new FastSweep(harness.ctx, config, store, {})
-
-    await sweep.run()
-
-    const overview = harness.emit.mock.calls
-      .filter((call) => call[0] === 'overview')
-      .map((call) => call[1] as OpenWrtOverview)
-      .at(-1)
-    expect(overview?.counts.ifTotal).toBe(90)
-    expect(overview?.ifaces.length).toBeLessThan(90)
-    expect(overview?.counts.ifOmitted).toBe(90 - (overview?.ifaces.length ?? 0))
-    expect(overview?.counts.ifOmitted).toBeGreaterThan(0)
-
-    sweep.dispose()
-  })
-
   it('renders the two counts beside the table that does the cutting', () => {
     const keys = keysUnder(specNamed('pages/dashboard.json'), 'overview', 'counts')
     // `ifTotal` was published and drawn nowhere, so the number the table is a
@@ -737,7 +683,7 @@ describe('the two stranded rows on the one-to-one table', () => {
       state,
       whenDown,
       table: whenDown === 'hold' ? BLACKHOLE : MAIN,
-      parkedBy: whenDown === 'hold' ? 'catch-all' : ''
+      parkedBy: whenDown === 'hold' ? 'catch-all' : undefined
     })
 
   /** The State column as it is actually read: a row of words, left to right. */
@@ -782,7 +728,14 @@ describe('the two stranded rows on the one-to-one table', () => {
 
 describe('bound and waiting over time', () => {
   it('reach the series point and the history the charts read back', async () => {
-    const harness = moduleHarness('openwrt', () => ok(sweepOutput({ dump: '[]' })), {
+    // `bound`/`waiting` are `bm.agent dashboard`'s own counts now - the
+    // `bindingTotals` hook that used to fold the binding engine's own totals
+    // into them was `overview.ts` `buildOverview`'s, and it went with the
+    // shell sweep it fed.
+    const agent = fakeAgent({
+      overview: agentOverview({ counts: { bound: 7, waiting: 3, wanFree: 2, wanErrBound: 1 } })
+    })
+    const harness = moduleHarness('openwrt', (command) => agent.answer(command) ?? ok(''), {
       config: sharedModuleConfig(null)
     })
     const points: unknown[] = []
@@ -793,9 +746,8 @@ describe('bound and waiting over time', () => {
     }
     const config = new ConfigStore(harness.ctx)
     const store = new HostStore(harness.ctx, () => config.effectiveRules())
-    const sweep = new FastSweep(harness.ctx, config, store, {
-      bindingTotals: () => ({ bound: 7, waiting: 3, wanFree: 2, wanErrBound: 1 })
-    })
+    const capability = bindingCapability({ methods: ['dashboard'] })
+    const sweep = new FastSweep(harness.ctx, config, store, { agent: () => capability })
 
     await sweep.run()
     await sweep.runSlow()

@@ -1,0 +1,50 @@
+[
+	{
+		"label": "the daemon's own ring never read - the history goes back to a comparison of two snapshots, which cannot say when anything happened - reds openwrt-binding-events",
+		"file": "openwrt/main/wanbind/events.ts",
+		"find": "  if (capability && wanbindApi(capability) >= WANBIND_PAGING_API) {",
+		"replace": "  if (capability && wanbindApi(capability) >= 99) {",
+		"probe": "tests/unit/openwrt-binding-events.test.ts",
+		"expect": "is read instead of the diff, and the first pass only learns where it ends"
+	},
+	{
+		"label": "the first sight recorded rather than learned - an instance's whole history lands in the log at the moment somebody opens the page, dated to now - reds openwrt-binding-events",
+		"file": "openwrt/main/wanbind/events.ts",
+		"find": "    if (last === undefined || walk.rows.length === 0) continue",
+		"replace": "    if (walk.rows.length === 0) continue",
+		"probe": "tests/unit/openwrt-binding-events.test.ts",
+		"expect": "is read instead of the diff, and the first pass only learns where it ends"
+	},
+	{
+		"label": "an empty ring treated as never read - the first transitions a freshly started daemon records are dropped, because the next pass learns the end again - reds openwrt-binding-events",
+		"file": "openwrt/main/wanbind/events.ts",
+		"find": "    runtime.eventsSeen.set(id, walk.rows.length ? ringKey(walk.rows[0]) : '')",
+		"replace": "    if (walk.rows.length) runtime.eventsSeen.set(id, ringKey(walk.rows[0]))",
+		"probe": "tests/unit/openwrt-binding-events.test.ts",
+		"expect": "carries the word a diff of two snapshots could never produce"
+	},
+	{
+		"label": "the router's wall clock used raw - a router with no working NTP dates every line decades out, and it is the router somebody most often has this page open to fix - reds openwrt-binding-events",
+		"file": "openwrt/main/wanbind/events.ts",
+		"find": "  const age = Math.max(0, routerAt - routerMs(entry.at))\n  return now - age",
+		"replace": "  return routerMs(entry.at)",
+		"probe": "tests/unit/openwrt-binding-events.test.ts",
+		"expect": "dates each line on this clock, from how long ago the router says it was"
+	},
+	{
+		"label": "the word only the daemon can see thrown away - a device taken out of the queue by hand reads as an ordinary assignment - reds openwrt-binding-events",
+		"file": "openwrt/main/wanbind/events.ts",
+		"find": "  if (entry.kind === 'held') return `${who} held out of the queue`",
+		"replace": "  if (entry.kind === 'held') return `${who} assigned to ${entry.wan}`",
+		"probe": "tests/unit/openwrt-binding-events.test.ts",
+		"expect": "carries the word a diff of two snapshots could never produce"
+	},
+	{
+		"label": "the ring read from the cache instead of this tick's reply - on the first tick of a connection the cache says the router has no instances, so nothing is ever asked - reds openwrt-binding-events",
+		"file": "openwrt/main/wanbind/events.ts",
+		"find": "  for (const instance of info?.configured ?? []) {",
+		"replace": "  for (const instance of runtime.cache.info?.configured ?? []) {",
+		"probe": "tests/unit/openwrt-binding-events.test.ts",
+		"expect": "is read instead of the diff, and the first pass only learns where it ends"
+	}
+]

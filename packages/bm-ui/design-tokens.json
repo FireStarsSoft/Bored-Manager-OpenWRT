@@ -1,0 +1,173 @@
+{
+	"schema": 1,
+	"tokens": {
+		"--background": {
+			"light": "#f6f8fa",
+			"dark": "#0b0f14"
+		},
+		"--foreground": {
+			"light": "#0d1520",
+			"dark": "#e6edf3"
+		},
+		"--card": {
+			"light": "#ffffff",
+			"dark": "#121923"
+		},
+		"--card-foreground": {
+			"light": "#0d1520",
+			"dark": "#e6edf3"
+		},
+		"--popover": {
+			"light": "#ffffff",
+			"dark": "#121923"
+		},
+		"--popover-foreground": {
+			"light": "#0d1520",
+			"dark": "#e6edf3"
+		},
+		"--muted": {
+			"light": "#eef1f6",
+			"dark": "#16202d"
+		},
+		"--muted-foreground": {
+			"light": "#5a6a7d",
+			"dark": "#8b98a9"
+		},
+		"--secondary": {
+			"light": "#e8edf3",
+			"dark": "#16202d"
+		},
+		"--secondary-foreground": {
+			"light": "#0d1520",
+			"dark": "#e6edf3"
+		},
+		"--accent": {
+			"light": "#e8edf3",
+			"dark": "#16202d"
+		},
+		"--accent-foreground": {
+			"light": "#0d1520",
+			"dark": "#e6edf3"
+		},
+		"--border": {
+			"light": "#d8e0e9",
+			"dark": "#1f2b3a"
+		},
+		"--input": {
+			"light": "#cbd5e1",
+			"dark": "#1f2b3a"
+		},
+		"--field": {
+			"light": "#ffffff",
+			"dark": "#0c121b"
+		},
+		"--ring": {
+			"light": "#1d6ae5",
+			"dark": "#3b82f6"
+		},
+		"--overlay": {
+			"light": "#0d1520",
+			"dark": "#000000"
+		},
+		"--primary": {
+			"light": "#1d6ae5",
+			"dark": "#3b82f6"
+		},
+		"--primary-foreground": {
+			"light": "#ffffff",
+			"dark": "#0b0f14"
+		},
+		"--destructive": {
+			"light": "#dc2626",
+			"dark": "#f87171"
+		},
+		"--destructive-foreground": {
+			"light": "#ffffff",
+			"dark": "#0b0f14"
+		},
+		"--success": {
+			"light": "#059669",
+			"dark": "#34d399"
+		},
+		"--success-foreground": {
+			"light": "#ffffff",
+			"dark": "#06251b"
+		},
+		"--warning": {
+			"light": "#b45309",
+			"dark": "#fbbf24"
+		},
+		"--warning-foreground": {
+			"light": "#ffffff",
+			"dark": "#2a1c00"
+		},
+		"--ok-text": {
+			"light": "#047857",
+			"dark": "#34d399"
+		},
+		"--warn-text": {
+			"light": "#92400e",
+			"dark": "#fbbf24"
+		},
+		"--bad-text": {
+			"light": "#b91c1c",
+			"dark": "#f87171"
+		},
+		"--metric-download": {
+			"light": "#059669",
+			"dark": "#34d399"
+		},
+		"--metric-upload": {
+			"light": "#ea580c",
+			"dark": "#f97316"
+		},
+		"--metric-net": {
+			"light": "#db2777",
+			"dark": "#f472b6"
+		},
+		"--metric-cpu": {
+			"light": "#0284c7",
+			"dark": "#38bdf8"
+		},
+		"--metric-mem": {
+			"light": "#7c3aed",
+			"dark": "#a78bfa"
+		},
+		"--metric-disk": {
+			"light": "#b45309",
+			"dark": "#fb923c"
+		},
+		"--metric-gpu": {
+			"light": "#4d7c0f",
+			"dark": "#76b900"
+		},
+		"--sidebar": {
+			"light": "#eef1f6",
+			"dark": "#0f141b"
+		},
+		"--sidebar-foreground": {
+			"light": "#0d1520",
+			"dark": "#e6edf3"
+		},
+		"--sidebar-primary": {
+			"light": "#1d6ae5",
+			"dark": "#3b82f6"
+		},
+		"--sidebar-accent": {
+			"light": "#e0e7ef",
+			"dark": "#16202d"
+		},
+		"--sidebar-border": {
+			"light": "#d8e0e9",
+			"dark": "#1f2b3a"
+		},
+		"--scrollbar-thumb": {
+			"light": "#c2ccd8",
+			"dark": "#2a3a4e"
+		},
+		"--scrollbar-thumb-hover": {
+			"light": "#9aa9ba",
+			"dark": "#4d6884"
+		}
+	}
+}

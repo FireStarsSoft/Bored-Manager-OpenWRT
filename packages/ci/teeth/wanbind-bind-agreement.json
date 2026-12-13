@@ -1,0 +1,66 @@
+[
+	{
+		"label": "the check no longer asking the plan - which is the arrangement T56 replaced: two bodies of code kept in step by hand, and every release since 3.3.0 found another field where they had drifted - reds wanbind/bind_agreement",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_check.uc",
+		"find": "\tlet planned = planModel.plan(args, bindCtl.context(args, ctx));",
+		"replace": "\treturn { ok: true, findings: [] };",
+		"probe": "packages/ci/probes/wanbind/bind_agreement.uc",
+		"expect": "an address another binding already follows: the check and the write agree"
+	},
+	{
+		"label": "the check answering yes whatever the plan said - the Save button appears, the section goes to flash, the read-back turns it away and a second commit takes it off again: two flash writes for an answer the check already had - reds wanbind/bind_agreement",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_check.uc",
+		"find": "\treturn { ok: planned.ok, findings: planned.findings };",
+		"replace": "\treturn { ok: true, findings: planned.findings };",
+		"probe": "packages/ci/probes/wanbind/bind_agreement.uc",
+		"expect": "an address another binding already follows: the check and the write agree"
+	},
+	{
+		"label": "the write reporting a reason the check never showed - somebody who ran the check has read a refusal they are not about to get - reds wanbind/bind_agreement",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\t\treturn { ok: false, reason: planned.reason, findings: planned.findings };\n\n\tlet spec = planned.section;",
+		"replace": "\t\treturn { ok: false, reason: 'the binding was not written', findings: planned.findings };\n\n\tlet spec = planned.section;",
+		"probe": "packages/ci/probes/wanbind/bind_agreement.uc",
+		"expect": "an address another binding already follows: without guard, the write's reason is one the check showed"
+	},
+	{
+		"label": "the resurrection prediction dropped from the plan - the check goes back to saying nothing while `bind`'s own read-back still refuses, which is exactly the gap the binding resurrection regression named and left open - reds wanbind/bind_agreement",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\tmoves = bystanders(before, reader.settle(after), id);",
+		"replace": "\t\tmoves = [];",
+		"probe": "packages/ci/probes/wanbind/bind_agreement.uc",
+		"expect": "an edit that revives a refused section: the check and the write agree"
+	},
+	{
+		"label": "the section written under the wrong type - a call that was adding one address turns a whole LAN's pool of WANs into a binding, and the write then cannot read back what it wrote while the check still says yes - reds wanbind/bind_agreement",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\tuci.set(PACKAGE, id, 'direct');\n\tuci.set(PACKAGE, id, 'enabled', spec.enabled ? '1' : '0');",
+		"replace": "\tuci.set(PACKAGE, id, 'instance');\n\tuci.set(PACKAGE, id, 'enabled', spec.enabled ? '1' : '0');",
+		"probe": "packages/ci/probes/wanbind/bind_agreement.uc",
+		"expect": "a plain create: the check and the write agree"
+	},
+	{
+		"label": "the WAN table allocated by the check as well as by the write - the check is the call a form makes on every Save, and it would write `option ip4table` and reload netifd for a binding nobody has agreed to yet - reds wanbind/bind_agreement",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_check.uc",
+		"find": "\tlet planned = planModel.plan(args, bindCtl.context(args, ctx));",
+		"replace": "\tlet planned = planModel.plan(args, bindCtl.context(args, ctx));\n\tif (planned.ok && planned.allocated.writeTable)\n\t\tbindCtl.bind(args);",
+		"probe": "packages/ci/probes/wanbind/bind_agreement.uc",
+		"expect": "and writes none of it"
+	},
+	{
+		"label": "a WAN table the plan chose and the write could not put in the file accepted anyway - the binding is stamped with a number /etc/config/network does not give that interface, so its rule points into an empty table, falls through to main, and the row reads bound - reds wanbind/bind_agreement",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\tif (planned.allocated.writeTable && !writeWanTable(spec.wan, spec.table, ready)) {",
+		"replace": "\tif (planned.allocated.writeTable) {",
+		"probe": "packages/ci/probes/wanbind/bind_agreement.uc",
+		"expect": "a WAN that has to be given a table: the check and the write agree"
+	},
+	{
+		"label": "guarded bind preflight reports a reason absent from bind_check findings",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\t\t\treturn refusedBeforeGuard(planned.reason, null, done);",
+		"replace": "\t\t\treturn refusedBeforeGuard('unrelated refusal', null, done);",
+		"probe": "packages/ci/probes/wanbind/bind_agreement.uc",
+		"expect": "an address another binding already follows: the write's reason is one the check showed"
+	}
+]

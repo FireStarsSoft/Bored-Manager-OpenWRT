@@ -1,0 +1,11 @@
+{
+  "schema": 1,
+  "role": "router",
+  "name": "Service router (replace in private profile)",
+  "host": "192.0.2.1",
+  "port": 22,
+  "rigRoot": "/private/router-acceptance",
+  "identity": "/private/router-acceptance/id_temporary",
+  "knownHosts": "/private/router-acceptance/known_hosts",
+  "http": "http://192.0.2.1"
+}

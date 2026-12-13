@@ -1,0 +1,18 @@
+[
+  {
+    "label": "JSON admission still requires strict data rather than executable source",
+    "file": "scripts/check-size.mjs",
+    "find": "      JSON.parse(source)",
+    "replace": "      void source",
+    "probe": "tests/unit/openwrt-layer-gate.test.ts",
+    "expect": "JSON data cannot conceal executable module source"
+  },
+  {
+    "label": "strict JSON data remains subject to the source ceiling",
+    "file": "scripts/check-size.mjs",
+    "find": "  const lines = countLines(source)",
+    "replace": "  const lines = path.endsWith('.json') ? 0 : countLines(source)",
+    "probe": "tests/unit/openwrt-layer-gate.test.ts",
+    "expect": "JSON data must still fit the source line ceiling"
+  }
+]

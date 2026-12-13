@@ -1,0 +1,74 @@
+[
+	{
+		"label": "serve() is never called - the counter route() promises to bump for every routed call, whatever kind it is or how it ends, silently stops moving - reds agent/ctl_router",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/router.uc",
+		"find": "export function route(row, request, argv, format) {\n\tserve();\n\n\tlet controller",
+		"replace": "export function route(row, request, argv, format) {\n\tlet controller",
+		"probe": "packages/ci/probes/agent/ctl_router.uc",
+		"expect": "route() bumps stats().served by exactly one, whatever the kind or the outcome"
+	},
+	{
+		"label": "deferrable() always answers false - every done call takes the inline road even when the bus handed it a real defer(), which is a daemon that can never actually defer a slow reply - reds agent/ctl_router",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/router.uc",
+		"find": "\treturn (raw != null && type(raw.defer) == 'function');",
+		"replace": "\treturn false;",
+		"probe": "packages/ci/probes/agent/ctl_router.uc",
+		"expect": "a deferrable done call returns the marker, not the answer"
+	},
+	{
+		"label": "a refused busDefer() is not caught - route() tries to run the deferred road anyway on a request that was never actually opened, instead of falling back to the synchronous one - reds agent/ctl_router",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/router.uc",
+		"find": "\tlet marker = busDefer(request);\n\n\tif (marker === null)\n\t\treturn inline();",
+		"replace": "\tlet marker = busDefer(request);",
+		"probe": "packages/ci/probes/agent/ctl_router.uc",
+		"expect": "when raw.defer() itself refuses, route() falls back to the inline road and answers at once rather than returning a marker for a request that was never opened"
+	},
+	{
+		"label": "the reply-once latch is disabled - a controller whose caller answers its callback twice sends two replies on one bus request, which a real ubus.request would refuse but this door would never notice - reds agent/ctl_router",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/router.uc",
+		"find": "\treturn function(payload) {\n\t\tif (sent) {",
+		"replace": "\treturn function(payload) {\n\t\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_router.uc",
+		"expect": "a controller whose caller answers twice still replies through the raw request ONCE"
+	},
+	{
+		"label": "job2 defers a deferrable request instead of never deferring - install.one would hold a bus reply open for a job the CLI and every probe expect to finish before route() returns - reds agent/ctl_router",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/router.uc",
+		"find": "function routeJob2(fn, request, argv, format) {\n\tlet exec = deferrable(request) ? configuredExec : null;",
+		"replace": "function routeJob2(fn, request, argv, format) {\n\tif (deferrable(request)) busDefer(request);\n\tlet exec = deferrable(request) ? configuredExec : null;",
+		"probe": "packages/ci/probes/agent/ctl_router.uc",
+		"expect": "job2 NEVER defers, even offered a deferrable request"
+	},
+	{
+		"label": "the unbound-controller refusal stops naming which controller nothing is bound to - a caller (and logread) reading the sentence can no longer tell which method drifted from the contract - reds agent/ctl_router",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/router.uc",
+		"find": "\tlet reason = 'no controller is bound to ' + controller;",
+		"replace": "\tlet reason = 'nothing knows ' + controller;",
+		"probe": "packages/ci/probes/agent/ctl_router.uc",
+		"expect": "naming the controller nothing is bound to"
+	},
+	{
+		"label": "KINDS drops job2 - a probe walking the three calling conventions this router promises no longer finds the one install_package uses - reds agent/ctl_router",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/router.uc",
+		"find": "export const KINDS = [ 'sync', 'done', 'job2' ];",
+		"replace": "export const KINDS = [ 'sync', 'done' ];",
+		"probe": "packages/ci/probes/agent/ctl_router.uc",
+		"expect": "KINDS carries the three calling conventions"
+	},
+	{
+		"label": "configure() stops refusing a non-function exec - the daemon's one door into the executor seam would accept a string or a number and hand it straight to a controller that calls it as a function - reds agent/ctl_router",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/router.uc",
+		"find": "\tif (exec != null && type(exec) != 'function')\n\t\treturn false;",
+		"replace": "\tif (false)\n\t\treturn false;",
+		"probe": "packages/ci/probes/agent/ctl_router.uc",
+		"expect": "configure({exec: \"nope\"}) refuses a non-function"
+	},
+	{
+		"label": "a refused busReply() is never logged - the one road left where a surface waits on a bus reply that never arrives, and nothing in logread says which controller or why - reds agent/ctl_router",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/router.uc",
+		"find": "\t\tif (type(answer) != 'object' || answer.ok !== true) {",
+		"replace": "\t\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_router.uc",
+		"expect": "and a reply the raw request refuses is logged, naming the controller and the reason"
+	}
+]

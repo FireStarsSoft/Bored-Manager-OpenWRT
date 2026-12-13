@@ -16,8 +16,8 @@
 
 import { cursor } from 'uci';
 
-import * as cfg from 'bm.wanbind.config';
-import * as wans from 'bm.wanbind.wans';
+import * as cfg from 'bm.wanbind.ctl.config';
+import * as wans from 'bm.wanbind.model.wans_net';
 
 import { check, report, says } from 'probe';
 

@@ -4,6 +4,7 @@ import type { ModuleExecResult } from '@shared/modules'
 import {
   ConfigStore,
   DEFAULT_RULES,
+  NUMBERING_KEYS,
   RULE_BOUNDS,
   RulesEditor
 } from '../../openwrt/main/config'
@@ -119,7 +120,7 @@ describe('a value the form cannot accept', () => {
 })
 
 describe('the values that used to say where the binding rules live', () => {
-  // The lock is gone, and its going is the point.
+  // First unlocked, now retired - and the two are different stories.
   //
   // Three of these numbers - the two priority bases and the catch-all table -
   // were refused while any binding instance existed, because the rules standing
@@ -129,69 +130,65 @@ describe('the values that used to say where the binding rules live', () => {
   // could not say refused outright, which meant the grace periods and the lease
   // file could not be reset either.
   //
-  // From 3.4.0 those numbers are not this module's. `bm-wanbind` stamps each
-  // section with the band it was created under, keeps it, and re-reads it
-  // itself; the defaults for the next one are edited on Connection, under WAN
-  // Binding, and reach the router through `settings_set`. There is nothing left
-  // here that a rule on any router was written against, so there is nothing to
-  // lock and no topology to ask about.
-  const ONCE_LOCKED = { catchAllTable: '31000' }
-
-  it('are editable with no router connected at all', () => {
-    const run = editor()
-
-    apply(run, ONCE_LOCKED)
-
-    expect(run.config.effectiveRules().catchAllTable).toBe(31_000)
-  })
-
-  it('are editable with binding instances on the router', () => {
-    // The stored document below is the shape the lock used to read: a machine
-    // carrying binding records. It is not consulted any more, and this is the
-    // assertion that says so out loud.
-    const run = editor({
-      version: 3,
-      instances: [{ id: 'bmi_home', lan: 'lan', running: true }],
-      direct: [],
-      extraTables: [],
-      stickyMap: [],
-      events: [],
-      moduleEvents: [],
-      jobs: []
-    })
-
-    apply(run, ONCE_LOCKED)
-
-    expect(run.config.effectiveRules().catchAllTable).toBe(31_000)
-  })
-
-  it('still refuse an arrangement no router could act on', () => {
-    // Dropping the lock is not dropping the arithmetic. The client band has to
-    // end before the catch-all band starts, whoever owns the numbers, and a
-    // reader that let this through would be offering the daemon a setting it
-    // would refuse silently on the next create.
-    const report = editor().rules.check({
-      rulePrefBase: '30000',
-      catchAllPrefBase: '20000'
-    })
-
-    expect(errors(report)).toContain(
-      'Assignment rule priorities must end before the catch-all priority range'
-    )
-  })
+  // From 3.4.0 those numbers stopped being this module's, but stayed on this
+  // form: `bm-wanbind` stamps each section with the band it was created under
+  // and re-reads it itself, so a value entered here had nothing left to
+  // contradict, and nothing stopped it being entered. `NUMBERING_KEYS` is what
+  // this release adds - refusing the five outright, in `check` and in `apply`,
+  // rather than accepting a field that has done nothing since 3.4.0. The
+  // defaults a new instance is stamped with are edited on Connection, under WAN
+  // Binding, and reach the router through `settings_set`.
 
   it('reset every rule now that none of them is held back', () => {
     // The old reset refused wholesale on a router with one record, so the lease
     // file and the grace periods - none of which describe where anything lives
-    // - could not be put back without deleting the instance first.
+    // - could not be put back without deleting the instance first. Both fields
+    // below are ordinary ones: none of the five retired numbers can reach
+    // `reset` through `apply` any more, so this proves the rest of the
+    // document still goes back to its defaults together.
     const run = editor()
 
-    apply(run, { catchAllTable: '31000', releaseGraceSec: '600' })
+    apply(run, { releaseGraceSec: '600', stickyCap: '2000' })
     expect(run.rules.reset().ok).toBe(true)
 
-    expect(run.config.effectiveRules().catchAllTable).toBe(DEFAULT_RULES.catchAllTable)
     expect(run.config.effectiveRules().releaseGraceSec).toBe(DEFAULT_RULES.releaseGraceSec)
+    expect(run.config.effectiveRules().stickyCap).toBe(DEFAULT_RULES.stickyCap)
     expect(run.saved().rules).toEqual({})
+  })
+})
+
+describe('the five numbers this form no longer edits', () => {
+  it('rulesCheck refuses each numbering key', () => {
+    for (const key of NUMBERING_KEYS) {
+      const report = editor().rules.check({ [key]: 21_000 })
+
+      expect(report.ok).toBe(false)
+      expect(errors(report)).toEqual([`${key} is not editable`])
+    }
+  })
+
+  it('rulesApply refuses rulePrefBase and leaves the stored rules unchanged', () => {
+    const run = editor()
+
+    // No check ever issues a token carrying `rulePrefBase` - `check` refuses
+    // it outright too - so this calls `apply` directly, the way a hand-built
+    // payload skipping the form would, and proves the same refusal is there
+    // waiting for it.
+    const result = run.rules.apply({ token: 'whatever-this-is', values: { rulePrefBase: 21_000 } })
+
+    expect(result).toEqual({ ok: false, error: 'rulePrefBase is not editable' })
+    expect(run.config.effectiveRules().rulePrefBase).toBe(DEFAULT_RULES.rulePrefBase)
+    expect(run.saved().rules).toEqual({})
+  })
+
+  it('rulesApply still persists stickyCap', () => {
+    // The guard above refuses the five retired numbers and nothing else - an
+    // ordinary field saves exactly as it always did.
+    const run = editor()
+
+    apply(run, { stickyCap: 300 })
+
+    expect(run.config.effectiveRules().stickyCap).toBe(300)
   })
 })
 

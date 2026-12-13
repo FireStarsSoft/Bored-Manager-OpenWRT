@@ -6,7 +6,10 @@ import { Jobs, trimFinishedJob, type FinishedJob, type JobHistoryData, type JobS
 import { FastSweep } from '../../openwrt/main/service'
 import { HostStore } from '../../openwrt/main/store'
 import type { OpenWrtOverview } from '../../openwrt/main/types'
+import { agentOverview, fakeAgent, healthyReadiness } from '../helpers/agent'
 import { moduleHarness, sharedModuleConfig } from '../helpers/module-harness'
+import { DASHBOARD_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
+import { bindingCapability } from '../helpers/wanbind'
 
 /**
  * Three ways this module used to say nothing when something was wrong: a
@@ -24,30 +27,11 @@ const settle = async (rounds = 20): Promise<void> => {
   }
 }
 
-interface SweepOptions {
-  uptime?: number
-  rulesOk?: boolean
-  dump?: string | null
-}
-
-function sweepOutput(options: SweepOptions = {}): string {
-  const { uptime = 4_000, rulesOk = true, dump = null } = options
-  return [
-    '===SYS===',
-    JSON.stringify({ uptime, load: [0, 0, 0], memory: { total: 1, free: 1 } }),
-    '===DEV===',
-    'Inter-|   Receive                    |  Transmit',
-    ' face |bytes    packets errs drop fifo frame compressed multicast|bytes',
-    '  eth1: 100 1 0 0 0 0 0 0 200 2 0 0 0 0 0 0',
-    '===POOL=== 0 0 0',
-    '===LEASES===',
-    '===RULES===',
-    '===RULESOK===',
-    rulesOk ? '1' : '0',
-    ...(dump === null ? [] : ['===DUMP===', dump])
-  ].join('\n')
-}
-
+/**
+ * A `FastSweep` on the ubus road, over `answer` - a fake agent's own
+ * `.answer`, or a hand-written responder that throws to stand in for a router
+ * that has stopped answering at all.
+ */
 function newSweep(answer: (command: string) => ModuleExecResult): {
   sweep: FastSweep
   harness: ReturnType<typeof moduleHarness>
@@ -55,7 +39,8 @@ function newSweep(answer: (command: string) => ModuleExecResult): {
   const harness = moduleHarness('openwrt', answer, { config: sharedModuleConfig(null) })
   const config = new ConfigStore(harness.ctx)
   const store = new HostStore(harness.ctx, () => config.effectiveRules())
-  return { sweep: new FastSweep(harness.ctx, config, store), harness }
+  const capability = bindingCapability({ methods: ['dashboard'] })
+  return { sweep: new FastSweep(harness.ctx, config, store, { agent: () => capability }), harness }
 }
 
 function overviews(harness: ReturnType<typeof moduleHarness>): OpenWrtOverview[] {
@@ -66,7 +51,8 @@ function overviews(harness: ReturnType<typeof moduleHarness>): OpenWrtOverview[]
 
 describe('collector health on the overview stream', () => {
   it('publishes a healthy verdict with the numbers it produced', async () => {
-    const { sweep, harness } = newSweep(() => ok(sweepOutput({ dump: '[]' })))
+    const agent = fakeAgent()
+    const { sweep, harness } = newSweep((command) => agent.answer(command) ?? ok(''))
 
     await sweep.run()
 
@@ -78,9 +64,10 @@ describe('collector health on the overview stream', () => {
 
   it('re-pushes the last numbers marked stale when the router stops answering', async () => {
     let fail = false
-    const { sweep, harness } = newSweep(() => {
+    const agent = fakeAgent()
+    const { sweep, harness } = newSweep((command) => {
       if (fail) throw new Error('ssh channel closed')
-      return ok(sweepOutput())
+      return agent.answer(command) ?? ok('')
     })
 
     await sweep.run()
@@ -97,9 +84,10 @@ describe('collector health on the overview stream', () => {
 
   it('reports only once per failure streak, and recovers on the next good tick', async () => {
     let fail = true
-    const { sweep, harness } = newSweep(() => {
+    const agent = fakeAgent()
+    const { sweep, harness } = newSweep((command) => {
       if (fail) throw new Error('ssh channel closed')
-      return ok(sweepOutput())
+      return agent.answer(command) ?? ok('')
     })
 
     // Nothing has ever been published, so there is no payload to re-push: an
@@ -119,22 +107,28 @@ describe('collector health on the overview stream', () => {
 })
 
 describe('router reboot notices', () => {
-  it('reports a reboot even when the rule list did not come back', async () => {
+  it('reports a reboot even when the model half fails on the same tick', async () => {
+    // The reconcile (`onSample`) needs nothing from the model half; the
+    // reboot notice needs nothing from it either. Before T83 the two were
+    // gated on the same shell sentinel (`===RULESOK===`) and a failed one
+    // silenced both - the one sample that most needed explaining.
     let uptime = 4_000
     const onRouterReboot = vi.fn()
-    const harness = moduleHarness('openwrt', () => ok(sweepOutput({ uptime, rulesOk: false })), {
+    const agent = fakeAgent({ overview: agentOverview({ sys: { uptimeSec: uptime } }) })
+    agent.on('interfaces', () => ({ code: 1, stdout: '', stderr: 'Command failed: Not found' }))
+    const capability = bindingCapability({ methods: ['dashboard'] })
+    const harness = moduleHarness('openwrt', (command) => agent.answer(command) ?? ok(''), {
       config: sharedModuleConfig(null)
     })
     const config = new ConfigStore(harness.ctx)
     const store = new HostStore(harness.ctx, () => config.effectiveRules())
-    const sweep = new FastSweep(harness.ctx, config, store, { onRouterReboot })
+    const sweep = new FastSweep(harness.ctx, config, store, { agent: () => capability, onRouterReboot })
 
     await sweep.run()
     uptime = 12
+    agent.state.overview = agentOverview({ sys: { uptimeSec: uptime } })
     await sweep.run()
 
-    // The reconcile needs `ip rule`; the notice does not. Gating them together
-    // silenced the one sample that most needs explaining.
     expect(onRouterReboot).toHaveBeenCalledTimes(1)
     // The old bare-string emit on an undeclared event: the `log` block routes
     // by `{ id, data }`, so the renderer dropped it and nobody ever saw it.
@@ -143,13 +137,22 @@ describe('router reboot notices', () => {
 
   it('puts the reboot in the module event trail', async () => {
     let uptime = 4_000
-    const harness = moduleHarness('openwrt', (command) =>
-      command.includes('===SYS===') ? ok(sweepOutput({ uptime })) : ok('')
-    , { config: sharedModuleConfig(null) })
+    const agent = fakeAgent({ overview: agentOverview({ sys: { uptimeSec: uptime } }) })
+    const harness = moduleHarness(
+      'openwrt',
+      (command) =>
+        isBootstrapCommand(command)
+          ? ok(routerBootstrapOutput({ agent: DASHBOARD_AGENT_INFO }))
+          : (agent.answer(command) ?? ok('')),
+      { config: sharedModuleConfig(null) }
+    )
     const runtime = activate(harness.ctx)
+    runtime.applyPollers?.()
+    await settle()
 
     await harness.ticks[0]()
     uptime = 12
+    agent.state.overview = agentOverview({ sys: { uptimeSec: uptime } })
     await harness.ticks[0]()
 
     const rows = harness.handlers.get('eventRows')?.('router') as Array<{
@@ -271,27 +274,29 @@ describe('job steps that finished but not cleanly', () => {
 })
 
 describe('a router that becomes usable without reconnecting', () => {
-  const probeOutput = (tools: string[]): string =>
-    [
-      '===REL===',
-      'DISTRIB_ID=OpenWrt',
-      'DISTRIB_RELEASE=25.12.5',
-      '===BOARD===',
-      '{}',
-      '===TOOLS===',
-      ...tools,
-      '===PPP===',
-      '',
-      '===PKG===',
-      'apkdb',
-      '===DONE==='
-    ].join('\n')
+  /** A 2.6.0 agent, so `bm.agent readiness` is asked and answers for the router. */
+  const AGENT_INFO = { release: '2.6.0', apiVersion: 3, schema: 2, dataSchema: 2, provides: [], methods: ['info', 'readiness'] }
 
   it('starts the collector once the missing command appears', async () => {
-    let tools = ['ubus', 'uci', 'ip']
+    let netifdPresent = false
+    const agent = fakeAgent()
+    // netifd missing is exactly what the router's own `bm/agent/model/readiness.uc`
+    // reports as blocked: a required command absent from `CORE_TOOLS`.
+    agent.on('readiness', () =>
+      netifdPresent
+        ? healthyReadiness()
+        : healthyReadiness({
+            state: 'blocked',
+            problem: 'This router is missing required command(s): netifd.',
+            facts: { tools: ['ubus', 'uci', 'ip', 'fw4', 'nft', 'logread', 'pppd', 'dnsmasq', 'apk'] }
+          })
+    )
     const harness = moduleHarness(
       'openwrt',
-      (command) => (command.includes('===TOOLS===') ? ok(probeOutput(tools)) : ok(sweepOutput())),
+      (command) => {
+        if (isBootstrapCommand(command)) return ok(routerBootstrapOutput({ agent: AGENT_INFO }))
+        return agent.answer(command) ?? ok('')
+      },
       { config: sharedModuleConfig(null) }
     )
     const runtime = activate(harness.ctx)
@@ -302,7 +307,7 @@ describe('a router that becomes usable without reconnecting', () => {
     // latched so the probe does not re-run on every tab switch.
     expect(harness.pollers[0].start).not.toHaveBeenCalled()
 
-    tools = ['ubus', 'uci', 'ip', 'netifd']
+    netifdPresent = true
     await runtime.refreshSlow?.('openwrt')
     await settle()
 

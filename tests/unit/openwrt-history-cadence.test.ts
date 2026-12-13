@@ -113,11 +113,18 @@ describe('both ticks offer a sample', () => {
    * samples. Read off the source rather than driven through a sweep: the point
    * is that neither call site quietly goes away again, and a full sweep would
    * need a router to answer three commands to prove one line.
+   *
+   * `overview.ts` and not a per-road fast-tick file since T72: every road
+   * publishes through `publishOverview` there - the poll road's `bm.agent
+   * dashboard` tick is the only fast tick left since T83 - so one call site
+   * covers it, and the check is that the two files which publish still reach
+   * it. `slow.ts` was the shell probe's; `reading.ts` is `sampleSlow`'s home
+   * since T83.
    */
   it('is called from the fast tick and from the slow one', () => {
     const root = resolve(dirname(fileURLToPath(import.meta.url)), '../../openwrt/main/service')
 
-    for (const file of ['fast.ts', 'slow.ts']) {
+    for (const file of ['overview.ts', 'reading.ts']) {
       expect(readFileSync(join(root, file), 'utf8')).toContain('sampleHistory(runtime,')
     }
   })

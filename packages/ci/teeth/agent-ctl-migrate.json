@@ -1,0 +1,66 @@
+[
+	{
+		"label": "plan() folding an unreadable migrations directory into an EMPTY one - the two become the same finding and a caller cannot tell which it is looking at - reds agent/ctl_migrate",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/migrate.uc",
+		"find": "\tlet found = available();",
+		"replace": "\tlet found = available();\n\n\tif (found === null)\n\t\tfound = [];",
+		"probe": "packages/ci/probes/agent/ctl_migrate.uc",
+		"expect": "the slug names exactly this road"
+	},
+	{
+		"label": "the fresh-install stamp called in statement position again - a write that never landed answers ok:true and the router reads as fresh for ever - reds agent/ctl_migrate",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/migrate.uc",
+		"find": "\t\t\tif (!isOk(stamped)) {",
+		"replace": "\t\t\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_migrate.uc",
+		"expect": "a fresh install whose stamp did not save is a FAILURE, not a success nobody can tell apart from one"
+	},
+	{
+		"label": "plan() logging its own refusal again, so one unreadable directory reaches logread three times - reds agent/ctl_migrate",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/migrate.uc",
+		"find": "\t\treturn { ok: false, reason: reason, slug: 'migrations-unreadable', from: from, to: CONFIG_SCHEMA, steps: [] };",
+		"replace": "\t\terr('migrate.plan: ' + reason);\n\n\t\treturn { ok: false, reason: reason, slug: 'migrations-unreadable', from: from, to: CONFIG_SCHEMA, steps: [] };",
+		"probe": "packages/ci/probes/agent/ctl_migrate.uc",
+		"expect": "plan() writes no line of its own - one refusal, one line, and the line belongs to run()"
+	},
+	{
+		"label": "available() no longer asking validate() to judge a row - a two-schema jump would run unchecked (O91 property 1) - reds agent/ctl_migrate",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/migrate.uc",
+		"find": "\t\tlet checked = validate(step, name);",
+		"replace": "\t\tlet checked = { ok: true, step: step };",
+		"probe": "packages/ci/probes/agent/ctl_migrate.uc",
+		"expect": "validate() is actually consulted for each row bm_tree.migrations() hands back - property 1 of O91, unreachable before this seam"
+	},
+	{
+		"label": "run() no longer stamping inside the loop - a crash on step two would leave the router reading as fully migrated (O91 property 2) - reds agent/ctl_migrate",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/migrate.uc",
+		"find": "\t\tlet recorded = stamp(step.to, step.file);",
+		"replace": "\t\tlet recorded = { ok: true };",
+		"probe": "packages/ci/probes/agent/ctl_migrate.uc",
+		"expect": "THE FIRST STEP'S STAMP REACHED DISK ON ITS OWN - property 2 of O91: each step stamps as it finishes, not once at the end"
+	},
+	{
+		"label": "run()'s dryRun branch falling through into apply() - a dry run would actually migrate the router (O91 property 3) - reds agent/ctl_migrate",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/migrate.uc",
+		"find": "\t\tif (dryRun) {\n\t\t\tpush(applied, { file: step.file, from: step.from, to: step.to, describe: step.describe });\n\n\t\t\tcontinue;\n\t\t}",
+		"replace": "\t\tif (dryRun) {\n\t\t\tpush(applied, { file: step.file, from: step.from, to: step.to, describe: step.describe });\n\t\t}",
+		"probe": "packages/ci/probes/agent/ctl_migrate.uc",
+		"expect": "BUT THE STEP'S OWN apply() NEVER RAN - property 3 of O91, unreachable before this seam"
+	},
+	{
+		"label": "run() recording the absolute migration path instead of its basename in applied[].file (O91 property 4) - reds agent/ctl_migrate",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/migrate.uc",
+		"find": "\t\tpush(applied, { file: step.file, from: step.from, to: step.to, describe: step.describe });\n\t}\n\n\treturn { ok: true, from: plan_.from, to: plan_.to, applied: applied };",
+		"replace": "\t\tpush(applied, { file: step.path, from: step.from, to: step.to, describe: step.describe });\n\t}\n\n\treturn { ok: true, from: plan_.from, to: plan_.to, applied: applied };",
+		"probe": "packages/ci/probes/agent/ctl_migrate.uc",
+		"expect": "applied[].file is the basename validate() stamped onto the step - property 4 of O91, unreachable before this seam"
+	},
+	{
+		"label": "run() building an empty ctx for a step - state/cursor/notice/debug never reach a migration (O91 property 5) - reds agent/ctl_migrate",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/migrate.uc",
+		"find": "\tlet ctx = { state: state, cursor: openCursor, notice: notice, debug: debug };",
+		"replace": "\tlet ctx = {};",
+		"probe": "packages/ci/probes/agent/ctl_migrate.uc",
+		"expect": "ctx.notice is callable - CTX REACHED THE STEP, property 5 of O91, unreachable before this seam"
+	}
+]

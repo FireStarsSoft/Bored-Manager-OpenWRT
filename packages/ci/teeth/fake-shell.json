@@ -1,0 +1,154 @@
+[
+ {
+  "label": "the shared shell fake answering the pre-D43 {code, out} the runner seam refuses - reds fakes_selftest",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\t\twroteTo: obey(command, captureOut) });\n\n\treturn captureResult;",
+  "replace": "\t\twroteTo: obey(command, captureOut) });\n\n\treturn { code: captureResult, out: captureOut };",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "capture() answers an INT status, which is all shell_capture reads back"
+ },
+ {
+  "label": "the shell fake recording the redirect but never writing it, so capture reads a file nothing put there - reds fakes_selftest",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tstore.seed(found[1], out);\n\n\treturn found[1];",
+  "replace": "\treturn found[1];",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "AND THE BODY WENT INTO THE STORE at the path the redirect named"
+ },
+ {
+  "label": "the shell fake writing the redirect but not reporting where - reds fakes_selftest",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tstore.seed(found[1], out);\n\n\treturn found[1];",
+  "replace": "\tstore.seed(found[1], out);\n\n\treturn null;",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "which is the path the fake records having obeyed"
+ },
+ {
+  "label": "the shell fake writing the redirect but not reporting where - reds api-logread, whose whole conversion rests on it",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tstore.seed(found[1], out);\n\n\treturn found[1];",
+  "replace": "\tstore.seed(found[1], out);\n\n\treturn null;",
+  "probe": "packages/ci/probes/api-logread.uc",
+  "expect": "into the capture directory api/shell_capture made for it"
+ },
+ {
+  "label": "the redirect pattern loosened to catch an unquoted target, so commandV's >/dev/null becomes a file in the store - reds fakes_selftest",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "const REDIRECT = / >'([^']*)' 2>&1$/;",
+  "replace": "const REDIRECT = / >'?([^' ]+)'? 2>&1$/;",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "A REDIRECT THIS FAKE DOES NOT MODEL STORES NOTHING - the commandV target is unquoted"
+ },
+ {
+  "label": "the redirect pattern loosened to catch an unquoted target, so run() reports obeying one it must not - reds fakes_selftest",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "const REDIRECT = / >'([^']*)' 2>&1$/;",
+  "replace": "const REDIRECT = / >'?([^' ]+)'? 2>&1$/;",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "and the fake records having obeyed no redirect"
+ },
+ {
+  "label": "an unarmed capture() answering a silent success instead of api/shell's refusal floor - reds fakes_selftest",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tcaptureResult = (type(code) == 'int') ? code : null;",
+  "replace": "\tcaptureResult = (type(code) == 'int') ? code : 0;",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "an unarmed capture() answers null too - api/shell.capture refusing, not a silent 0"
+ },
+ {
+  "label": "the shell fake obeying a redirect on an argv no shell ever reads - system() execvp's an array directly, so the > is a word",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tif (command[0] != '/bin/sh' || command[1] != '-c')\n\t\treturn null;",
+  "replace": "\tif (false)\n\t\treturn null;",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "AN argv[0] THAT IS NOT A SHELL OBEYS NO REDIRECT - execvp parses no >"
+ },
+ {
+  "label": "the same ungated obey(), read off the record it keeps rather than off the store",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tif (command[0] != '/bin/sh' || command[1] != '-c')\n\t\treturn null;",
+  "replace": "\tif (false)\n\t\treturn null;",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "and the recorder says nothing was written for it"
+ },
+ {
+  "label": "the run door never obeying a redirect at all - the other half of one rule, and the half a gate is easiest to over-tighten into",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\t\twroteTo: obey(argv, runOut) });",
+  "replace": "\t\twroteTo: null });",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "A /bin/sh -c ARGV ON THE SAME DOOR DOES WRITE - one rule, not two doors"
+ },
+ {
+  "label": "the redirect pattern losing its end anchor, so a redirect-shaped argv word earlier in the command is taken for the target",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "const REDIRECT = / >'([^']*)' 2>&1$/;",
+  "replace": "const REDIRECT = / >'([^']*)' 2>&1/;",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "THE REDIRECT IS THE ONE AT THE END, never a look-alike earlier in the command"
+ },
+ {
+  "label": "the shell fake writing through writefile(), which inflates the writes() counter a probe uses to watch the code under test",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tstore.seed(found[1], out);\n\n\treturn found[1];",
+  "replace": "\tstore.writefile(found[1], out, null);\n\n\treturn found[1];",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "THE REDIRECT DID NOT MOVE THE writes() COUNTER - it seeds, it does not write"
+ },
+ {
+  "label": "a redirect that appends instead of truncating - indistinguishable through api/shell.capture, where every target is a fresh mkdtemp path",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tstore.seed(found[1], out);\n\n\treturn found[1];",
+  "replace": "\tstore.seed(found[1], (type(store.readfile(found[1], null)) == 'string' ? store.readfile(found[1], null) : '') + out);\n\n\treturn found[1];",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "A SECOND REDIRECT TO THE SAME TARGET REPLACES IT - > truncates, never appends"
+ },
+ {
+  "label": "a redirect this fake does not model writing to a path of its own instead - which a /dev/null-shaped assertion cannot see",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tlet found = match(command[2], REDIRECT);\n\n\tif (!found)\n\t\treturn null;",
+  "replace": "\tlet found = match(command[2], REDIRECT);\n\n\tif (!found) {\n\t\tstore.seed('/tmp/bm-fake-noredirect', out);\n\n\t\treturn null;\n\t}",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "AN UNMODELLED REDIRECT WRITES NOWHERE AT ALL - not /dev/null, not a path of its own"
+ },
+ {
+  "label": "resetLog() clearing only the run log, so every capturesAsked()[0] below it reads a capture from a section that had already finished",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "export function resetLog() {\n\trunLog = [];\n\tcaptureLog = [];\n};",
+  "replace": "export function resetLog() {\n\trunLog = [];\n};",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "resetLog() EMPTIES THE CAPTURE LOG TOO, not only the run log"
+ },
+ {
+  "label": "the capture door recording a fixed 5000 ms - the one value api-logread asserts, and therefore the one a constant hides behind",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tpush(captureLog, { argv: command, timeoutMs: (type(timeoutMs) == 'int') ? timeoutMs : null,",
+  "replace": "\tpush(captureLog, { argv: command, timeoutMs: 5000,",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "the capture timeout is recorded as handed in, not as a constant"
+ },
+ {
+  "label": "setCapture coercing a missing body back to the empty string, so a status armed with no file writes an empty one - the pre-F01 shape",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tcaptureOut = (type(out) == 'string') ? out : null;",
+  "replace": "\tcaptureOut = (type(out) == 'string') ? out : '';",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "AND IT WROTE NO FILE AT ALL, which is not the same event as an empty one"
+ },
+ {
+  "label": "obey() seeding a body that was never armed, so the fake records having obeyed a redirect it put nothing behind",
+  "file": "packages/ci/fakes/shell.uc",
+  "find": "\tif (type(out) != 'string')\n\t\treturn null;",
+  "replace": "\tif (false)\n\t\treturn null;",
+  "probe": "packages/ci/probes/fakes_selftest.uc",
+  "expect": "and it records having obeyed nothing, because nothing landed"
+ },
+ {
+  "label": "api/shell.capture's unread-file arm coercing a file that would not read back into the empty string - the pre-D80 shape that reached a caller as an empty log - reds api-logread",
+  "file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+  "find": "\tif (type(out) != 'string')\n\t\treturn unanswered(name + ' answered ' + code +\n\t\t\t' and the output file it redirected into could not be read back');\n",
+  "replace": "\tif (type(out) != 'string')\n\t\tout = '';\n",
+  "probe": "packages/ci/probes/api-logread.uc",
+  "expect": "A CAPTURE THAT WROTE NO FILE IS null - the output could not be read back, which is not an empty log"
+ }
+]

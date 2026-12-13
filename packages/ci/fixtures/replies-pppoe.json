@@ -1,0 +1,102 @@
+{
+	"bm.pppoe.action": [
+		"action",
+		"ok",
+		"pool",
+		"sections",
+		"skipped"
+	],
+	"bm.pppoe.carriers": [
+		"capped",
+		"carriers",
+		"filtered",
+		"limit",
+		"offset",
+		"ok",
+		"sort",
+		"total",
+		"truncated"
+	],
+	"bm.pppoe.info": [
+		"apiVersion",
+		"auditing",
+		"blind",
+		"complete",
+		"legacy",
+		"name",
+		"pools",
+		"read",
+		"release",
+		"router",
+		"settings",
+		"started",
+		"uptime"
+	],
+	"bm.pppoe.pool_add": [
+		"created",
+		"guard",
+		"id",
+		"ok"
+	],
+	"bm.pppoe.pool_check": [
+		"findings",
+		"ok",
+		"router"
+	],
+	"bm.pppoe.pool_delete": [
+		"guard",
+		"id",
+		"ok",
+		"removed"
+	],
+	"bm.pppoe.reconcile": [
+		"ok",
+		"pools"
+	],
+	"bm.pppoe.reload": [
+		"enabled",
+		"ok",
+		"pools"
+	],
+	"bm.pppoe.sessions": [
+		"auditing",
+		"blind",
+		"capped",
+		"complete",
+		"filtered",
+		"limit",
+		"offset",
+		"read",
+		"sessions",
+		"sort",
+		"total",
+		"truncated"
+	],
+	"bm.pppoe.settings_get": [
+		"counter_interval",
+		"enabled",
+		"redial_after",
+		"redial_batch"
+	],
+	"bm.pppoe.settings_set": [
+		"guard",
+		"ok",
+		"settings"
+	],
+	"bm.pppoe.stats": [
+		"eventsHandled",
+		"indexBuilds",
+		"indexSize",
+		"lastPassMs",
+		"live",
+		"pass",
+		"passTotals",
+		"queueDepth",
+		"redials",
+		"rssKb",
+		"served",
+		"sessions",
+		"ticks",
+		"uptime"
+	]
+}

@@ -1,55 +1,77 @@
 /**
- * The verdict: raw probe answers in, a readiness report out.
+ * The verdict: raw answers in, a readiness report out.
  *
- * Pure by design - no context, no I/O, no clock beyond the timestamp - because
- * the interesting branches belong to routers that are hard to keep around: one
- * still on fw3, one whose BusyBox `ip` has no `rule`, one that answered nothing
- * at all. A function of its arguments is a function a test can reach.
+ * Two roads produce raw answers, and one function turns each into the same
+ * `OpenWrtCapabilities` shape a surface renders. `capabilitiesFromAgent` reads
+ * the router's own verdict, `bm.agent readiness` - the ordinary road for every
+ * router this module still manages. `bootstrapReadiness` is the other one: a
+ * router that cannot answer `readiness` for itself - no agent, one too old for
+ * R17, one whose service is not running, or a 2.6.0+ agent whose call to it
+ * failed - still gets a verdict, built from nothing but the four questions
+ * `probe/bootstrap.ts` opened with. Neither function does any I/O; `road.ts`
+ * decides which one a live router gets.
  *
- * The sentences live in `text.ts` and the checklist rows in `checks.ts`; what
- * is left here is the part worth reading in one piece. Both are re-exported
- * below, so the split is an arrangement of this folder rather than something
- * every caller has to know about.
+ * Pure by design, both of them - no context, no clock beyond the timestamp -
+ * because the interesting branches belong to routers that are hard to keep
+ * around: one with no agent at all, one on packages a release behind the
+ * floor, one that answered nothing. A function of its arguments is a function
+ * a test can reach.
+ *
+ * The sentences live in `text.ts` and the card shapes in `checks.ts`; both are
+ * re-exported below, so the split is an arrangement of this folder rather than
+ * something every caller has to know about.
  */
-import { PACKAGE_GROUPS } from '../packages'
-import { CARDS, observedChecks, type CheckSeed } from './checks'
+import type { AgentReplies } from '../agent/contract'
+import { DEFAULT_RULES } from '../config'
+import { PACKAGE_GROUPS, type PackageGroupKey } from '../packages'
+import { emptyBootstrap, type BootstrapFacts } from './bootstrap'
+import { CARDS } from './checks'
 import {
   APK_REQUIRED,
-  CORE_TOOLS,
-  installHint,
-  type InstallContext,
-  MIN_RELEASE,
   NOT_CONNECTED,
   NOT_OPENWRT,
-  UNANSWERED,
-  opkgNotSupported,
-  releaseNumber
+  opkgNotSupported
 } from './text'
+import { releaseAtLeast } from '../agent'
 import {
   AGENT_API,
   AGENT_API_GUARD,
   AGENT_API_UPDATE,
-  emptyFacts,
+  MIN_AGENT_RELEASE,
+  emptyAgentFacts,
   type AgentCapability,
   type AgentFacts,
   type MissingPackage,
   type OpenWrtCapabilities,
   type PackageManager,
-  type ProbeFacts,
   type ReadinessCard,
   type ReadinessCheck,
   type ReadinessState,
+  type ServiceState,
   type ReadinessStatus
 } from './types'
 
 /**
+ * Whether `release` is at least `minimum`, part by part.
+ *
+ * Re-exported rather than defined here since T85: `agent/install.ts` runs the
+ * same comparison on this build's own pinned set, and `agent/` may not import
+ * from `probe/`. The one implementation is `agent/release.ts`, which also
+ * absorbed the character-for-character copy `agent/tune.ts agentAtLeast` used
+ * to carry. `judgeAgent` below calls it, so it is imported as well as passed
+ * on - a bare `export ... from` would not put the name in this file's scope.
+ */
+export { releaseAtLeast }
+
+/**
  * What the module does with the agent it found, and why.
  *
- * Every branch that ends in `usable: false` is a fall back to SSH, never a
- * failure: a router with no agent is the router this module has always managed,
- * and an agent from a release the module has not met has to leave that router
- * working rather than take it away. The only thing lost is speed and the safety
- * net, and the surfaces say so rather than going quiet.
+ * Every branch that ends in `usable: false` refuses this router outright:
+ * since T83 there is no second transport, so an agent this module cannot
+ * drive is a router it cannot manage, full stop. The one branch that is not a
+ * refusal is `apiVersion > AGENT_API.max` - the agent is from a release this
+ * module has not met, and driving what it recognises while leaving the rest
+ * alone is the only honest answer.
  */
 export function judgeAgent(facts: AgentFacts): AgentCapability {
   const base = { ...facts, canGuard: false, canUpdate: false }
@@ -63,7 +85,7 @@ export function judgeAgent(facts: AgentFacts): AgentCapability {
       ...base,
       usable: false,
       problem:
-        'The Bored Manager agent is installed but its service is not running, so this router is being managed over SSH instead. `/etc/init.d/bm-agent start` at a router shell, or check `logread -e bm-agent` for why it stopped.'
+        'The Bored Manager agent is installed but its service is not running, so this module cannot manage this router until it does. `/etc/init.d/bm-agent start` at a router shell, or check `logread -e bm-agent` for why it stopped.'
     }
   }
 
@@ -78,14 +100,23 @@ export function judgeAgent(facts: AgentFacts): AgentCapability {
     }
   }
 
-  if (facts.apiVersion < AGENT_API.min || facts.apiVersion > AGENT_API.max) {
+  if (facts.apiVersion < AGENT_API.min) {
     return {
       ...base,
       usable: false,
-      problem:
-        facts.apiVersion > AGENT_API.max
-          ? `The agent on this router speaks version ${facts.apiVersion} of the module API and this module knows up to ${AGENT_API.max}, so it is being managed over SSH. Update Bored Manager's OpenWRT module.`
-          : `The agent on this router speaks version ${facts.apiVersion} of the module API and this module needs at least ${AGENT_API.min}. Update the router packages.`
+      problem: `The agent on this router speaks version ${facts.apiVersion} of the module API and this module needs at least ${AGENT_API.min}. Update the router packages.`
+    }
+  }
+
+  // R17: module 3.7.0 manages routers with packages 2.6.0 or newer only.
+  // Checked by release rather than by `apiVersion`, which does not move
+  // release to release as often as the floor does - a router two releases
+  // behind the floor can still answer the same `apiVersion` as one on it.
+  if (!releaseAtLeast(facts.release, MIN_AGENT_RELEASE)) {
+    return {
+      ...base,
+      usable: false,
+      problem: `The router packages on this router are ${facts.release}; this module manages routers with ${MIN_AGENT_RELEASE} or newer. Install a newer release from Router packages, in Module settings - the release pinned to this module or a bundle.`
     }
   }
 
@@ -93,26 +124,17 @@ export function judgeAgent(facts: AgentFacts): AgentCapability {
     ...base,
     usable: true,
     problem: null,
+    warning: [
+      facts.apiVersion > AGENT_API.max
+        ? `The agent on this router speaks version ${facts.apiVersion} of the module API and this module knows up to ${AGENT_API.max}; what ${AGENT_API.max} describes is driven, and anything newer is left alone. Update Bored Manager's OpenWRT module.`
+        : '',
+      !facts.methods.includes('dashboard')
+        ? 'The router agent does not publish dashboard, so dashboard readings are unavailable. Reinstall or update the router packages from Module settings → Router packages, then refresh readiness. Setup and package installation remain available.'
+        : ''
+    ].filter(Boolean).join(' ') || undefined,
     canGuard: facts.apiVersion >= AGENT_API_GUARD,
     canUpdate: facts.apiVersion >= AGENT_API_UPDATE
   }
-}
-
-/**
- * The next step for a failing row, or `''` when there is nothing to add.
- *
- * `install` has been on every check since the install flow existed and no
- * surface ever read it, so the three rows that *can* be fixed from Module
- * settings - policy routing, PPPoE support, DHCP leases - were the only three
- * whose detail named no next step at all, while every row that cannot be fixed
- * from here spelled one out. A user reading "this router has the BusyBox ip"
- * was told what was wrong and left to find the form themselves.
- */
-function remedy(seed: CheckSeed, context: InstallContext): string {
-  if (!seed.install) return ''
-  const group = PACKAGE_GROUPS.find((entry) => entry.key === seed.install)
-  if (!group) return ''
-  return ` ${installHint(context, `${group.title} (${group.packages.join(', ')})`)}`
 }
 
 const RANK: Record<ReadinessStatus, number> = { bad: 0, warn: 1, unknown: 2, ok: 3 }
@@ -130,228 +152,336 @@ function stateLabelFor(state: ReadinessState): string {
   return state === 'attention' ? 'Needs attention' : 'Ready'
 }
 
-export function emptyCapabilities(): OpenWrtCapabilities {
-  return buildReadiness(emptyFacts())
+/** One card, rolled up from the rows the caller already placed in it. */
+function rollCard(shape: { key: string; title: string; okNote: string }, rows: readonly ReadinessCheck[]): ReadinessCard {
+  const failing = rows.filter((row) => row.status !== 'ok')
+  return {
+    key: shape.key,
+    title: shape.title,
+    status: worst(rows.map((row) => row.status)),
+    subtitle: `${rows.length - failing.length}/${rows.length} ok`,
+    note: failing.length ? failing.map((row) => `${row.title}: ${row.detail}`).join(' ') : shape.okNote,
+    checks: rows.map((row) => ({ label: row.title, status: row.status, pinned: row.status !== 'ok' }))
+  }
 }
 
+const CORE_CARD = CARDS.find((shape) => shape.key === 'core')!
+const AGENT_CARD = CARDS.find((shape) => shape.key === 'agent')!
+
 /**
- * The whole verdict, derived from raw answers and nothing else - no context, no
- * clock beyond the timestamp, so every branch of it is reachable from a test.
+ * The verdict for a router that cannot answer `readiness` itself.
+ *
+ * Called whenever the ordinary road is not open: no agent, one too old for
+ * R17, one whose service is stopped, one whose data outran its own schema, or
+ * a 2.6.0+ agent that published the verb but whose call to it failed or came
+ * back without the facts this module reads (`why`, in that last case, names
+ * the reason). Built from the opening round trip alone - it never pretends to
+ * know which tools, services or packages this router has, because it never
+ * asked.
  */
-export function buildReadiness(facts: ProbeFacts): OpenWrtCapabilities {
-  const tools = new Set(facts.tools)
-  const hasPppd = tools.has('pppd')
-  const hasFw4 = tools.has('fw4') && tools.has('nft')
-  const hasPppoe = hasPppd && facts.ppp.plugin && facts.ppp.kmod
-  const hasMacvlan = facts.ppp.macvlan === true
-  const hasDnsmasq = tools.has('dnsmasq')
-  const hasLogread = tools.has('logread')
-  // A functional test, and deliberately not a version string: a snapshot build
-  // reports its release as `SNAPSHOT`, so parsing one would refuse every
-  // snapshot router that has apk and works perfectly. The database on disk
-  // decides, because an apk router also keeps an `opkg` shim in PATH that
-  // answers `command -v` and then refuses to install anything.
-  const pkgManager: PackageManager | null = facts.pkgDb.apk ? 'apk' : null
-  const pkgProblem = pkgManager
-    ? null
-    : facts.pkgDb.opkg
-      ? opkgNotSupported(facts.release)
-      : APK_REQUIRED
-  const release = releaseNumber(facts.release)
-  const oldRelease = release !== null && release < MIN_RELEASE
-  const isRoot = facts.uid === 0
+export function bootstrapReadiness(
+  boot: BootstrapFacts,
+  agent: AgentCapability,
+  why?: string
+): OpenWrtCapabilities {
+  let state: ReadinessState
+  let problem: string | null
 
-  const agent = judgeAgent(facts.probed ? facts.agent : { ...facts.agent, installed: false })
-
-  const capabilityValues = {
-    hasPppoe,
-    hasMacvlan,
-    hasIpRule: facts.hasIpRule,
-    hasDnsmasq
+  if (!boot.connected) {
+    state = 'connecting'
+    problem = NOT_CONNECTED
+  } else if (!boot.probed) {
+    state = 'checking'
+    problem = boot.transportError || 'The router did not answer the opening questions.'
+  } else if (!boot.isOpenwrt) {
+    state = 'blocked'
+    problem = NOT_OPENWRT
+  } else if (!boot.pkgDb.apk) {
+    state = 'blocked'
+    problem = boot.pkgDb.opkg ? opkgNotSupported(boot.release) : APK_REQUIRED
+  } else {
+    state = 'attention'
+    problem = null
   }
-  const missingPackages: MissingPackage[] = []
-  // Only from answers. Before the probe lands every capability above is false
-  // by default rather than by observation, and listing all three groups then
-  // put "install ppp, ppp-mod-pppoe and kmod-pppoe" on the settings page for a
-  // router that had not been asked.
-  //
-  // And only when installing it could still change the answer. `ip-full` on
-  // disk is the case that made this necessary: the capability stays false
-  // because the alternatives link was never switched, or because this kernel has
-  // no policy routing at all, and `apk add ip-full` is a no-op in both. The
-  // readiness row already says so and offers no install - the form read
-  // `hasIpRule` on its own and offered it anyway, so the same router was invited
-  // to run the same no-op job for ever, which is the loop this release is about.
-  if (facts.probed) {
-    for (const group of PACKAGE_GROUPS) {
-      if (group.optional) continue
-      if (capabilityValues[group.capability]) continue
-      if (group.capability === 'hasIpRule' && facts.ip.fullPresent) continue
-      for (const name of group.packages) {
-        missingPackages.push({ name, group: group.key, for: group.purpose })
+
+  const probed = boot.probed
+  const ready = probed && problem === null
+  const isRoot = boot.uid === 0
+  const pkgManager: PackageManager | null = boot.pkgDb.apk ? 'apk' : null
+  const releaseLabel = [boot.release, boot.board].filter(Boolean).join(' · ') || 'OpenWRT'
+
+  const openwrtRow: ReadinessCheck = !probed
+    ? { key: 'openwrt', title: 'OpenWRT firmware', status: 'unknown', detail: 'The router has not answered yet.', required: true, install: null }
+    : !boot.isOpenwrt
+      ? { key: 'openwrt', title: 'OpenWRT firmware', status: 'bad', detail: NOT_OPENWRT, required: true, install: null }
+      : { key: 'openwrt', title: 'OpenWRT firmware', status: 'ok', detail: releaseLabel, required: true, install: null }
+
+  const pkgmgrRow: ReadinessCheck = !probed
+    ? { key: 'pkgmgr', title: 'Package manager (apk)', status: 'unknown', detail: 'The router has not answered yet.', required: true, install: null }
+    : pkgManager
+      ? { key: 'pkgmgr', title: 'Package manager (apk)', status: 'ok', detail: 'apk is available', required: true, install: null }
+      : {
+          key: 'pkgmgr',
+          title: 'Package manager (apk)',
+          status: 'bad',
+          detail: boot.pkgDb.opkg ? opkgNotSupported(boot.release) : APK_REQUIRED,
+          required: true,
+          install: null
+        }
+
+  const rootRow: ReadinessCheck = !probed
+    ? { key: 'root', title: 'Root access', status: 'unknown', detail: 'The router has not answered yet.', required: false, install: null }
+    : boot.uid < 0
+      ? { key: 'root', title: 'Root access', status: 'unknown', detail: 'The router did not report a user id.', required: false, install: null }
+      : isRoot
+        ? { key: 'root', title: 'Root access', status: 'ok', detail: 'Logged in as root', required: false, install: null }
+        : {
+            key: 'root',
+            title: 'Root access',
+            status: 'warn',
+            detail: `Logged in as uid ${boot.uid}. Installing packages needs root.`,
+            required: false,
+            install: null
+          }
+
+  // Absent is a warning - a router nobody has set the agent up on yet is not
+  // broken - and every other reason this road is the one in force is a real
+  // fault, said in the agent's own words when it has one to give.
+  const agentDetail =
+    why ??
+    (agent.problem ??
+      'No Bored Manager router packages on this router. Install them from Router packages, in Module settings - everything else on this page is read off them.')
+  const agentRow: ReadinessCheck = !probed
+    ? { key: 'agent', title: 'Bored Manager agent', status: 'unknown', detail: 'The router has not answered yet.', required: false, install: null }
+    : {
+        key: 'agent',
+        title: 'Bored Manager agent',
+        status: why === undefined && !agent.installed ? 'warn' : 'bad',
+        detail: agentDetail,
+        required: false,
+        install: null
       }
-    }
-  }
 
-  const missingCore = CORE_TOOLS.filter((tool: string) => !tools.has(tool))
-  let problem: string | null = null
-  if (!facts.connected) problem = NOT_CONNECTED
-  else if (!facts.probed) {
-    // Only here does the transport get to speak. A router that answered but is
-    // not OpenWRT keeps the wording it always had.
-    problem = facts.transportError || 'The OpenWRT capability probe returned no data.'
-  } else if (!facts.isOpenwrt) problem = NOT_OPENWRT
-  else if (missingCore.length) {
-    // This reaches the setup page verbatim, as the detail under "This machine
-    // cannot be managed yet" - directly above an install section that cannot
-    // supply a single one of these.
-    problem = `OpenWRT is missing required command(s): ${missingCore.join(', ')}. These are part of the base system, so they cannot be installed from here.`
-  } else if (pkgProblem) {
-    // The breaking gate. A router on opkg is not half-supported: the module
-    // would offer it an install flow that speaks a package manager it does not
-    // have, so it is stopped here with the release it actually runs.
-    problem = pkgProblem
-  }
+  const checks = [openwrtRow, pkgmgrRow, rootRow, agentRow]
+  const cards = [rollCard(CORE_CARD, [openwrtRow, pkgmgrRow, rootRow]), rollCard(AGENT_CARD, [agentRow])]
 
-  const ready = facts.probed && problem === null
-  const releaseLabel = [facts.release, facts.board].filter(Boolean).join(' · ') || 'OpenWRT'
-  const observed = observedChecks({
-    facts,
-    tools,
-    hasPppd,
-    hasFw4,
-    hasPppoe,
-    hasMacvlan,
-    hasDnsmasq,
-    hasLogread,
-    oldRelease,
-    releaseLabel,
-    pkgManager,
-    pkgProblem,
-    isRoot,
-    agent,
-    missingPackages: missingPackages.length
-  })
-
-  // Nothing has been read off this router, so ten of the thirteen rows above
-  // were a default dressed up as an observation - "ubus: Not found in PATH",
-  // "PPPoE support: Missing the pppd daemon", "Firewall4: Not found" - about a
-  // machine that had not answered a single question. `unknown` is the one
-  // honest verdict here, and it is what the card filter and the chips render.
-  const seeds: CheckSeed[] = facts.probed
-    ? observed
-    : observed.map(
-        (seed): CheckSeed => ({ ...seed, status: 'unknown', detail: UNANSWERED, install: null })
-      )
-
-  const checks: ReadinessCheck[] = seeds.map(({ card: _card, ...check }) => check)
-  const canInstall = ready && pkgManager !== null && isRoot
-  const setupNeeded = canInstall && missingPackages.length > 0
-  // Read off `missingPackages` rather than off the capabilities a second time,
-  // so an automation tab cannot offer an install that the settings page has
-  // already decided is not worth offering.
-  const missingGroups = new Set(missingPackages.map((entry) => entry.group))
-  // Hoisted above the cards on purpose: a row that names an installable group
-  // has to be able to say where to go and install it, and `installHint` needs
-  // both of the flags above to pick which of the four sentences applies.
-  const installContext: InstallContext = { probed: facts.probed, problem, pkgManager, isRoot, setupNeeded }
-  const cards: ReadinessCard[] = CARDS.map((shape) => {
-    const own = seeds.filter((seed) => seed.card === shape.key)
-    const failing = own.filter((seed) => seed.status !== 'ok')
-    return {
-      key: shape.key,
-      title: shape.title,
-      status: worst(own.map((seed) => seed.status)),
-      subtitle: `${own.length - failing.length}/${own.length} ok`,
-      // Said once. Rolling up the rows of an unanswered router repeated the
-      // same sentence up to five times in one card's Detail line.
-      note: !facts.probed
-        ? UNANSWERED
-        : failing.length
-          ? failing.map((seed) => `${seed.title}: ${seed.detail}${remedy(seed, installContext)}`).join(' ')
-          : shape.okNote,
-      checks: own.map((seed) => ({
-        label: seed.title,
-        status: seed.status,
-        pinned: seed.status !== 'ok'
-      }))
-    }
-  })
-
-  // A warning is something the user may choose to live with; only a `bad` check
-  // on a working router is worth pulling them to the settings page for - with
-  // one deliberate exception.
-  //
-  // A router with no usable agent works, and every surface says so rather than
-  // refusing. But it works over SSH: no snapshots, no commit-confirm, a lease
-  // read on a timer instead of on the event, and a pool built one round trip at
-  // a time. That is a difference worth a banner, not a sentence three pages
-  // deep - so it earns `attention` without being a `bad` check, because the
-  // router is not faulty and the card should not be red.
-  const attention =
-    ready &&
-    (setupNeeded || !agent.usable || checks.some((check) => check.status === 'bad'))
-  const state: ReadinessState = !facts.connected
-    ? 'connecting'
-    : !facts.probed
-      ? 'checking'
-      : problem
-        ? 'blocked'
-        : attention
-          ? 'attention'
-          : 'ready'
+  const canInstall = probed && boot.isOpenwrt && pkgManager !== null && isRoot
 
   return {
     t: Date.now(),
-    connected: facts.connected,
-    isOpenwrt: facts.isOpenwrt,
-    release: facts.release,
-    board: facts.board,
-    hasUbus: tools.has('ubus'),
-    hasUci: tools.has('uci'),
-    hasIp: tools.has('ip'),
-    hasLogread,
-    hasNetifd: tools.has('netifd'),
-    hasPppd,
-    hasFw4,
-    hasPppoe,
-    hasMacvlan,
-    hasDnsmasq,
-    hasIpRule: facts.hasIpRule,
-    ip: facts.ip,
-    services: facts.probed
-      ? facts.services
-      : { dnsmasq: 'unknown', netifd: 'unknown', fw4: 'unknown' },
-    // Only from answers, the same way `missingPackages` is: an unprobed router
-    // has no rules and no mwan3 by default rather than by observation, and a
-    // gate reading these must not be handed a fact nobody established.
-    foreignRules: facts.probed ? [...facts.foreignRules] : [],
-    foreignRuleCount: facts.probed ? facts.foreignRuleCount : 0,
-    foreignRulesRead: facts.probed && facts.foreignRulesRead,
-    mwan3: facts.probed ? facts.mwan3 : { config: false, running: false },
+    connected: boot.connected,
+    isOpenwrt: probed && boot.isOpenwrt,
+    release: boot.release,
+    board: boot.board,
+    hasUbus: false,
+    hasUci: false,
+    hasIp: false,
+    hasLogread: false,
+    hasNetifd: false,
+    hasPppd: false,
+    hasFw4: false,
+    hasPppoe: false,
+    hasMacvlan: false,
+    hasDnsmasq: false,
+    hasIpRule: false,
+    ip: { path: '', real: '', fullPresent: false, fullWorks: false },
+    services: { dnsmasq: 'unknown', netifd: 'unknown', fw4: 'unknown' },
+    foreignRules: [],
+    foreignRuleCount: 0,
+    foreignRulesRead: false,
+    foreignRulesSource: '',
+    foreignRulesBelow: 0,
+    mwan3: { config: false, running: false },
+    rulePrefBase: DEFAULT_RULES.rulePrefBase,
     agent,
-    rulePrefBase: facts.rulePrefBase,
-    uid: facts.uid,
+    uid: boot.uid,
     isRoot,
     pkgManager,
-    overlayFreeKb: facts.overlayFreeKb,
-    tools: [...tools].sort(),
-    probed: facts.probed,
+    overlayFreeKb: -1,
+    tools: [],
+    probed,
     problem,
     state,
     stateLabel: stateLabelFor(state),
     ready,
     checks,
     cards,
+    missingPackages: [],
+    setupNeeded: false,
+    missingFor: { pppoe: false, binding: false },
+    canInstall
+  }
+}
+
+export function emptyCapabilities(): OpenWrtCapabilities {
+  return bootstrapReadiness(emptyBootstrap(), judgeAgent(emptyAgentFacts()))
+}
+
+/**
+ * The rows the module treats as load-bearing.
+ *
+ * The router's own row set carries no such flag, and it does not need one: a
+ * missing core tool is already `blocked` in its verdict. This is only what
+ * `ReadinessCheck.required` has always meant on this side, kept so the two
+ * roads hand a surface the same shape.
+ */
+const REQUIRED_ROWS = new Set(['openwrt', 'ubus', 'uci', 'ip', 'netifd', 'pkgmgr'])
+
+/** A package group key the module knows, or `null` for one it does not. */
+function groupKey(name: string): PackageGroupKey | null {
+  const group = PACKAGE_GROUPS.find((entry) => entry.key === name)
+  return group ? group.key : null
+}
+
+/** `''` is the router's "pidof never answered", which is this side's `unknown`. */
+function serviceState(value: string | undefined): ServiceState {
+  return value === 'running' || value === 'stopped' ? value : 'unknown'
+}
+
+/**
+ * The router's own verdict, as this module's capability object.
+ *
+ * This is the whole point of `bm.agent readiness`: the checklist a surface
+ * draws, the state it colours, and the packages it offers are computed once -
+ * on the router, off the router's own facts - instead of being derived twice
+ * from two readings taken at two different moments. What stays this side is
+ * what is genuinely this side's: whether the module can drive the agent it
+ * found (`judgeAgent`), whether an install could actually run from here, and
+ * one row this side appends about the agent itself - the router has no way to
+ * say what ITS OWN version means to a module that might be older or newer.
+ *
+ * `null` when the reply is not one this projection can read - an agent that
+ * serves `readiness` but not its `facts` (a 2.6.0 build from before T71), or a
+ * half-carried reply. The caller (`road.ts`) then falls back to
+ * `bootstrapReadiness`, which is the road every router took before 2.6.0 and
+ * the one a 2.6.0+ agent takes when this call itself is the thing failing.
+ *
+ * Two facts the old shell probe used to read that this road does not, both
+ * deliberate: `ip.path`/`ip.real` (the router's verdict is `policyRouting`,
+ * the capability itself rather than which binary provides it -
+ * `model/readiness.uc` says so in the policy row) and the text of a competing
+ * rule (the count is here; the rules themselves are `bm.wanbind rules`, which
+ * this call does not make). Both stay `''`/empty rather than being guessed at.
+ */
+export function capabilitiesFromAgent(
+  boot: BootstrapFacts,
+  reply: AgentReplies.ReadinessReply
+): OpenWrtCapabilities | null {
+  const facts = reply.facts
+  const rows = reply.rows
+  const shapes = reply.cards
+  if (!facts || !rows || !shapes || !reply.state) return null
+
+  const tools = new Set(facts.tools ?? [])
+  const agent = judgeAgent(boot.agent)
+  const isRoot = facts.uid === 0
+  const pkgManager: PackageManager | null = facts.pkgDb.apk ? 'apk' : null
+
+  const missingPackages: MissingPackage[] = []
+  for (const group of reply.groups ?? []) {
+    const key = groupKey(group.key)
+    if (!key) continue
+    for (const name of group.packages) missingPackages.push({ name, group: key, for: group.purpose })
+  }
+
+  const checks: ReadinessCheck[] = rows.map((row) => ({
+    key: row.key,
+    title: row.title,
+    status: row.status,
+    detail: row.detail,
+    required: REQUIRED_ROWS.has(row.key),
+    install: row.group ? groupKey(row.group) : null
+  }))
+
+  const cards: ReadinessCard[] = shapes.map((shape) => {
+    const own = rows.filter((row) => row.card === shape.key)
+    const failing = own.filter((row) => row.status !== 'ok')
+    return {
+      key: shape.key,
+      title: shape.title,
+      status: worst(own.map((row) => row.status)),
+      subtitle: `${own.length - failing.length}/${own.length} ok`,
+      note: failing.length ? failing.map((row) => `${row.title}: ${row.detail}`).join(' ') : shape.okNote,
+      checks: own.map((row) => ({ label: row.title, status: row.status, pinned: row.status !== 'ok' }))
+    }
+  })
+
+  // One more row and card, this side's own: the router has no way to know
+  // what ITS release means to the module reading it, so the module says so.
+  // A capability warning (newer API or missing dashboard) turns an
+  // otherwise-clean `ready` router into `attention`,
+  // the same way a `bad` check or a missing package always has.
+  const agentWarn = agent.warning !== undefined
+  const agentRow: ReadinessCheck = {
+    key: 'agent',
+    title: 'Router packages',
+    status: agentWarn ? 'warn' : 'ok',
+    detail: agentWarn ? agent.warning! : `Release ${agent.release}, driven through the agent.`,
+    required: false,
+    install: null
+  }
+  const agentCard: ReadinessCard = {
+    key: 'agent',
+    title: 'Router packages',
+    status: agentRow.status,
+    subtitle: agentWarn ? '0/1 ok' : '1/1 ok',
+    note: agentWarn ? agentRow.detail : 'The agent is installed and this module is driving the router through it.',
+    checks: [{ label: agentRow.title, status: agentRow.status, pinned: agentWarn }]
+  }
+
+  const problem = reply.problem ? reply.problem : null
+  const missingGroups = new Set(missingPackages.map((entry) => entry.group))
+  const canInstall = reply.state !== 'blocked' && pkgManager !== null && isRoot
+  const state: ReadinessState = agentWarn && reply.state === 'ready' ? 'attention' : reply.state
+  const ready = state !== 'blocked'
+
+  return {
+    t: Date.now(),
+    connected: true,
+    isOpenwrt: facts.isOpenwrt === true,
+    release: facts.release,
+    board: facts.board,
+    hasUbus: tools.has('ubus'),
+    hasUci: tools.has('uci'),
+    hasIp: tools.has('ip'),
+    hasLogread: tools.has('logread'),
+    hasNetifd: tools.has('netifd'),
+    hasPppd: tools.has('pppd'),
+    hasFw4: tools.has('fw4') && tools.has('nft'),
+    hasPppoe: tools.has('pppd') && facts.ppp.plugin === true && facts.ppp.kmod === true,
+    hasMacvlan: facts.ppp.macvlan === true,
+    hasDnsmasq: tools.has('dnsmasq'),
+    hasIpRule: facts.policyRouting === true,
+    ip: { path: '', real: '', fullPresent: false, fullWorks: false },
+    services: {
+      dnsmasq: serviceState(facts.services.dnsmasq),
+      netifd: serviceState(facts.services.netifd),
+      fw4: serviceState(facts.services.fw4)
+    },
+    foreignRules: [],
+    foreignRuleCount: facts.conflict.foreign,
+    foreignRulesRead: facts.conflict.read,
+    foreignRulesSource: facts.conflict.read ? 'daemon' : '',
+    foreignRulesBelow: 0,
+    mwan3: { config: facts.mwan3.config === true, running: facts.mwan3.running === true },
+    agent,
+    rulePrefBase: DEFAULT_RULES.rulePrefBase,
+    uid: facts.uid,
+    isRoot,
+    pkgManager,
+    overlayFreeKb: facts.overlayFreeKb,
+    tools: [...tools].sort(),
+    probed: true,
+    problem,
+    state,
+    stateLabel: stateLabelFor(state),
+    ready,
+    checks: [...checks, agentRow],
+    cards: [...cards, agentCard],
     missingPackages,
-    setupNeeded,
-    // Only ever true when an install could actually run: an automation tab
-    // offering a form that would refuse is worse than one saying nothing.
+    setupNeeded: canInstall && missingPackages.length > 0,
     missingFor: {
       pppoe: canInstall && missingGroups.has('pppoe'),
-      // dnsmasq alone. `ip-full` was here while this module wrote the rules
-      // itself; the daemon writes them over netlink, so offering it on the
-      // binding tab pointed at a package that would not have helped.
       binding: canInstall && missingGroups.has('dnsmasq')
     },
     canInstall

@@ -1,0 +1,26 @@
+[
+	{
+		"label": "no rollback point kept after an app-driven install - the router's `previous` never moves, so a later `bmctl rollback` reinstalls a release two updates old - reds openwrt-agent",
+		"file": "openwrt/main/agent/install.ts",
+		"find": "  if (plan.source === 'pinned' || plan.source === 'bundle') {",
+		"replace": "  if (false) {",
+		"probe": "tests/unit/openwrt-agent.test.ts",
+		"expect": "keeps a rollback point on the router after the install"
+	},
+	{
+		"label": "the staging directory spliced into the command unquoted - a path with a shell character in it reaches a router shell as tokens - reds openwrt-agent",
+		"file": "openwrt/main/agent/stage.ts",
+		"find": "  const kept = await deps.ctx.exec(`bmctl stash ${shQuote(dir)} --json`, { timeoutMs: 60_000 })",
+		"replace": "  const kept = await deps.ctx.exec(`bmctl stash ${dir} --json`, { timeoutMs: 60_000 })",
+		"probe": "tests/unit/openwrt-agent.test.ts",
+		"expect": "keeps a rollback point on the router after the install"
+	},
+	{
+		"label": "the staging-dir check inverted - the one install that DID stage into a /tmp/bm-stage directory is the one that keeps no rollback point - reds openwrt-agent",
+		"file": "openwrt/main/agent/stage.ts",
+		"find": "  if (!STAGE_DIR.test(dir)) {",
+		"replace": "  if (STAGE_DIR.test(dir)) {",
+		"probe": "tests/unit/openwrt-agent.test.ts",
+		"expect": "keeps a rollback point on the router after the install"
+	}
+]

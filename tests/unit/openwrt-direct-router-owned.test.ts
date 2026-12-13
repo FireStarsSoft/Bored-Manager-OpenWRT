@@ -4,8 +4,9 @@ import type { OkResult } from '@shared/types'
 import activate from '../../openwrt/main/index'
 import type { DirectRow, DirectSnapshot } from '../../openwrt/main/wanbind'
 import { handoverNotice } from '../../openwrt/main/wanbind'
+import { fakeAgent } from '../helpers/agent'
 import { moduleHarness, sharedModuleConfig, type ModuleHarness } from '../helpers/module-harness'
-import { BINDING_AGENT_INFO, isProbeCommand, routerProbeOutput } from '../helpers/router'
+import { BINDING_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
 import { binding, fakeWanbind, wanbindHandover, type WanbindDaemon } from '../helpers/wanbind'
 
 /**
@@ -73,53 +74,6 @@ function host(direct: unknown[] = [RECORD]): Record<string, unknown> {
   }
 }
 
-/**
- * One LAN with an address, one WAN with a table, and one lease on it.
- *
- * `===RULESOK===` has to say 1 or the sweep reads as "the router would not
- * answer about its rules", no model is produced at all, and every assertion
- * below would pass for the wrong reason.
- */
-function sweepAnswer(): ModuleExecResult {
-  return ok(
-    [
-      '===SYS===',
-      JSON.stringify({ uptime: 3600, load: [0, 0, 0], memory: { total: 1, free: 1 } }),
-      '===DEV===',
-      '===POOL=== 0 0 0',
-      '===LEASES===',
-      '1900000000 aa:bb:cc:dd:ee:01 10.0.0.11 workshop *',
-      '===RULES===',
-      '===RULESOK===',
-      '1',
-      '===DUMP===',
-      JSON.stringify({
-        interface: [
-          {
-            interface: 'lan',
-            proto: 'static',
-            device: 'br-lan',
-            l3_device: 'br-lan',
-            up: true,
-            'ipv4-address': [{ address: '10.0.0.1', mask: 24 }],
-            uptime: 3600
-          },
-          {
-            interface: 'wan1',
-            proto: 'pppoe',
-            device: 'eth1',
-            l3_device: 'pppoe-wan1',
-            up: true,
-            'ipv4-address': [{ address: '203.0.113.5', mask: 32 }],
-            uptime: 3600,
-            ip4table: 101
-          }
-        ]
-      })
-    ].join('\n')
-  )
-}
-
 interface Router {
   harness: ModuleHarness
   daemon: WanbindDaemon
@@ -146,14 +100,19 @@ async function router(
     config: sharedModuleConfig(null)
   })
   const daemon = options.daemon ?? fakeWanbind()
+  // Every agent-info fixture publishes `dashboard` now, so the fast tick takes
+  // the ubus road; it needs `bm.agent dashboard` answered so `onSample` runs
+  // and the daemon above is actually read.
+  const agentDaemon = fakeAgent()
 
   harness.exec.mockImplementation(async (command) => {
-    if (isProbeCommand(command)) {
-      return ok(routerProbeOutput({ agent: options.agent ?? BINDING_AGENT_INFO }))
+    if (isBootstrapCommand(command)) {
+      return ok(routerBootstrapOutput({ agent: options.agent ?? BINDING_AGENT_INFO }))
     }
     const answered = daemon.answer(command)
     if (answered) return answered
-    if (command.includes("echo '===SYS==='")) return sweepAnswer()
+    const agentAnswered = agentDaemon.answer(command)
+    if (agentAnswered) return agentAnswered
     return ok()
   })
 
@@ -276,6 +235,43 @@ describe('a router that keeps its own one-to-one bindings', () => {
     // stands at is not this module's to re-derive.
     expect(sent).not.toHaveProperty('pref')
     expect(wroteNoRule(owrt)).toBe(true)
+    owrt.dispose()
+  })
+
+  it('does not send back a LAN the router worked out', async () => {
+    // A section with no `option lan` is reported with the LAN the pass derived
+    // and `lanInferred`. Sent back it reads as a name being set: the daemon
+    // freezes the guess into the file, and if the device moved LAN since the
+    // last pass it refuses the write - so Disable, which goes through this same
+    // call, is refused for a field this surface does not even show.
+    const owrt = await router({
+      daemon: fakeWanbind({
+        bindings: [binding({ id: SECTION, lan: 'lan', lanInferred: true })]
+      })
+    })
+    await owrt.sweep()
+
+    await owrt.call('directDisable', SECTION)
+    await settle(30)
+
+    const sent = owrt.daemon.payloads('bind').at(-1)
+    expect(sent?.enabled).toBe(false)
+    expect(sent).not.toHaveProperty('lan')
+    owrt.dispose()
+  })
+
+  it('does send back a LAN somebody chose', async () => {
+    const owrt = await router({
+      daemon: fakeWanbind({
+        bindings: [binding({ id: SECTION, lan: 'lan', lanInferred: false })]
+      })
+    })
+    await owrt.sweep()
+
+    await owrt.call('directDisable', SECTION)
+    await settle(30)
+
+    expect(owrt.daemon.payloads('bind').at(-1)?.lan).toBe('lan')
     owrt.dispose()
   })
 })
@@ -423,6 +419,7 @@ describe('the bindings this module wrote, on the day the router learns to keep t
         dataSchema: null,
         provides: [],
         features: [],
+        methods: [],
         guard: null,
         usable: false,
         problem: null,
@@ -450,7 +447,8 @@ describe('the bindings this module wrote, on the day the router learns to keep t
         top: 19_999,
         reason:
           'the band reaches into binding instance bmi1, which numbers its clients from 19500',
-        usable: false
+        usable: false,
+        fallbackReason: null
       }
     })
     // The daemon refuses the create for the same reason, and its sentence is
@@ -490,14 +488,135 @@ describe('the bindings this module wrote, on the day the router learns to keep t
   })
 })
 
+describe('the app\'s own half of the bind check', () => {
+  it('takes a MAC written with dashes, which is what a Windows dialog prints', async () => {
+    // `bmwan bind`, LuCI and the daemon's own `bindableMac` all read a dash as a
+    // colon. This form was the only surface that did not - so the one place with
+    // a Save button refused an address the router would have taken, and never
+    // asked the router at all.
+    const daemon = fakeWanbind()
+    daemon.on('bind_check', () => ({ ok: true, findings: [] }))
+    const owrt = await router({ daemon })
+    await owrt.sweep()
+
+    const report = (await owrt.call('directCheck', {
+      name: 'Laptop',
+      targetKind: 'mac',
+      address: 'AA-BB-CC-DD-EE-01',
+      wan: 'wan1',
+      whenDown: 'hold'
+    })) as { ok: boolean; findings: Array<{ level: string; label: string }> }
+
+    expect(report.ok).toBe(true)
+    // And it reached the router in the spelling the router answers in.
+    expect(owrt.daemon.payloads('bind_check').at(-1)?.mac).toBe('aa:bb:cc:dd:ee:01')
+    owrt.dispose()
+  })
+
+  it('weighs a dashed MAC against the sections as one device', async () => {
+    // Past the predicate, the duplicate scan compared the typed text against the
+    // labels the daemon answers in - so the two spellings of one device read as
+    // two devices and the scan matched nothing.
+    const daemon = fakeWanbind({
+      bindings: [binding({ id: 'bmdir_h1', name: 'Held', targetKind: 'mac', label: 'aa:bb:cc:dd:ee:01' })]
+    })
+    daemon.on('bind_check', () => ({ ok: true, findings: [] }))
+    const owrt = await router({ daemon })
+    await owrt.sweep()
+
+    const report = (await owrt.call('directCheck', {
+      name: 'Laptop',
+      targetKind: 'mac',
+      address: 'AA-BB-CC-DD-EE-01',
+      wan: 'wan1',
+      whenDown: 'hold'
+    })) as { ok: boolean; findings: Array<{ level: string; label: string }> }
+
+    expect(report.ok).toBe(false)
+    expect(report.findings.some((finding) => finding.label.includes('"Held" already follows'))).toBe(
+      true
+    )
+    owrt.dispose()
+  })
+
+  it('does not hold an address against a binding that is switched off', async () => {
+    // A switched-off or reader-refused section claims nothing: `readDirect`
+    // skips both when it decides who follows an address, and the daemon's own
+    // `bind_check` was repaired to do the same. Counting them here made this
+    // check stricter than the write it precedes - so after pressing Disable,
+    // which this page's hint says frees the address, a create for that address
+    // was refused by a sentence naming the section just switched off.
+    const daemon = fakeWanbind({
+      bindings: [
+        binding({ id: 'bmdir_o1', name: 'Old', label: '10.0.0.12', enabled: false }),
+        binding({ id: 'bmdir_r1', name: 'Broken', label: '10.0.0.13', usable: false, reason: 'no wan' })
+      ]
+    })
+    daemon.on('bind_check', () => ({ ok: true, findings: [] }))
+    const owrt = await router({ daemon })
+    await owrt.sweep()
+
+    const off = (await owrt.call('directCheck', {
+      name: 'Bench',
+      targetKind: 'ip',
+      address: '10.0.0.12',
+      wan: 'wan1',
+      whenDown: 'hold'
+    })) as { ok: boolean }
+    const refused = (await owrt.call('directCheck', {
+      name: 'Bench',
+      targetKind: 'ip',
+      address: '10.0.0.13',
+      wan: 'wan1',
+      whenDown: 'hold'
+    })) as { ok: boolean }
+
+    expect(off.ok).toBe(true)
+    expect(refused.ok).toBe(true)
+    owrt.dispose()
+  })
+
+  it('still refuses an address a binding in force follows', async () => {
+    // Which is what keeps the two above from being satisfied by a scan that
+    // never fires.
+    const daemon = fakeWanbind({ bindings: [binding({ id: 'bmdir_l1', name: 'Live', label: '10.0.0.14' })] })
+    daemon.on('bind_check', () => ({ ok: true, findings: [] }))
+    const owrt = await router({ daemon })
+    await owrt.sweep()
+
+    const report = (await owrt.call('directCheck', {
+      name: 'Bench',
+      targetKind: 'ip',
+      address: '10.0.0.14',
+      wan: 'wan1',
+      whenDown: 'hold'
+    })) as { ok: boolean; findings: Array<{ label: string }> }
+
+    expect(report.ok).toBe(false)
+    expect(report.findings.some((finding) => finding.label.includes('"Live" already follows'))).toBe(
+      true
+    )
+    owrt.dispose()
+  })
+})
+
 describe('creating a binding on a router that keeps its own', () => {
   it('asks the daemon for it, and stamps neither the priority nor the table', async () => {
     const daemon = fakeWanbind()
+    // The daemon's own shape: it labels a finding with the field it is about
+     // and puts the sentence in `detail`. This fixture used to invent a finding
+     // whose label was already prose, which is how the report came to show
+     // findings titled literally "lan" without any test noticing.
     daemon.on('bind_check', () => ({
       ok: true,
       findings: [
-        { level: 'pass', label: '10.0.0.12 is on LAN lan (10.0.0.0/24)' },
-        { level: 'pass', label: 'wan1 has routing table 101' }
+        {
+          level: 'pass',
+          label: 'lan',
+          detail:
+            '10.0.0.12 is on lan (10.0.0.0/24, zone lan), and that is the zone the forwarding is written from'
+        },
+        { level: 'pass', label: 'wan', detail: 'wan1 has routing table 101' }
       ]
     }))
     const owrt = await router({ daemon })
@@ -517,9 +636,18 @@ describe('creating a binding on a router that keeps its own', () => {
     }
 
     expect(report.ok).toBe(true)
-    // The router's own reading of itself, shown as the report's own findings.
+    // The router's own reading of itself, shown as the report's own findings -
+    // with the sentence as the headline rather than the field name.
+    // One sentence, so the whole of it is the headline and there is nothing
+    // left underneath. A finding split at the first full stop would have been
+    // split inside `10.0.0.12`, which is why the split looks for `. ` and not
+    // for a dot.
     expect(report.findings.map((finding) => finding.label)).toContain(
-      '10.0.0.12 is on LAN lan (10.0.0.0/24)'
+      '10.0.0.12 is on lan (10.0.0.0/24, zone lan), and that is the zone the forwarding is written from'
+    )
+    expect(report.findings.map((finding) => finding.label)).not.toContain('lan')
+    expect(report.findings.find((finding) => finding.label.startsWith('10.0.0.12'))?.detail).toBe(
+      undefined
     )
 
     await owrt.call('directApply', { token: report.token, values })
@@ -529,6 +657,11 @@ describe('creating a binding on a router that keeps its own', () => {
     expect(sent?.ip).toBe('10.0.0.12')
     expect(sent?.wan).toBe('wan1')
     expect(sent?.when_down).toBe('fallback')
+    // Nothing was chosen on the form, so nothing is sent and the router works
+    // the LAN out from the address. Sending an empty string instead would be
+    // this module asking for a binding with no firewall path, which is what
+    // every binding it made before this release had.
+    expect(sent).not.toHaveProperty('lan')
     // A create has no rule standing anywhere for a number to have to match, and
     // the daemon allocates from a band this module cannot see - so a guess here
     // is the one way to collide with a binding made at a router shell.

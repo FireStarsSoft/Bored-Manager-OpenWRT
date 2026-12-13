@@ -1,0 +1,130 @@
+[
+	{
+		"label": "the sampler never stops - a five-second timer runs for the life of the daemon on a router nobody is looking at, which is the one cost this whole verb was shaped around [R15] - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\t\tif (!watched(millis())) {\n\t\t\tstop();\n\n\t\t\treturn;\n\t\t}",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "THE SAMPLER IS GONE once nobody has watched for sixty seconds"
+	},
+	{
+		"label": "the series ring is never trimmed - it grows by one point every five seconds for as long as anybody watches, and the dashboard reply grows with it - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\twhile (length(series) > SERIES_MAX)\n\t\tshift(series);",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "THE RING HOLDS SIXTY AND NO MORE"
+	},
+	{
+		"label": "the previous counters are never kept, so every sample diffs against nothing and every rate on every chart is a flat zero for ever - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\tbefore = (measured.counters === null) ? before : { at: at, counters: measured.counters };",
+		"replace": "\tbefore = null;",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "five seconds and 500,000 bytes later the lan reads 100,000 bytes a second"
+	},
+	{
+		"label": "a counter that went backwards is reported as a negative rate - an interface that was recreated, or a 32-bit counter wrapping, draws a chart below zero - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\t\t\trx: (rx > had.rx) ? int((rx - had.rx) / elapsed) : 0,",
+		"replace": "\t\t\trx: int((rx - had.rx) / elapsed),",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "a counter that went backwards is floored at zero, never negative"
+	},
+	{
+		"label": "`free` is read instead of `available`, so a healthy router reports itself nearly out of memory - the page cache counts as used and the memory tile is red on every well-behaved router (parse.ts:108) - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\tlet free = number(memory.available, number(memory.free, 0));",
+		"replace": "\tlet free = number(memory.free, 0);",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "memFree is available, not free - free alone counts the page cache as used"
+	},
+	{
+		"label": "the load average is passed on raw instead of divided by 65536 - procd hands a fixed-point integer and the dashboard draws a load of thirty-two thousand (parse.ts:111) - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\t\tload1: raw === null ? null : raw / 65536.0,",
+		"replace": "\t\tload1: raw,",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "load1 is the fixed-point integer divided by 65536"
+	},
+	{
+		"label": "a daemon that did not answer contributes ZERO instead of null - `wanFree: 0` reads as a pool with no seats left, on exactly the ticks when nothing knows yet - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\tcaller('bm.wanbind', 'info', {}, function(answer) {\n\t\tif (type(answer) == 'object' && answer.ok === true)\n\t\t\tout.binding = answer.data;\n\t}, settle);",
+		"replace": "\tcaller('bm.wanbind', 'info', {}, function(answer) {\n\t\tout.binding = (type(answer) == 'object' && answer.ok === true) ? answer.data : {};\n\t}, settle);",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "A BINDER THAT DID NOT ANSWER CONTRIBUTES null, NEVER ZERO - zero reads as a full pool"
+	},
+	{
+		"label": "the log error map is re-read on every five-second tick instead of every thirty - a logread process and 300 lines of text six times a minute on a router nobody is looking at closely - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\tif (logAt > 0 && (at - logAt) < LOG_EVERY_MS)\n\t\treturn logErrors;",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "FIVE SECONDS LATER THE LOG IS NOT READ AGAIN - it is on a thirty-second cadence"
+	},
+	{
+		"label": "a log code is pinned on an interface that is UP - a session that recovered minutes ago is drawn red off a stale line, which is why netifd's own answer has to win - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\t\tif (!length(text(code)) && one.up !== true && exists(errors, one.name))",
+		"replace": "\t\tif (!length(text(code)) && exists(errors, one.name))",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "AND A SESSION THAT IS UP IS NEVER GIVEN A CODE OUT OF THE LOG, however recent the line"
+	},
+	{
+		"label": "an instance seat outranks a hand-placed binding - the device table shows the WAN a pool handed out rather than the one a person typed, and the seat is the thing that moves - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\t\t\tlet which = (bound !== null) ? bound : seat;",
+		"replace": "\t\t\tlet which = (seat !== null) ? seat : bound;",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "A HAND-PLACED BINDING WINS OVER AN INSTANCE SEAT, and this client has both"
+	},
+	{
+		"label": "a binder that answered nothing at all is reported as read - the device table shows every client with no WAN and no state as though that were the router, rather than saying the join did not happen - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/device_join.uc",
+		"find": "out.read = complete == 2;",
+		"replace": "out.read = true;",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "BUT SAYS THE JOIN WAS NOT READ"
+	},
+	{
+		"label": "the interfaces table reports the store's rows as read whatever the store says - a partial audit of a 5,000-interface router renders as the whole router [F16] - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\tout.read = held.read;\n\tout.auditing = held.auditing;\n\tout.source = held.source;",
+		"replace": "\tout.read = true;\n\tout.auditing = held.auditing;\n\tout.source = held.source;",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "WHILE THE STORE IS INCOMPLETE THE TABLE SAYS read:false"
+	},
+	{
+		"label": "a sample with no caller picks a default instead of refusing - which is how a daemon ends up making the blocking nested-uloop call [F41] that the injected caller exists to prevent - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\tif (type(caller) != 'function') {\n\t\tlet refused = { ok: false, reason: 'no-caller' };\n\n\t\tif (done !== null)\n\t\t\tdone(refused);\n\n\t\treturn refused;\n\t}\n\n\tlet at = millis();",
+		"replace": "\tif (type(caller) != 'function')\n\t\tcaller = function(object, method, args, cb, settle) { settle(); };\n\n\tlet at = millis();",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "and so is a sample"
+	},
+	{
+		"label": "`interfaces` takes a fresh links() reading of its own - two readings milliseconds apart make every rate nonsense, and a table opened on a router nobody is sampling pays for /proc/net/dev on every call - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\tlet rates = lastRates;",
+		"replace": "\tlet measured = ratesFrom(procLinks(null), millis(), wanted(held.ifaces));\n\tlet rates = measured.rates;",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "AND THE TABLE COSTS NO /proc/net/dev READ AT ALL"
+	},
+	{
+		"label": "an IP binding is collected and never joined - half of what a person can bind is spelled as an address, and every one of those clients shows on the device table as bound to nothing - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\t\t\tif (bound === null && exists(seen.byIp, lease.ip))\n\t\t\t\tbound = seen.byIp[lease.ip];",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "AN IP BINDING JOINS BY ADDRESS - half of what a person can bind is spelled that way"
+	},
+	{
+		"label": "mainDevice collapsed into the layer-3 device the way `device` is - an up PPPoE session names `pppoe-<name>` instead of the port it dials on, and the module's binding page drops it from its carrier's pool until it goes down again - reds agent/ctl_metrics",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc",
+		"find": "\t\t\tmainDevice: text(one.device),",
+		"replace": "\t\t\tmainDevice: length(text(one.l3Device)) ? text(one.l3Device) : text(one.device),",
+		"probe": "packages/ci/probes/agent/ctl_metrics.uc",
+		"expect": "AND STILL NAMES THE PORT IT DIALS ON in mainDevice"
+	}
+]

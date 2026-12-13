@@ -32,6 +32,21 @@ export interface JobStarter {
   readonly busy: boolean
   start(spec: JobSpec): OpenWrtJob
   list(): OpenWrtJob[]
+  /**
+   * The snapshot id of the guard the running job armed, or `''`.
+   *
+   * Here rather than on a separate object because this is the only thing the
+   * domains hold that comes from the wrapper below: `agentDeps()` on each side
+   * reads it, `client.ts` puts it on every write the contract says takes one,
+   * and no domain has to know any of that. Optional on the interfaces the
+   * domains declare, so a test that hands one a bare `{start, list}` still
+   * type-checks - and gets exactly what a router with no agent gets, which is
+   * no guard key at all.
+   *
+   * Optional here too, because the plain runner this wraps has no guard of its
+   * own: it is the WRAPPER that arms one, so it is the wrapper that can answer.
+   */
+  guard?(): string
 }
 
 /**
@@ -80,6 +95,18 @@ function timeoutFor(items: number): number {
  * carry a banner for - repeating it on every job would be noise, not news.
  */
 export function guardedJobs(inner: JobStarter, deps: AgentDeps): JobStarter {
+  /**
+   * The snapshot the running job armed, which every write it makes joins.
+   *
+   * One variable rather than one per job, because the module runs one job at a
+   * time - every caller refuses to start a second while `busy` - and because
+   * the router refuses to arm a second guard while one is armed. If two ever
+   * did overlap, the second job's arm clears this first, so the first job's
+   * remaining writes ask the daemon to arm one and are REFUSED by name rather
+   * than quietly joining a snapshot that is not theirs.
+   */
+  let held = ''
+
   return {
     get busy(): boolean {
       return inner.busy
@@ -87,6 +114,10 @@ export function guardedJobs(inner: JobStarter, deps: AgentDeps): JobStarter {
 
     list(): OpenWrtJob[] {
       return inner.list()
+    },
+
+    guard(): string {
+      return held
     },
 
     start(spec: JobSpec): OpenWrtJob {
@@ -111,8 +142,9 @@ export function guardedJobs(inner: JobStarter, deps: AgentDeps): JobStarter {
         {
           name: 'Arm the safety net',
           run: async (): Promise<void | { warning: string }> => {
+            held = ''
             const result = unwrap(
-              await agentCall(deps, 'guard_arm', {
+              await agentCall<{ snapshot?: unknown }>(deps, 'guard_arm', {
                 reason: spec.kind,
                 timeout: timeoutFor(spec.items.length)
               })
@@ -129,6 +161,13 @@ export function guardedJobs(inner: JobStarter, deps: AgentDeps): JobStarter {
             }
 
             armed = true
+            // What every write between here and the confirm sends, at the
+            // objects whose contract declares the key. Without it each of them
+            // asks the daemon to arm a guard of its own, the agent answers
+            // "a guard is already armed", and the daemon refuses the write -
+            // so a job that armed a safety net could not do the work it armed
+            // it for, on exactly the routers new enough to have one.
+            held = typeof result.data?.snapshot === 'string' ? result.data.snapshot : ''
           }
         },
         ...spec.items,
@@ -150,7 +189,19 @@ export function guardedJobs(inner: JobStarter, deps: AgentDeps): JobStarter {
         }
       ]
 
-      return inner.start({ ...spec, items })
+      return inner.start({
+        ...spec,
+        items,
+        // The confirm item clears `held` on the road where it runs. This is the
+        // other road: `onError: 'abort'` means a failed item stops the job
+        // before that item, and a snapshot left standing here would be sent on
+        // the next job's writes as a guard id the router has never heard of -
+        // refused, every one of them, until something happened to clear it.
+        onFinished: async (finished) => {
+          held = ''
+          await spec.onFinished?.(finished)
+        }
+      })
     }
   }
 }

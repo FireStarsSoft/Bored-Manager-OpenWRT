@@ -5,13 +5,9 @@ import type { ModuleExecResult } from '@shared/modules'
 import type { OkResult } from '@shared/types'
 import activate from '../../openwrt/main/index'
 import { FEATURES } from '../../openwrt/main/requirements'
+import { fakeAgent, healthyReadiness } from '../helpers/agent'
 import { moduleHarness, sharedModuleConfig } from '../helpers/module-harness'
-import {
-  BINDING_AGENT_INFO,
-  isProbeCommand,
-  routerProbeOutput,
-  type RouterProbeOptions
-} from '../helpers/router'
+import { BINDING_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
 
 /**
  * One gate, in front of every method.
@@ -56,22 +52,80 @@ function hostData(): unknown {
   }
 }
 
+/**
+ * The same shape `tests/helpers/router.ts` offered before T83, kept local here
+ * because this file is the one that still needs every knob: which tools are
+ * missing, which services are down, what the competing-rule scan found. Since
+ * the router answers its own readiness now, these all become facts inside
+ * `bm.agent readiness`'s reply (`readinessReplyFrom` below) rather than shell
+ * sections.
+ */
+interface RouterShape {
+  /** Tool names to leave out, e.g. `['dnsmasq']`; `'ip-full'` clears policy routing. */
+  without?: readonly string[]
+  /** What `bm.agent info` answers. Omitted or `null` means no agent at all. */
+  agent?: Record<string, unknown> | null
+  /** The `===SERVICE===` mini-language `probe/command.ts` used to carry: `pidof`/`nftok` say the question could be asked, the name beside it says the process answered. */
+  service?: readonly string[]
+  /** The `===CONFLICT===` body, `total N` included; `mwan3conf`/`mwan3run` mark mwan3. */
+  conflict?: readonly string[]
+}
+
+/** `bm.agent readiness`'s reply for one `RouterShape`. */
+function readinessReplyFrom(shape: RouterShape): Record<string, unknown> {
+  const without = new Set(shape.without ?? [])
+  const running = (asked: string, name: string): string =>
+    (shape.service ?? []).includes(asked) ? ((shape.service ?? []).includes(name) ? 'running' : 'stopped') : 'unknown'
+  const conflictLines = shape.conflict ?? ['total 0']
+  const totalLine = conflictLines.find((line) => /^total\s+\d+$/.test(line))
+  const foreign = totalLine ? Number(totalLine.split(/\s+/)[1]) : 0
+
+  return healthyReadiness({
+    facts: {
+      policyRouting: !without.has('ip-full'),
+      ppp: { plugin: !without.has('pppd'), kmod: !without.has('pppd'), macvlan: false },
+      tools: [
+        'ubus', 'uci', 'ip', 'netifd', 'logread',
+        ...(without.has('fw4') ? [] : ['fw4']),
+        ...(without.has('nft') ? [] : ['nft']),
+        ...(without.has('pppd') ? [] : ['pppd']),
+        ...(without.has('dnsmasq') ? [] : ['dnsmasq'])
+      ],
+      services: {
+        netifd: running('pidof', 'netifd'),
+        dnsmasq: running('pidof', 'dnsmasq'),
+        fw4: running('nftok', 'fw4')
+      },
+      conflict: { read: Number.isFinite(foreign), foreign: Number.isFinite(foreign) ? foreign : 0 },
+      mwan3: { config: conflictLines.includes('mwan3conf'), running: conflictLines.includes('mwan3run') }
+    }
+  })
+}
+
 interface Router {
   call(method: string, ...args: unknown[]): Promise<unknown>
   /** Answer the next probe differently, then run one. */
-  reprobe(options: RouterProbeOptions): Promise<void>
+  reprobe(options: RouterShape): Promise<void>
   dispose(): void
 }
 
-async function router(options: RouterProbeOptions = {}): Promise<Router> {
+async function router(options: RouterShape = {}): Promise<Router> {
   let shape = options
+  const agent = fakeAgent()
+  agent.on('readiness', () => readinessReplyFrom(shape))
   const harness = moduleHarness('openwrt', () => ok(), {
     hostData: hostData(),
     config: sharedModuleConfig(null)
   })
-  harness.exec.mockImplementation(async (command) =>
-    isProbeCommand(command) ? ok(routerProbeOutput(shape)) : ok()
-  )
+  harness.exec.mockImplementation(async (command) => {
+    if (isBootstrapCommand(command)) {
+      // Omitted means no agent at all, the same default `RouterShape` always
+      // had: most of these cases are precisely about the router that has lost
+      // everything, and a fallback here would quietly hand them one back.
+      return ok(routerBootstrapOutput({ agent: shape.agent ?? null }))
+    }
+    return agent.answer(command) ?? ok()
+  })
   const runtime = activate(harness.ctx)
   runtime.applyPollers?.()
   await settle()
@@ -300,8 +354,12 @@ describe('a rule that outranks everything this module writes', () => {
     const [first] = report(result).findings
     expect(first.level).toBe('warning')
     expect(first.label).toContain('4 ip rule(s) outrank')
-    expect(first.detail).toContain('100: from 192.168.9.0/24 lookup 42')
-    expect(first.detail).toContain('and 3 more')
+    // No rule text to preview any more: `bm.agent readiness` carries the
+    // count, not the rules themselves - `bm.wanbind rules`, which the Monitor
+    // walks, is where a rule's own text still lives - so the sentence points
+    // there instead of opening on a stray ", and 4 more".
+    expect(first.detail).toContain('The Monitor, under WAN Binding, lists each one.')
+    expect(first.detail).not.toMatch(/^,/)
     owrt.dispose()
   })
 

@@ -9,6 +9,7 @@ import type { FormFieldOption } from '@shared/module-ui'
 import type { OkResult } from '@shared/types'
 import type { PoolSettings } from '../agent'
 import { bulkPoolAction, carrierOptions, connAction, sweepPools } from './actions'
+import { sessionPage, carrierPage } from './pages'
 import { applyPool } from './create'
 import { applyPoolSet } from './edit'
 import { deletePool } from './lifecycle'
@@ -87,6 +88,14 @@ export class PppoeManager {
 
   rows(poolId: unknown, scope?: unknown): PppoeDisplayRow[] {
     return rows(this.runtime, poolId, scope)
+  }
+
+  page(poolId: unknown, scope: unknown, query: unknown) {
+    return sessionPage(this.runtime, poolId, scope, query)
+  }
+
+  carrierPage(query: unknown) {
+    return carrierPage(this.runtime, query)
   }
 
   legacyRows(): PppoeLegacyRow[] {

@@ -1,0 +1,721 @@
+{
+	"bm.agent": {
+		"capacity": {
+			"keys": [
+				"at",
+				"cachedAt",
+				"ceiling",
+				"constants",
+				"estimate",
+				"fresh",
+				"hardware",
+				"issues",
+				"load",
+				"needed",
+				"ok",
+				"reason",
+				"requirements",
+				"software",
+				"stability",
+				"stale",
+				"tiers"
+			],
+			"handTranscribed": [
+				"reason",
+				"stale"
+			],
+			"source": "the re-entrant branch, where a second report arrives while the first is still inside a nested loop waiting on a daemon - reachable only from a synchronous ubus call, never from one thread calling report() in order - capacity.uc:1050-1056"
+		},
+		"config_delete": {
+			"keys": [
+				"ok",
+				"reason"
+			]
+		},
+		"config_diff": {
+			"keys": [
+				"at",
+				"changes",
+				"id",
+				"ok",
+				"packages",
+				"reason"
+			]
+		},
+		"config_export": {
+			"keys": [
+				"id",
+				"ok",
+				"reason",
+				"text"
+			]
+		},
+		"config_list": {
+			"keys": [
+				"snapshots"
+			]
+		},
+		"config_restore": {
+			"keys": [
+				"changes",
+				"dryRun",
+				"id",
+				"ok",
+				"packages",
+				"reason",
+				"reloaded",
+				"restored"
+			],
+			"handTranscribed": [
+				"reloaded"
+			],
+			"source": "the real (non-dry-run) restore succeeding all the way through - restore.uc:280"
+		},
+		"config_show": {
+			"keys": [
+				"at",
+				"baseline",
+				"id",
+				"ok",
+				"packages",
+				"reason",
+				"release",
+				"schema"
+			]
+		},
+		"config_snapshot": {
+			"keys": [
+				"id",
+				"ok",
+				"packages",
+				"reason"
+			],
+			"handTranscribed": [
+				"id",
+				"packages"
+			],
+			"source": "bm.snapshot.take() success - snapshot.uc:298"
+		},
+		"guard_arm": {
+			"keys": [
+				"deadline",
+				"ok",
+				"reason",
+				"snapshot",
+				"timeout"
+			],
+			"handTranscribed": [
+				"deadline",
+				"snapshot",
+				"timeout"
+			],
+			"source": "arm() success, which needs bm.snapshot.take() to succeed first - guard.uc:121"
+		},
+		"guard_cancel": {
+			"keys": [
+				"ok",
+				"reason",
+				"restored",
+				"snapshot",
+				"why"
+			],
+			"handTranscribed": [
+				"restored",
+				"why"
+			],
+			"source": "cancel() actually restoring a snapshot that exists - guard.uc:155"
+		},
+		"guard_confirm": {
+			"keys": [
+				"ok",
+				"reason",
+				"snapshot"
+			]
+		},
+		"guard_status": {
+			"keys": [
+				"armed",
+				"armedAt",
+				"deadline",
+				"reason",
+				"remaining",
+				"snapshot"
+			]
+		},
+		"info": {
+			"keys": [
+				"apiVersion",
+				"dataSchema",
+				"enabled",
+				"features",
+				"guard",
+				"name",
+				"provides",
+				"release",
+				"schema",
+				"started",
+				"updateUrl",
+				"uptime"
+			]
+		},
+		"install_packages": {
+			"keys": [
+				"detail",
+				"dryRun",
+				"group",
+				"ok",
+				"packages",
+				"reason",
+				"updateOk"
+			]
+		},
+		"requirements": {
+			"keys": [
+				"asked",
+				"ok",
+				"rows"
+			]
+		},
+		"stats": {
+			"keys": [
+				"rssKb",
+				"served",
+				"uptime"
+			]
+		},
+		"tune_get": {
+			"keys": [
+				"file",
+				"ok",
+				"persisted",
+				"values"
+			]
+		},
+		"tune_set": {
+			"keys": [
+				"applied",
+				"file",
+				"flowOffload",
+				"ok",
+				"persisted",
+				"reason",
+				"reloaded"
+			]
+		},
+		"update_apply": {
+			"keys": [
+				"current",
+				"dryRun",
+				"from",
+				"guard",
+				"hint",
+				"latest",
+				"migrated",
+				"ok",
+				"packages",
+				"reason",
+				"running",
+				"to",
+				"verified"
+			],
+			"handTranscribed": [
+				"current",
+				"dryRun",
+				"from",
+				"guard",
+				"latest",
+				"migrated",
+				"packages",
+				"running",
+				"to",
+				"verified"
+			],
+			"source": "every branch past the first refusal needs check().ok, which needs the same real fetch and signature verify as update_check - update.uc:379-501"
+		},
+		"update_check": {
+			"keys": [
+				"caBundle",
+				"comparable",
+				"configSchema",
+				"current",
+				"hint",
+				"key",
+				"latest",
+				"manifestPath",
+				"minAgentVersion",
+				"newer",
+				"notes",
+				"ok",
+				"packages",
+				"reason",
+				"url"
+			],
+			"handTranscribed": [
+				"caBundle",
+				"comparable",
+				"configSchema",
+				"key",
+				"latest",
+				"manifestPath",
+				"minAgentVersion",
+				"newer",
+				"notes",
+				"packages",
+				"url"
+			],
+			"source": "check() success, which needs a real fetch through the bare system() builtin and a real bm.signature.verify() - update.uc:261-283"
+		},
+		"update_rollback": {
+			"keys": [
+				"guard",
+				"migrated",
+				"ok",
+				"packages",
+				"reason"
+			],
+			"handTranscribed": [
+				"guard",
+				"migrated",
+				"packages"
+			],
+			"source": "a real `apk add` of a previous package set - update.uc:553-561"
+		},
+		"update_status": {
+			"keys": [
+				"at",
+				"from",
+				"migrated",
+				"packages",
+				"to"
+			],
+			"handTranscribed": [
+				"migrated"
+			],
+			"source": "the record a finished update writes, which needs the real `apk add` and the real `bmctl migrate` this probe never runs; with no record the method answers its own four-key default - update.uc:472, agent.uc:222-225"
+		}
+	},
+	"bm.pppoe": {
+		"action": {
+			"keys": [
+				"action",
+				"ok",
+				"pool",
+				"reason",
+				"sections",
+				"skipped"
+			]
+		},
+		"carriers": {
+			"keys": [
+				"carriers",
+				"ok",
+				"reason"
+			]
+		},
+		"info": {
+			"keys": [
+				"apiVersion",
+				"blind",
+				"legacy",
+				"name",
+				"pools",
+				"release",
+				"router",
+				"settings",
+				"started",
+				"uptime"
+			]
+		},
+		"pool_add": {
+			"keys": [
+				"created",
+				"findings",
+				"id",
+				"ok",
+				"reason"
+			]
+		},
+		"pool_check": {
+			"keys": [
+				"findings",
+				"ok",
+				"reason",
+				"router"
+			]
+		},
+		"pool_create": {
+			"keys": [
+				"created",
+				"findings",
+				"id",
+				"ok",
+				"reason"
+			]
+		},
+		"pool_delete": {
+			"keys": [
+				"id",
+				"legacy",
+				"ok",
+				"reason",
+				"removed"
+			],
+			"handTranscribed": [
+				"legacy"
+			],
+			"source": "the v1 sequence-range pool shape this fixture never creates - service.uc:1148-1195"
+		},
+		"pool_set": {
+			"keys": [
+				"changed",
+				"findings",
+				"id",
+				"ok",
+				"reason"
+			]
+		},
+		"reconcile": {
+			"keys": [
+				"ok",
+				"pools"
+			]
+		},
+		"sessions": {
+			"keys": [
+				"blind",
+				"limit",
+				"offset",
+				"sessions",
+				"total",
+				"truncated"
+			]
+		},
+		"settings_get": {
+			"keys": [
+				"counter_interval",
+				"enabled",
+				"redial_after",
+				"redial_batch"
+			]
+		},
+		"settings_set": {
+			"keys": [
+				"ok",
+				"reason",
+				"settings"
+			]
+		},
+		"stats": {
+			"keys": [
+				"eventsHandled",
+				"indexBuilds",
+				"indexSize",
+				"lastPassMs",
+				"pass",
+				"queueDepth",
+				"redials",
+				"rssKb",
+				"served",
+				"sessions",
+				"ticks",
+				"uptime"
+			]
+		}
+	},
+	"bm.wanbind": {
+		"assignments": {
+			"keys": [
+				"assignments"
+			]
+		},
+		"bind": {
+			"keys": [
+				"binding",
+				"due",
+				"ok",
+				"pending",
+				"reason"
+			]
+		},
+		"bind_check": {
+			"keys": [
+				"findings",
+				"ok"
+			]
+		},
+		"bind_many": {
+			"keys": [
+				"due",
+				"ok",
+				"pending",
+				"reason",
+				"refused",
+				"results",
+				"written"
+			]
+		},
+		"bindings": {
+			"keys": [
+				"band",
+				"bindings",
+				"counts",
+				"filtered",
+				"instances",
+				"maintained"
+			]
+		},
+		"flush": {
+			"keys": [
+				"bindings",
+				"forwardings",
+				"ok",
+				"reason",
+				"removed"
+			]
+		},
+		"info": {
+			"keys": [
+				"apiVersion",
+				"bindingsMaintained",
+				"configured",
+				"core",
+				"enabled",
+				"instances",
+				"interval",
+				"local",
+				"name",
+				"netifd",
+				"netlink",
+				"release",
+				"settings",
+				"started",
+				"uptime"
+			]
+		},
+		"instance_check": {
+			"keys": [
+				"allocated",
+				"effective",
+				"findings",
+				"moves",
+				"ok",
+				"pool",
+				"reason",
+				"scope"
+			]
+		},
+		"instance_delete": {
+			"keys": [
+				"forwardings",
+				"id",
+				"instance",
+				"ok",
+				"reason",
+				"removed"
+			],
+			"handTranscribed": [
+				"instance"
+			],
+			"source": "the one branch that swaps `id`/`forwardings` for the full configured-instance record, fired only when flushScope() itself refuses - service.uc:5936-5937"
+		},
+		"instance_set": {
+			"keys": [
+				"findings",
+				"flushed",
+				"instance",
+				"ok",
+				"pass",
+				"prepared",
+				"read",
+				"reason",
+				"unverified",
+				"verified"
+			]
+		},
+		"layout": {
+			"keys": [
+				"interfaces",
+				"ok",
+				"reason",
+				"stated"
+			]
+		},
+		"lease": {
+			"keys": [
+				"action",
+				"handled",
+				"ok",
+				"reason"
+			]
+		},
+		"pin": {
+			"keys": [
+				"evicted",
+				"mac",
+				"ok",
+				"reason",
+				"wan"
+			]
+		},
+		"reassign": {
+			"keys": [
+				"from",
+				"mac",
+				"ok",
+				"reason",
+				"wan"
+			]
+		},
+		"reconcile": {
+			"keys": [
+				"core",
+				"due",
+				"folded",
+				"ok",
+				"passes",
+				"pending",
+				"reason"
+			]
+		},
+		"release": {
+			"keys": [
+				"mac",
+				"ok",
+				"queued",
+				"reason"
+			]
+		},
+		"reload": {
+			"keys": [
+				"due",
+				"instances",
+				"kept",
+				"ok",
+				"pending",
+				"rebuilt"
+			]
+		},
+		"rule_explain": {
+			"keys": [
+				"found",
+				"ok",
+				"read",
+				"rule"
+			]
+		},
+		"rules": {
+			"keys": [
+				"bands",
+				"capped",
+				"count",
+				"limit",
+				"main",
+				"offset",
+				"ok",
+				"raw",
+				"read",
+				"reasonsOmitted",
+				"rules",
+				"tables"
+			]
+		},
+		"settings_get": {
+			"keys": [
+				"band",
+				"catch_all_pref_base",
+				"catch_all_table",
+				"direct_pref_base",
+				"enabled",
+				"interval",
+				"lan_local",
+				"local",
+				"local_pref_base",
+				"release_grace",
+				"rule_pref_base",
+				"wan_error_grace",
+				"wan_table_base",
+				"wan_warn_uptime"
+			]
+		},
+		"settings_set": {
+			"keys": [
+				"ok",
+				"reason",
+				"settings"
+			]
+		},
+		"stats": {
+			"keys": [
+				"assigned",
+				"core",
+				"eventsHandled",
+				"lastPassMs",
+				"netifd",
+				"netlink",
+				"pass",
+				"queueDepth",
+				"released",
+				"rssKb",
+				"served",
+				"ticks",
+				"timings",
+				"uptime"
+			]
+		},
+		"unassign": {
+			"keys": [
+				"mac",
+				"ok",
+				"reason"
+			]
+		},
+		"unbind": {
+			"keys": [
+				"id",
+				"ok",
+				"reason",
+				"removed",
+				"swept"
+			]
+		},
+		"unbind_many": {
+			"keys": [
+				"due",
+				"ok",
+				"pending",
+				"reason",
+				"removed",
+				"results"
+			]
+		},
+		"verify": {
+			"keys": [
+				"checked",
+				"extra",
+				"missing",
+				"ok",
+				"present",
+				"read",
+				"reason"
+			]
+		},
+		"waiting": {
+			"keys": [
+				"capped",
+				"counts",
+				"limit",
+				"offset",
+				"total",
+				"waiting"
+			]
+		},
+		"wans": {
+			"keys": [
+				"carriers",
+				"ok",
+				"reason",
+				"wans"
+			]
+		}
+	}
+}

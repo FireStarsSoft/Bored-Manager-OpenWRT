@@ -1,21 +1,24 @@
 /**
- * What the four install sources are, and what a check freezes into a token.
+ * What the five install sources are, and what a check freezes into a token.
  *
- * The four exist because they have four different trust roots, not because
- * anybody wanted four buttons - see `manifest.ts` for the table. They converge
- * on one execution path, and that convergence is the point: a directory of
- * verified `.apk` files on the router, and one `apk add` over it. Adding a
- * fifth source later means adding a way to fill that directory, not another
- * installer.
+ * They exist because they have different trust roots, not because anybody
+ * wanted five buttons - see `manifest.ts` for the table. `pinned`, `bundle`
+ * and `path` converge on one execution path: a directory of verified `.apk`
+ * files on the router, and one `apk add` over it. `github` and `previous` do
+ * not go near that directory at all - the router already trusts its own
+ * signed manifest, and its own kept `previous` package set, more than
+ * anything this module could re-verify, so this module asks the router to
+ * drive the whole thing itself over ubus instead (`agent/install.ts`'s own
+ * header says how).
  */
 import type { CheckSession } from '@shared/check'
 import type { ModuleContext } from '@shared/modules'
 import type { JobSpec, OpenWrtJob } from '../jobs'
 import type { AgentCapability, OpenWrtCapabilities } from '../probe'
 
-export type InstallSource = 'pinned' | 'github' | 'bundle' | 'path'
+export type InstallSource = 'pinned' | 'github' | 'bundle' | 'path' | 'previous'
 
-export const INSTALL_SOURCES: readonly InstallSource[] = ['pinned', 'github', 'bundle', 'path']
+export const INSTALL_SOURCES: readonly InstallSource[] = ['pinned', 'github', 'bundle', 'path', 'previous']
 
 export function isInstallSource(value: unknown): value is InstallSource {
   return typeof value === 'string' && (INSTALL_SOURCES as readonly string[]).includes(value)
@@ -27,6 +30,8 @@ export interface StagedPackage {
   file: string
   sha256: string
   size: number
+  arch?: string
+  default?: boolean
 }
 
 /**
@@ -43,8 +48,8 @@ export interface FrozenInstallPlan {
   release: string
   /**
    * A router-side directory holding files that have already been verified.
-   * Empty for `pinned`, which downloads at apply time, and for `github`, where
-   * the router does the whole thing itself.
+   * Empty for `pinned`, which downloads at apply time, and for `github`/
+   * `previous`, where the router does the whole thing itself.
    */
   dir: string
   /** Files to install, in order. `bm-agent` first: everything declares to it. */

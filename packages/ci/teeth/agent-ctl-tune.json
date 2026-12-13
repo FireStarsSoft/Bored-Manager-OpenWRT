@@ -1,0 +1,106 @@
+[
+	{
+		"label": "the three neighbour thresholds raised from the bottom up - the api door reads the other two off the kernel on every write, so a batch that raises all three refuses at its first key with nothing wrong with it - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\tfor (let index = length(THRESHOLDS) - 1; index >= 0; index--) {",
+		"replace": "\tfor (let index = 0; index < length(THRESHOLDS); index++) {",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "three thresholds raised together all land"
+	},
+	{
+		"label": "the unknown-key refusal gone - a caller that typoed one of two keys gets the other one applied and a router half-tuned, which is the state nobody goes looking at - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\tfor (let name in keys(wanted)) {\n\t\tif (!exists(allowed, name))\n\t\t\treturn 'unknown key \"' + name + '\" - one of: ' + join(', ', sort(keys(allowed)));\n\t}\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "a key nobody spelled refuses the whole call"
+	},
+	{
+		"label": "the range checked per write instead of before the first one - three good keys and one out of range leave the router part-way through the set - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\t\tif (type(value) != 'int' || value < bounds.min || value > bounds.max)\n\t\t\treturn sprintf('%s has to be %d to %d', id, bounds.min, bounds.max);\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "and the sentence names the range, in the controller's own words"
+	},
+	{
+		"label": "the ordering rule left to the api door, which sees one key at a time - the refusal then arrives after some of the set has already been written - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\tif (merged.gc_thresh1 != null && merged.gc_thresh2 != null &&\n\t    merged.gc_thresh1 > merged.gc_thresh2)\n\t\treturn 'gc_thresh1 cannot be above gc_thresh2';\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "and names the pair, before any write was attempted"
+	},
+	{
+		"label": "the conntrack floor checked only at the door - the table below its own live count is refused after the neighbour thresholds beside it have landed - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\tif (exists(wanted, 'conntrack_max')) {\n\t\tlet inUse = conntrack().count;",
+		"replace": "\tif (false) {\n\t\tlet inUse = conntrack().count;",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "and says what would be dropped, before any write was attempted"
+	},
+	{
+		"label": "a drop-in read that filled its ceiling reported as read whole - the rewrite then drops every name past the ceiling and unpins it at the next boot, silently - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\t\tout.whole = false;",
+		"replace": "\t\tout.whole = true;",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "but it is NOT pinned, because the file was not read whole"
+	},
+	{
+		"label": "an ABSENT flow_offloading put back as a written 0 - fw4 renders the same ruleset and /etc/config/firewall carries an option nobody wrote, into every sysupgrade backup from then on - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\t\t? unsetOffload(wrote.section)",
+		"replace": "\t\t? setFlowOffload(false)",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "and it is DELETED rather than written back as a 0"
+	},
+	{
+		"label": "a reload that could not be RUN treated as fw4 refusing - a good setting is put back because a shell was missing, and the caller is told the kernel has no flowtable - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\t\treturn { ok: true, value: on, reloaded: false, reverted: false,\n\t\t\treason: 'the firewall could not be reloaded,",
+		"replace": "\t\treturn { ok: false, value: on, reloaded: false, reverted: false,\n\t\t\treason: 'the firewall could not be reloaded,",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "a reload that could not run still leaves the setting written"
+	},
+	{
+		"label": "the sysctls that DID land dropped from a reply a failed flow offload refuses - the caller is told the call failed and not that four kernel limits changed anyway - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\t\t\treturn { ok: false, reason: offload.reason, applied: applied, persisted: pinnedOk };",
+		"replace": "\t\t\treturn { ok: false, reason: offload.reason, applied: {}, persisted: pinnedOk };",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "and the sysctl it applied first is reported, not hidden"
+	},
+	{
+		"label": "the reply's conntrack_max carrying the live count instead of the ceiling - a page shows a router at its limit as a router with a tiny table - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\t\tconntrack_max: table.max,",
+		"replace": "\t\tconntrack_max: table.count,",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "conntrack_max is the door's nf_conntrack_max, renamed"
+	},
+	{
+		"label": "the configured load counting pools instead of members - a router with two pools of 250 is sized for two sessions - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\tlet members = sectionsOfType('bm_pppoe', 'member');",
+		"replace": "\tlet members = sectionsOfType('bm_pppoe', 'pool');",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "and the sessions are the pool members in the configuration"
+	},
+	{
+		"label": "the check for /etc/init.d/firewall dropped - api/procd answers ok:false for a script that exited non-zero AND for one that was never there, so a router with no firewall init has a good setting put back and is told its kernel may have no flowtable - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\tif (!onDisk(FIREWALL_INITD)) {",
+		"replace": "\tif (!true) {",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "a router with no firewall init still keeps the setting"
+	},
+	{
+		"label": "the offload sentence dropped from the success reply - two roads answer ok and mean 'written, not in force', and the caller is left with a reloaded:false that says the state and not the cause - reds agent/ctl_tune",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc",
+		"find": "\t\treason: (offload && type(offload.reason) == 'string') ? offload.reason : ''",
+		"replace": "\t\treason: ''",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "and is told it is not in force yet"
+	}
+]

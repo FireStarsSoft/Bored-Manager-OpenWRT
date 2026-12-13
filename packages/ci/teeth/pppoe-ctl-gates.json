@@ -1,0 +1,122 @@
+[
+	{
+		"label": "baseOf stops reducing a macvlan slot to its port - an instance configured as `eth1m3` stops matching a pool on `eth1`, so the delete gate says no binder is on that cable and lets the pool be taken out from under one - reds pppoe/ctl/gates",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc",
+		"find": "\tlet slot = match(device, /^(.+)m[0-9]+$/);",
+		"replace": "\tlet slot = null;",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "a macvlan slot reduces to its port"
+	},
+	{
+		"label": "baseOf matching any suffix after the m rather than digits - a port an operator called `eth1mesh` reads as slot \"esh\" of `eth1`, and a pool on it is refused for an instance that has nothing to do with it - reds pppoe/ctl/gates",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc",
+		"find": "\tlet slot = match(device, /^(.+)m[0-9]+$/);",
+		"replace": "\tlet slot = match(device, /^(.+)m.*$/);",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "a name that merely starts with m keeps itself"
+	},
+	{
+		"label": "instanceUsing counting a DISABLED instance - a pool a binder is not using becomes uneditable and undeletable until somebody deletes the instance, which is the failure the 3.0.0 gate was narrowed to avoid - reds pppoe/ctl/gates",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc",
+		"find": "\t\tif (text(row.options.enabled) in OFF)\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "a DISABLED instance hands out nothing, so it does not refuse"
+	},
+	{
+		"label": "bindingsOn dropping the (off) mark - a refusal names a binding the operator switched off without saying so, and they re-enable it looking for the thing that is blocking them - reds pppoe/ctl/gates",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc",
+		"find": "\t\tpush(found, off ? (row.name + ' (off)') : row.name);",
+		"replace": "\t\tpush(found, row.name);",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "a disabled one is named and marked"
+	},
+	{
+		"label": "bindingsOn skipping a disabled binding entirely - a pool_set drops the session a switched-off binding names, the operator turns it back on a week later, and it is holding an address with no way out - reds pppoe/ctl/gates",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc",
+		"find": "\t\tlet off = text(row.options.enabled) in OFF;",
+		"replace": "\t\tlet off = text(row.options.enabled) in OFF;\n\n\t\tif (off)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "a disabled one is named and marked"
+	},
+	{
+		"label": "binderPresent answering false for a bm_wanbind nobody can read - the pool zone the binder-s WANs masquerade through is deleted to tidy up a list, and every bound client goes off the internet - reds pppoe/ctl/gates",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc",
+		"find": "\tdebug('cannot read ' + WANBIND + ' and its file is there; the firewall zone is being kept rather than removed');\n\n\treturn true;",
+		"replace": "\treturn false;",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "an unreadable bm_wanbind whose file IS there keeps the zone"
+	},
+	{
+		"label": "binderPresent keeping a zone for a binder that is not installed - every router without bm-wanbind accumulates empty pool zones nothing will ever remove - reds pppoe/ctl/gates",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc",
+		"find": "\tif (type(rows) == 'array')\n\t\treturn (length(rows) > 0);",
+		"replace": "\tif (type(rows) == 'array')\n\t\treturn true;",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "a bm_wanbind with no instance at all keeps no zone"
+	},
+	{
+		"label": "forced reading any truthy value as force - `force: \"0\"` from a CLI that spells a flag out takes the gate off, which is the one direction a safety argument must never fail in - reds pppoe/ctl/gates",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc",
+		"find": "\treturn (args.force === true || args.force == '1');",
+		"replace": "\treturn (args.force ? true : false);",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "'0' is not force"
+	},
+	{
+		"label": "the instance refusal reworded - LuCI and the CLI render this sentence and nothing else, so a reworded refusal is one nobody has a runbook for - reds pppoe/ctl/gates",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc",
+		"find": "hands clients to WANs on %s; disable it first or pass force",
+		"replace": "is using %s; turn it off first or use force",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "the instance refusal names the instance and the port"
+	},
+	{
+		"label": "the forced-delete notice losing what happens to those clients next - the one line in logread that says whether a bound client is held or on the default connection becomes \"binding still names it\" - reds pppoe/ctl/gates",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc",
+		"find": "still name its sessions and are now held or on the default connection, depending on what each was told to do when its WAN goes down",
+		"replace": "still name its sessions",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "and the forced-delete notice says what happens to those clients next"
+	},
+	{
+		"label": "the legacy section name losing its five-digit padding - the delete derives `ppp1` where the old create wrote `ppp00001`, so it removes nothing and reports success, and the record is forgotten with every section still dialling - reds pppoe/ctl/legacy",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/legacy.uc",
+		"find": "\treturn sprintf('%s%05d', prefix, seq);",
+		"replace": "\treturn sprintf('%s%d', prefix, seq);",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "the names are derived, five digits, in sequence order"
+	},
+	{
+		"label": "the legacy VLAN device name derived without the VLAN - the shared-device test asks about `eth1` instead of `eth1.835`, finds the LAN on it, and leaves a device nothing is using behind for ever - reds pppoe/ctl/legacy",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/legacy.uc",
+		"find": "\t\t? sprintf('%s.%d', carrier, vlan)",
+		"replace": "\t\t? carrier",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "so the shared VLAN device STAYS - something is still dialling over it"
+	},
+	{
+		"label": "the shared-VLAN test answering \"nobody\" when the walk raises - a VLAN device is removed from under a live pool on the one router where the question could not be answered, and every session on it drops - reds pppoe/ctl/legacy",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/legacy.uc",
+		"find": "\t\t\tif (section.device == device)\n\t\t\t\tshared = true;",
+		"replace": "\t\t\tif (section.device == device)\n\t\t\t\tshared = false;",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "so the shared VLAN device STAYS - something is still dialling over it"
+	},
+	{
+		"label": "dropMemberships comparing against the PARSED network list - an operator-s `!wan6` is rewritten as `wan6`, turning an exclusion into a membership in a zone the legacy delete was only supposed to take three names out of - reds pppoe/ctl/legacy",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/legacy.uc",
+		"find": "\t\t\tif (!exists(gone, text(entry)))\n\t\t\t\tpush(kept, entry);",
+		"replace": "\t\t\tif (!exists(gone, text(entry)))\n\t\t\t\tpush(kept, replace(text(entry), '!', ''));",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "AND THE FOREIGN INVERSION KEEPS ITS BANG"
+	},
+	{
+		"label": "the legacy delete reporting no firewall change - the caller skips the firewall reload, so the zone memberships are gone from the config and still in the running ruleset until something else reloads it - reds pppoe/ctl/legacy",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/legacy.uc",
+		"find": "\tgone.firewallChanged = membership.ok ? membership.changed : false;",
+		"replace": "\tgone.firewallChanged = false;",
+		"probe": "packages/ci/probes/pppoe/ctl_gates.uc",
+		"expect": "and the firewall is reported as changed"
+	}
+]

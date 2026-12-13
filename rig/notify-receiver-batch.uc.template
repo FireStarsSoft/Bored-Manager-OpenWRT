@@ -1,0 +1,136 @@
+// Owned receiver handshake and fixed WAN envelope only. No caller supplied shell.
+import * as fs from 'fs';
+import { connect } from 'ubus';
+const SPEC = @SPEC@;
+const ROLES = ['pppoe', 'wanbind'];
+function exact(a,b) {
+ if(type(a)!=type(b))return false;
+ if(type(a)=='object'){if(length(a)!=length(b))return false;for(let k,v in a)if(!(k in b)||!exact(v,b[k]))return false;return true;}
+ if(type(a)=='array'){if(length(a)!=length(b))return false;for(let i=0;i<length(a);i++)if(!exact(a[i],b[i]))return false;return true;}
+ return a===b;
+}
+function mono(n) { if(type(n)!='array'||length(n)!=2||type(n[0])!='int'||n[0]<0||type(n[1])!='int'||n[1]<0||n[1]>=1000000000)die('batch monotonic pair');return n[0]*1000000000+n[1]; }
+function need(ok,why) { if(ok!==true)die(why); }
+function metadata(s) {
+ need(s && s.type=='file' && s.uid===0 && s.gid===0 && s.nlink===1 && type(s.inode)=='int' && s.inode>0 && type(s.size)=='int' && s.size>=0 && type(s.dev?.major)=='int' && type(s.dev?.minor)=='int' && s.dev.major>=0 && s.dev.minor>=0 && s.mode in [0o600,0o644,0o755], 'batch file ownership');
+ return sprintf('%d:%d:%d:%d:%o:%d:%d',s.dev.major,s.dev.minor,s.inode,s.uid,s.mode,s.nlink,s.size);
+}
+function owned(path,kind,mode) {
+ let s=fs.lstat(path); need(s && s.type==kind && s.uid===0 && s.gid===0 && s.mode===mode && (kind!='file'||s.nlink===1),'batch owned path');return s;
+}
+function fileRecord(pin) {
+ need(type(pin.path)=='string' && match(pin.path,/^\/[A-Za-z0-9_.\/-]+$/) && index('/'+pin.path+'/', '/../')<0,'batch literal file path');
+ let parts=split(pin.path,'/'),one='';
+ for(let i=1;i<length(parts)-1;i++){one+='/'+parts[i];let s=fs.lstat(one);need(s && s.type=='directory' && s.uid===0,'batch parent redirect');}
+ let before=metadata(fs.lstat(pin.path));need(before==pin.metadata,'batch file identity changed');
+ let child=fs.popen('/usr/bin/sha256sum '+pin.path,'r');need(child!==null,'batch hash open');
+ let line=child.read(4096),extra=child.read(1),rc=child.close();need(!extra && rc===0 && line==pin.sha256+'  '+pin.path+'\n','batch file hash changed');
+ need(metadata(fs.lstat(pin.path))==before,'batch closing file identity changed');return pin;
+}
+// Receiver generations remain root. Platform generations carry their exact
+// admitted UID tuple, including a privilege-dropped ubusd on OpenWrt.
+function processRecord(gen,expectedUids) {
+ if(expectedUids===null)expectedUids=[0,0,0,0];
+ need(type(expectedUids)=='array' && length(expectedUids)==4,'batch UID tuple unread');
+ for(let uid in expectedUids)need(type(uid)=='int' && uid>=0 && uid<4294967295,'batch UID tuple unread');
+ let base='/proc/'+gen.pid,stat=fs.readfile(base+'/stat',8193),cut=stat?rindex(stat,') '):-1;
+ need(cut>=0 && length(stat)<=8192,'batch PID unread');
+ let start=split(substr(stat,cut+2),' ')[19],argv=split(fs.readfile(base+'/cmdline',513)||'','\x00');
+ let uid=match(fs.readfile(base+'/status',8192)||'',/\nUid:[ \t]+([0-9]+)[ \t]+([0-9]+)[ \t]+([0-9]+)[ \t]+([0-9]+)[ \t]*\n/);
+ need(start==gen.startTicks && exact(argv,gen.argv) && uid && exact([int(uid[1]),int(uid[2]),int(uid[3]),int(uid[4])],expectedUids),'batch PID/start/argv/UID changed');
+ return true;
+}
+function nativeIO(spec) {
+ let bus=null;
+ function parents(path) {
+  let parts=split(path,'/'),one='';
+  for(let i=1;i<length(parts)-1;i++){one+='/'+parts[i];let s=fs.lstat(one);need(s && s.type=='directory' && s.uid===0,'batch parent redirect');}
+ }
+ function readStatus(role) {
+  let gen=spec.generations[role],path=spec.root+'/'+role+'-'+gen.pid+'-'+gen.startTicks+'.status.json';
+  parents(path);let before=metadata(owned(path,'file',0o600)),body=fs.readfile(path,16385);
+  need(type(body)=='string' && length(body)>0 && length(body)<=16384,'batch status unread/cap');
+  need(metadata(owned(path,'file',0o600))==before,'batch status replacement during read');let status=json(body);
+  // The actual producer emits this canonical representation. Reject duplicate
+  // keys and parser-normalized malformed bytes before they can be collapsed.
+  need(body==sprintf('%J\n',status),'batch status raw representation differs');return status;
+ }
+ function guard() {
+  let parent=substr(spec.root,0,length(spec.root)-length('/notify-receiver'));
+  owned(parent,'directory',0o700);owned(spec.root,'directory',0o700);
+  need(trim(fs.readfile('/proc/sys/kernel/hostname',128)||'')=='bm-scale-s500' && trim(fs.readfile('/proc/sys/kernel/random/boot_id',64)||'')==spec.bootId,'batch host/boot changed');
+  for(let pin in spec.files)fileRecord(pin);
+  let entries=fs.lsdir(spec.root);need(type(entries)=='array','batch receiver census unread');let found=[];
+  for(let name in entries)if(match(name,/\.status\.json$/))push(found,name);
+  need(length(found)==2,'batch receiver census differs');
+  let rawBytes=0;
+  for(let role in ROLES){let gen=spec.generations[role];need(index(found,role+'-'+gen.pid+'-'+gen.startTicks+'.status.json')>=0,'batch receiver census missing');processRecord(gen);
+   let pin=spec.sinks[role],s=owned(pin.path,'file',0o600),current=split(metadata(s),':'),opening=split(pin.metadata,':');
+   need(length(current)==7 && length(opening)==7,'batch raw sink metadata');
+   for(let i=0;i<6;i++)need(current[i]==opening[i],'batch raw sink identity changed');rawBytes+=s.size;
+  }
+  need(rawBytes<=8388608,'batch combined raw byte cap');return true;
+ }
+ return {clock:()=>clock(true),wait:()=>sleep(10),guard:guard,status:readStatus,
+  prepareAction:function(){bus=connect(null,15);return bus!==null;},
+  action:function(action) {
+   need(action in ['down','up'] && match(spec.section,/^r5[0-9]{3}$/) && int(substr(spec.section,2))>=101 && int(substr(spec.section,2))<=600,'batch fixed action');
+   need(bus!==null,'batch ubus connection');
+   // Same exact object/method/envelope and 15s ubus budget as LabSession.call.
+   // In-process libubus adds no shell child or untracked grandchild.
+   return bus.call('bm.pppoe','action',{id:'rig500',sections:[spec.section],action:action});
+  },
+  writeArm:function(arm) {
+   let path=spec.root+'/arm.json';need(!fs.lstat(path),'batch arm collision');
+   let fd=fs.open(path,'wx',0o600);need(fd!==null,'batch arm open');let body=sprintf('%J',arm);
+   let ok=fd.write(body)==length(body) && fd.flush()===true,closed=fd.close();need(ok && closed===true,'batch arm write');
+   owned(path,'file',0o600);need(fs.readfile(path,16385)==body,'batch arm closing bytes');return true;
+  }};
+}
+function checkedStatus(status,role,spec) {
+ let keys=['schema','diagnostic','acceptance','runId','pins','generation','clock','limits','state','complete','beganMono','endedMono','attempted','stored','bytes','errors','outstanding'];
+ need(type(status)=='object' && length(status)==length(keys),'batch status schema');for(let key in keys)need(key in status,'batch status missing field');
+ need(status.schema===1 && status.diagnostic===true && status.acceptance===false && status.runId==spec.runId && exact(status.pins,spec.pins) && exact(status.generation,spec.generations[role]) && status.clock=='CLOCK_MONOTONIC' && exact(status.limits,{records:8192,bytes:8388608,recordBytes:65536,seconds:10}), 'batch status run/source/generation');
+ need(exact(status.errors,[]) && status.state in ['prepared','active','window-end'] && type(status.complete)=='bool' && status.complete==(status.state=='window-end'),'batch status terminal error');
+ for(let key in ['attempted','stored','bytes','outstanding'])need(type(status[key])=='int' && status[key]>=0,'batch status census type');
+ need(status.attempted==status.stored && status.attempted<=8190 && status.bytes<=8388608,'batch status census cap');
+ if(status.state=='prepared')need(status.beganMono===null && status.endedMono===null && !status.attempted && !status.stored && !status.bytes && !status.outstanding,'batch prepared already recorded');
+ else {mono(status.beganMono);if(status.state=='active')need(status.endedMono===null,'batch active already ended');else need(mono(status.endedMono)-mono(status.beganMono)>=10000000000 && status.outstanding===0,'batch footer incomplete');}
+ return status;
+}
+function collect(io,spec) {
+ let out={},records=0,bytes=0;for(let role in ROLES){out[role]=checkedStatus(io.status(role),role,spec);records+=out[role].attempted+2;bytes+=out[role].bytes;}
+ need(records<=8192 && bytes<=8388608,'batch combined record/byte cap');return out;
+}
+function runBatch(io,spec,request) {
+ need(type(request)=='object' && length(request)==3 && request.mode in ['arm','check','boundary','status','action'] && type(request.nonce)=='string' && !!match(request.nonce,/^[a-f0-9]{32}$/),'batch request schema');
+ for(let key in ['mode','nonce','phase'])need(key in request,'batch request missing field');
+ need(request.mode=='boundary' ? request.phase in ['down-before','down-after','up-before','up-after'] : request.mode=='action' ? request.phase in ['down','up'] : request.phase===null,'batch phase');
+ let began=io.clock(),last=mono(began),writeBefore=null,writeAfter=null,statuses=null,actionBefore=null,actionAfter=null,reply=null;
+ function now(){let n=io.clock(),ns=mono(n);need(ns>=last,'batch backwards clock');last=ns;return n;}
+ if(request.mode=='action')need(io.prepareAction()===true,'batch ubus unavailable');
+ need(io.guard()===true,'batch opening fence');
+ if(request.mode=='arm') {
+  let prepared=collect(io,spec);for(let role in ROLES)need(prepared[role].state=='prepared','batch arm requires both prepared');
+  need(mono(now())-mono(began)<2000000000,'batch late before arm write');
+  writeBefore=now();need(io.writeArm({schema:1,runId:spec.runId,bootId:spec.bootId,variantSha256:spec.pins.variant,seconds:10,roles:{pppoe:{pid:spec.generations.pppoe.pid,startTicks:spec.generations.pppoe.startTicks},wanbind:{pid:spec.generations.wanbind.pid,startTicks:spec.generations.wanbind.startTicks}}})===true,'batch arm write refused');writeAfter=now();
+  for(let attempt=0;attempt<200;attempt++) {
+   need(mono(now())-mono(began)<2000000000,'both receivers did not arm within existing2s');statuses=collect(io,spec);
+   if(statuses.pppoe.state=='active' && statuses.wanbind.state=='active')break;
+   for(let role in ROLES)need(statuses[role].state in ['prepared','active'],'batch arm failed');
+   io.wait();
+  }
+ } else statuses=collect(io,spec);
+ if(request.mode=='action') {
+  actionBefore=now();for(let role in ROLES)need(statuses[role].state=='active' && mono(statuses[role].beganMono)<=mono(actionBefore) && mono(actionBefore)-mono(statuses[role].beganMono)<10000000000,'batch refuse action outside both active windows');
+  reply=io.action(request.phase);actionAfter=now();statuses=collect(io,spec);
+ }
+ need(io.guard()===true,'batch closing fence');let receipt=now();
+ if(request.mode=='arm')need(mono(receipt)-mono(began)<2000000000,'batch late arm receipt');
+ if(request.mode=='arm')for(let role in ROLES)need(mono(statuses[role].beganMono)>=mono(writeBefore),'batch receiver began before arm write');
+ if(request.mode!='status')for(let role in ROLES)need(statuses[role].state=='active' && mono(statuses[role].beganMono)<=mono(receipt) && mono(receipt)-mono(statuses[role].beganMono)<10000000000,'batch outside both active windows');
+ return {schema:1,mode:request.mode,nonce:request.nonce,phase:request.phase,runId:spec.runId,pins:spec.pins,clock:'CLOCK_MONOTONIC',beganMono:began,receiptMono:receipt,armWriteBeforeMono:writeBefore,armWriteAfterMono:writeAfter,statuses:statuses,files:spec.files,generations:spec.generations,actionBeforeMono:actionBefore,actionAfterMono:actionAfter,actionReply:reply};
+}
+// TEST_ENTRYPOINT_BOUNDARY: tests execute the unchanged runBatch with local I/O.
+let body=fs.readfile('/dev/stdin',4097);need(type(body)=='string' && length(body)>0 && length(body)<=4096,'batch bounded request');
+let result=runBatch(nativeIO(SPEC),SPEC,json(body)),line=sprintf('%J\n',result);need(length(line)<=65536,'batch receipt cap');print(line);

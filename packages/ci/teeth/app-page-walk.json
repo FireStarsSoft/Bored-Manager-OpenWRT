@@ -1,0 +1,42 @@
+[
+	{
+		"label": "the walk no longer stops on the router's own total - every list is asked ten times and every row arrives ten times over - reds openwrt-page-walk",
+		"file": "openwrt/main/agent/paging.ts",
+		"find": "    offset += rows.length\n    if (known !== null && offset >= known) break",
+		"replace": "    offset += rows.length",
+		"probe": "tests/unit/openwrt-page-walk.test.ts",
+		"expect": "is read in three calls, and every row arrives"
+	},
+	{
+		"label": "a reply with no total walked anyway - a daemon that is not paging answers the same rows to every offset, and a two-row pool becomes a twenty-row one - reds openwrt-hot-path",
+		"file": "openwrt/main/agent/paging.ts",
+		"find": "    if (known === null) break",
+		"replace": "    if (false) break",
+		"probe": "tests/unit/openwrt-hot-path.test.ts",
+		"expect": "fetches once per tick, and every surface reads the same answers"
+	},
+	{
+		"label": "a window key sent below the floor it arrived at - ubus refuses the WHOLE call for an argument the template has not got, so the older package answers nothing at all - reds openwrt-page-walk",
+		"file": "openwrt/main/agent/client.ts",
+		"find": "  return {\n    pages: false,\n    sendLimit: before.includes('limit'),\n    sendOffset: before.includes('offset')\n  }",
+		"replace": "  return { pages: false, sendLimit: true, sendOffset: true }",
+		"probe": "tests/unit/openwrt-page-walk.test.ts",
+		"expect": "is asked once, with no window keys at all"
+	},
+	{
+		"label": "the short-walk flag never set - a table cut off at the module's own bound is drawn as though it were the whole router - reds openwrt-page-walk",
+		"file": "openwrt/main/agent/paging.ts",
+		"find": "  out.capped = out.error === null && known !== null && out.rows.length < known",
+		"replace": "  out.capped = false",
+		"probe": "tests/unit/openwrt-page-walk.test.ts",
+		"expect": "stops at its own bound rather than asking for ever"
+	},
+	{
+		"label": "the rows read before a failed page thrown away - a walk that got four pages of five shows an empty table instead of four - reds openwrt-page-walk",
+		"file": "openwrt/main/agent/paging.ts",
+		"find": "      out.ok = false\n      out.error = reply.error ?? `The agent refused ${method}.`\n      break",
+		"replace": "      out.ok = false\n      out.error = reply.error ?? `The agent refused ${method}.`\n      out.rows.length = 0\n      break",
+		"probe": "tests/unit/openwrt-page-walk.test.ts",
+		"expect": "keeps the rows it read and says why it stopped"
+	}
+]

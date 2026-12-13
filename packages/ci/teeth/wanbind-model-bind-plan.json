@@ -1,0 +1,354 @@
+[
+	{
+		"label": "the binding name grammar widened past UCI's own - a hyphen, which no section in /etc/config can carry, is planned as a good name and the write fails at uci instead of being refused with a reason - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "export const SECTION_NAME = /^[A-Za-z0-9_]{1,32}$/;",
+		"replace": "export const SECTION_NAME = /^[A-Za-z0-9_-]{1,32}$/;",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a name outside the section grammar is refused"
+	},
+	{
+		"label": "the instance-name collision dropped - the write turns a `config instance` into a `config direct`, which is a whole LAN's pool of WANs deleted by a call that was adding one address - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\tfor (let one in arrayOr(snap.instances)) {\n\t\t\tif (one.id == id) {",
+		"replace": "\t\tfor (let one in []) {\n\t\t\tif (one.id == id) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a name an instance already has is refused"
+	},
+	{
+		"label": "the address read for presence rather than for its form - `192.168.1` passed, the Save button appeared, the section went to flash, the read-back refused it and a second commit took it off again - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\telse if (length(ip) && !bindableIp(ip)) {",
+		"replace": "\telse if (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "an address that is not one is refused before the write"
+	},
+	{
+		"label": "the device address read for presence rather than for its form - no lease will ever answer to it, so the binding is created and writes nothing for ever - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\telse if (length(mac) && !bindableMac(mac)) {",
+		"replace": "\telse if (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a MAC that is not one is refused"
+	},
+	{
+		"label": "a switched-off or refused section counted as following its address - the reader skips both, so the check refuses what the write accepts, which is the two halves disagreeing wearing its politer face - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\t\tif (one.id == id || one.enabled !== true || one.reason != null)\n\t\t\t\tcontinue;",
+		"replace": "\t\t\tif (one.id == id)\n\t\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "an address a switched-off binding names is free"
+	},
+	{
+		"label": "the binding in front of us not asked whether it claims anything - a binding created switched off, on an address another binding follows, was refused by the check and written by the write - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\tfor (let one in existing) {\n\t\t\tif (!enabled)\n\t\t\t\tbreak;\n\n\t\t\tif (one.id == id || one.enabled !== true",
+		"replace": "\t\tfor (let one in existing) {\n\t\t\tif (false)\n\t\t\t\tbreak;\n\n\t\t\tif (one.id == id || one.enabled !== true",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a binding being created switched off claims nothing either"
+	},
+	{
+		"label": "the device compared as it was typed rather than as the reader keys it - `AA-BB-CC-DD-EE-01` and `aa:bb:cc:dd:ee:01` are one device and were two keys, so both sections were written, both committed to flash, and the read-back then refused one and committed a second time putting it back - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\tlet following = length(ip) ? ip : lc(normalizeMac(replace(mac, /-/g, ':')));",
+		"replace": "\t\tlet following = length(ip) ? ip : lc(mac);",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "and a device already followed, whatever spelling it arrives in"
+	},
+	{
+		"label": "`when_down` read only when the caller sent one - a hand-edited `option when_down 'drop'` is exactly the section somebody opens to repair, and an edit that said nothing about the field committed that word back to flash - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (!length(whenDown) && standing)\n\t\twhenDown = lc(trim(text(standing.whenDown)));",
+		"replace": "\tif (false)\n\t\twhenDown = lc(trim(text(standing.whenDown)));",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "and so is one the section is already carrying"
+	},
+	{
+		"label": "the reader's own test on the WAN name dropped - the only WAN findings left sit behind a live netifd dump, so a device-shaped name passes on a router whose netifd is silent and the write commits it and refuses itself on the read-back - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (length(wan) && !uciName(wan)) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "before the router is consulted at all"
+	},
+	{
+		"label": "the stamped table carried across a WAN change - the preparation that follows writes it onto whatever interface the section now names, so two WANs put their default routes in one table and every binding on either leaves by whichever route won there - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (standing && text(standing.wan) == wan) {",
+		"replace": "\tif (standing) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "and an edit that moves WAN does not carry it across"
+	},
+	{
+		"label": "netifd no longer asked for the table it is using - the binding is stamped with a number out of the band for an interface that already has one, and both end up in one table - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tfor (let one in arrayOr(live)) {\n\t\tif (one.name == wan && count(one.table))\n\t\t\treturn { table: count(one.table), source: 'netifd' };\n\t}",
+		"replace": "\tfor (let one in []) {\n\t\tif (one.name == wan && count(one.table))\n\t\t\treturn { table: count(one.table), source: 'netifd' };\n\t}",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "with nothing sent and nothing stamped, netifd answers"
+	},
+	{
+		"label": "the number already in /etc/config/network ignored - an option written and not yet reloaded is in the file and not in the dump, so a second number is written over somebody else's - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (!table && length(wan) && count(ctx.written) > 0) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a number already in /etc/config/network is the one used"
+	},
+	{
+		"label": "a PPPoE pool member given a number out of the band - the pool writes `option ip4table` on every member it reconciles, so the number is overwritten on the pool's next pass and the binding is left stamped with one nothing routes - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\tif (ctx.member != null) {",
+		"replace": "\t\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a pool member is stamped with the pool's own table"
+	},
+	{
+		"label": "a band sitting entirely inside a pool's window promised a number anyway - the remedy the sentence names sends the operator to hand-edit /etc/config/network, whose obvious numbers put the WAN back on top of the pool - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\telse if (length(text(ctx.blocked))) {",
+		"replace": "\t\telse if (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a band sitting entirely on a pool refuses rather than naming a remedy"
+	},
+	{
+		"label": "the batch's own chosen tables not carried forward - two bindings onto two untabled WANs in one call are given the same number, which is the one state that sends one binding's traffic out of another's port - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (table && type(shared) == 'object')\n\t\tshared[sprintf('%d', table)] = true;",
+		"replace": "\tif (false)\n\t\tshared[sprintf('%d', table)] = true;",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "and the second does not take the same one"
+	},
+	{
+		"label": "the taken set dropped from the allocator - a WAN is handed a number another interface is already routing into - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tfor (let key in keys(objectOr(taken)))\n\t\tclaimed[key] = true;",
+		"replace": "\tfor (let key in [])\n\t\tclaimed[key] = true;",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a number another interface is using is skipped"
+	},
+	{
+		"label": "a pool's reserved window walked into by the allocator - a pool that grows starts using numbers nobody else may have taken, and a WAN holding one has its routes replaced by a session - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tlet table = tables.freeTable(claimed, base, windows);",
+		"replace": "\tlet table = tables.freeTable(claimed, base, []);",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "and so is one inside a PPPoE pool's window"
+	},
+	{
+		"label": "the allocation never written - the binding is stamped with a number /etc/config/network does not give that interface, so the rule points into an empty table, falls through to main, and the row reads bound - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\t\t\ttableSource = 'band';\n\t\t\t\twriteTable = true;",
+		"replace": "\t\t\t\ttableSource = 'band';\n\t\t\t\twriteTable = false;",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "which is the one thing the write does to /etc/config/network"
+	},
+	{
+		"label": "a refused plan still writing its allocation - the allocator used to run in the middle of the plan, so a call refused a moment later for its LAN had already committed a number to /etc/config/network and reloaded netifd for a binding that was never written - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\t\twriteTable: (ok && writeTable)",
+		"replace": "\t\t\twriteTable: writeTable",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "and would write none of it"
+	},
+	{
+		"label": "the router's own main table accepted - a rule pointing there sends the address out over whichever connection the router would have picked anyway, while every row reads bound: when_down fallback wearing the name of a binding - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\telse if (table == bands.TABLE_MAIN) {",
+		"replace": "\telse if (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "the router's own main table is refused"
+	},
+	{
+		"label": "the local table accepted - 255 holds the router's own addresses and no way off the router - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\telse if (table == bands.TABLE_LOCAL) {",
+		"replace": "\telse if (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "and the local table"
+	},
+	{
+		"label": "the routing-table ceiling dropped - `bmwan bind --table 70000` committed the section to flash, failed its own read-back on this very test, and committed a second time to take it away again - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (table > bands.MAX_TABLE) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "and a number no routing table can have"
+	},
+	{
+		"label": "a number below one read as \"none sent\" - `-1` is truthy, so every resolution branch is skipped and none of the ceilings tests it: the check said the write would go through and the read-back refused it - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (table < 0) {\n\t\tpush(out, finding('error', 'table', 'no table is set",
+		"replace": "\tif (false) {\n\t\tpush(out, finding('error', 'table', 'no table is set",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a negative table is refused"
+	},
+	{
+		"label": "an instance's catch-all table accepted for a binding - that table holds nothing but `unreachable default`, so the rule is written, the row reads bound, and every packet from the address is dropped - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\tif (table && table == one.catchAllTable) {",
+		"replace": "\t\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "an instance's catch-all table is refused"
+	},
+	{
+		"label": "the priority allocator skipping refused and disabled sections - a disabled binding is one `enabled '1'` away from being live, and a refused one may well have a rule on the router already from before it was broken - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tfor (let one in arrayOr(list)) {\n\t\tif (one.pref >= 1)\n\t\t\ttaken[sprintf('%d', one.pref)] = true;\n\t}",
+		"replace": "\tfor (let one in arrayOr(list)) {\n\t\tif (one.pref >= 1 && one.enabled && one.reason == null)\n\t\t\ttaken[sprintf('%d', one.pref)] = true;\n\t}",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "every configured binding holds its number, refused and disabled included"
+	},
+	{
+		"label": "the batch's own handed-out priorities not counted - two hundred bindings written in one call are every one of them given the lowest free priority, which is two hundred rules at one number - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tfor (let key in keys(objectOr(claimed)))\n\t\ttaken[key] = true;",
+		"replace": "\tfor (let key in [])\n\t\ttaken[key] = true;",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "and the second does not take it again"
+	},
+	{
+		"label": "an edit re-allocating its priority - the rule on the router is at the old number and is left behind, unowned and still carrying traffic - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tlet keptPref = !pref && standing && standing.pref >= 1;",
+		"replace": "\tlet keptPref = false;",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "an edit keeps the number the section carries"
+	},
+	{
+		"label": "a priority outside the band refused instead of warned about - the reader tests the number and not the band, so the check says the write would refuse something it accepts, and skips the range, rule_pref_base and collision checks that do apply - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\t\tpush(out, finding('warning', 'pref', sprintf('pref %d is outside the %d-%d band",
+		"replace": "\t\t\tpush(out, finding('error', 'pref', sprintf('pref %d is outside the %d-%d band",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a number outside the band is still written"
+	},
+	{
+		"label": "the instance band no longer checked - at or above `rule_pref_base` the binding stops outranking the WAN the instance would assign, and worse, that instance adopts its rule as one of its own assignments, finds no lease behind it and removes it - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\t\tif (pref >= one.rulePrefBase) {",
+		"replace": "\t\t\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a number at or above an instance's rule_pref_base is refused"
+	},
+	{
+		"label": "a refused section counted as holding its priority - a refused row has no desired rule at all, so the check says no to a number nothing is steering with, naming a binding that is itself broken - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\t\tif (one.id != id && one.enabled && one.reason == null && one.pref == pref) {",
+		"replace": "\t\t\tif (one.id != id && one.enabled && one.pref == pref) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a number a REFUSED section carries is free to send"
+	},
+	{
+		"label": "the LAN decision folded in only when it is not a refusal - the one field whose refusal gates Save on both surfaces - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (length(text(choice.level)))\n\t\tpush(out, finding(text(choice.level), 'lan', text(choice.detail)));",
+		"replace": "\tif (length(text(choice.level)) && text(choice.level) != 'error')\n\t\tpush(out, finding(text(choice.level), 'lan', text(choice.detail)));",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a LAN the decision refuses refuses the call"
+	},
+	{
+		"label": "a worked-out LAN frozen into an existing section - the device moves LAN, `strayed` becomes live where it could not be before, and the binding is parked as moved off a LAN nobody ever chose for it - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tlet lan = (choice.inferred === true && standing) ? '' : text(choice.lan);",
+		"replace": "\tlet lan = (choice.inferred === true) ? '' : text(choice.lan);",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a worked-out LAN is stamped on a new binding"
+	},
+	{
+		"label": "two entries in one batch under one name - one section written twice and the caller told both succeeded - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\t\tif (ctx.ids[id] === true)\n\t\t\t\tpush(out, finding('error', 'id', sprintf('two entries in this batch are both called %s', id)));",
+		"replace": "\t\t\tif (false)\n\t\t\t\tpush(out, finding('error', 'id', sprintf('two entries in this batch are both called %s', id)));",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "two entries with one name are refused"
+	},
+	{
+		"label": "two entries in one batch following one address - the lower-numbered rule decides and the other is never reached, so one of the two does nothing while its row says otherwise - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\t\tif (ctx.targets[key] === true)\n\t\t\t\tpush(out, finding('error', 'target', sprintf('another entry in this batch already follows %s', length(ip) ? ip : mac)));",
+		"replace": "\t\t\tif (false)\n\t\t\t\tpush(out, finding('error', 'target', sprintf('another entry in this batch already follows %s', length(ip) ? ip : mac)));",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "and two entries following one address"
+	},
+	{
+		"label": "an interface the router cannot place refused rather than warned about - `unclear` means the router could not be read either way, and refusing on it breaks bindings on routers this has no argument with - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\telse if (verdict.role == 'unclear') {\n\t\t\tpush(out, finding('warning', 'wan',",
+		"replace": "\t\telse if (verdict.role == 'unclear') {\n\t\t\tpush(out, finding('error', 'wan',",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "an interface the router cannot place is allowed"
+	},
+	{
+		"label": "a silent netifd said nothing about - every WAN and LAN question is skipped and nothing says why - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (list === null) {\n\t\tpush(out, finding('warning', 'router',",
+		"replace": "\tif (false) {\n\t\tpush(out, finding('warning', 'router',",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a silent netifd is said once, about the whole router"
+	},
+	{
+		"label": "binding out through one of this router's own LANs accepted - netifd reloads, that LAN's connected route moves out of main into a table of its own, and from that moment nothing else on the router can reach the subnet - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\telse if (verdict.role == 'lan') {",
+		"replace": "\t\telse if (false) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "binding out through one of this router's own LANs is refused"
+	},
+	{
+		"label": "the simulation run on a plan that is already refused - a section the reader turns away on its own fields is spliced in and the neighbours it did not displace are reported - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (!hasError(out) && length(id)) {",
+		"replace": "\tif (length(id)) {",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a refused plan predicts no moves at all"
+	},
+	{
+		"label": "a section that was already refused counted as broken by this write - it was holding nothing, and nothing this call did broke it - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\tif (!exists(before, one.id) || length(before[one.id]))\n\t\t\tcontinue;",
+		"replace": "\t\tif (!exists(before, one.id))\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a section refused before the call is not reported as broken by it"
+	},
+	{
+		"label": "the section spliced at the end of the file instead of in place - position is semantics here: the reader awards a contested priority or address to the section it reaches first, so an edit simulated at the end answers for a file nobody would have - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\t\tif (text(one.name) == id) {\n\t\t\t\tpush(after, reader.readOne(sectionFor(section), live));\n\t\t\t\tplaced = true;\n\t\t\t\tcontinue;\n\t\t\t}",
+		"replace": "\t\t\tif (text(one.name) == id)\n\t\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "an edit that frees nothing revives nothing"
+	},
+	{
+		"label": "the claim a revived section takes recorded as the priority rather than the address - `bind_check` used to work this out from which field the caller had changed, which is a guess about a sentence the collision pass already knows the answer to - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc",
+		"find": "\t\t\tone.blame = claimedTarget[targetKey];\n\t\t\tone.claim = 'target';",
+		"replace": "\t\t\tone.blame = claimedTarget[targetKey];\n\t\t\tone.claim = 'pref';",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "on the claim it would take"
+	},
+	{
+		"label": "the LAST refusal reported as the write's reason instead of the first - the operator is sent to fix the third thing wrong with a call the first thing already turned away - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "export function firstError(findings) {\n\tfor (let one in arrayOr(findings)) {\n\t\tif (one.level == 'error')\n\t\t\treturn one.detail;\n\t}\n\n\treturn '';\n};",
+		"replace": "export function firstError(findings) {\n\tlet last = '';\n\n\tfor (let one in arrayOr(findings)) {\n\t\tif (one.level == 'error')\n\t\t\tlast = one.detail;\n\t}\n\n\treturn last;\n};",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "and the reason is the first of them, not the last"
+	},
+	{
+		"label": "a refused plan still carrying the section it would have written - a caller that reads `section` without reading `ok` writes it - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\t\tsection: ok ? section : null,",
+		"replace": "\t\tsection: section,",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "a refused plan carries no section at all"
+	},
+	{
+		"label": "the name not carried forward on an edit - a call that says only \"this address leaves by wan3 now\" is read as saying it has no name either - reds wanbind/bind_plan_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "\tif (!length(name) && standing && standing.name != standing.id)",
+		"replace": "\tif (!length(name) && standing && standing.name == standing.id)",
+		"probe": "packages/ci/probes/wanbind/bind_plan_model.uc",
+		"expect": "an edit keeps a name the section already has"
+	}
+]

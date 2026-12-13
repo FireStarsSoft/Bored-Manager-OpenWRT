@@ -1,0 +1,18 @@
+[
+	{
+		"label": "musl rejects URL repetition above 255 before daemon startup",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "const URL = /^https?:[/][/]([^[:space:]]+)$/;",
+		"replace": "const URL = /^https?:[/][/]([^[:space:]]{1,1024})$/;",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "regex repetition {1,1024} exceeds musl RE_DUP_MAX=255"
+	},
+	{
+		"label": "URL length guard refuses the first byte beyond 1024 for HTTPS",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "if (length(match(url, URL)[1]) > 1024)",
+		"replace": "if (length(match(url, URL)[1]) > 1025)",
+		"probe": "packages/ci/probes/api-shell.uc",
+		"expect": "fetch refuses 1025 bytes after https://"
+	}
+]

@@ -1,0 +1,266 @@
+[
+	{
+		"label": "the leasefile option is never read - the path is a constant again and a router that moved it reconciles against an empty file for as long as it is up - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\tlet said = (sec !== null) ? text(sec.options.leasefile) : '';",
+		"replace": "\tlet said = '';",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "A CUSTOM leasefile IS HONOURED, RE-READ ON onChange(dhcp)"
+	},
+	{
+		"label": "config.change on dhcp stops dropping the remembered path - the daemon answers a stale lease file for the life of the process - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\t\tcachedPath = null;",
+		"replace": "\t\tarmed = true;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "A CUSTOM leasefile IS HONOURED, RE-READ ON onChange(dhcp)"
+	},
+	{
+		"label": "the path is remembered even when nothing can invalidate it - bmctl and rpcd answer a path read once, forever - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\tif (armInvalidation())\n\t\tcachedPath = path;",
+		"replace": "\tarmInvalidation();\n\tcachedPath = path;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "and the one after that reads it again"
+	},
+	{
+		"label": "LEASE_DEFAULT stops being dnsmasq's own 150 - a pool sized for four hundred is capped by a number nobody wrote - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "export const LEASE_DEFAULT = 150;",
+		"replace": "export const LEASE_DEFAULT = 0;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "ABSENT dhcpleasemax IS 150, dnsmasq's own default"
+	},
+	{
+		"label": "a dhcp section with no limit stops counting as 150 - a LAN that has been handing out 150 all along drops out of the lowest-ceiling walk - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\t\tlet value = (written === null) ? LEASE_DEFAULT : written;",
+		"replace": "\t\tlet value = (written === null) ? 0 : written;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "A SECTION WITH NO limit CONTRIBUTES dnsmasq's 150, not nothing"
+	},
+	{
+		"label": "the ignore flag stops being read - a guest network nobody uses decides what the LAN with five hundred clients is allowed - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\t\tif (uci.boolean(one.options.ignore))\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "A GUEST NET WITH ignore 1 DOES NOT DECIDE THE ROUTER'S CEILING"
+	},
+	{
+		"label": "raiseLimits lowers as well as raises - asking for fewer takes addresses away from a LAN that is using them - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\tlet raisePool = (want > now.perLan);",
+		"replace": "\tlet raisePool = (want != now.perLan);",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "THE LIMIT IS NOT LOWERED"
+	},
+	{
+		"label": "the nothing-to-do road is gone - a call that changes nothing reports changed and restartRequired, so the controller restarts dnsmasq for nothing - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\tif (!raiseRouter && !raisePool)\n\t\treturn { ok: true, changed: false, restartRequired: false, readBack: now, reason: null };",
+		"replace": "\tif (false)\n\t\treturn { ok: true, changed: false, restartRequired: false, readBack: now, reason: null };",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "a call that changed nothing owes no restart either"
+	},
+	{
+		"label": "a commit that did not land is not noticed at its own step - the read-back catches it, so nothing is restarted, but the caller is shown a sentence about a disagreement instead of about the flash - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\tif (!landed.ok)\n\t\treturn refused('the dhcp package did not commit: ' + landed.reason);",
+		"replace": "\tif (false)\n\t\treturn refused('the dhcp package did not commit: ' + landed.reason);",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "naming the commit rather than the call"
+	},
+	{
+		"label": "the commit check is gone, so a flash that refused the write is reported as a raise of the ceilings that never landed - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\tif (!landed.ok)\n\t\treturn refused('the dhcp package did not commit: ' + landed.reason);\n\n\t// §4's third convention, through this file's own reader and a fresh cursor.\n\tlet after = leaseLimits(lan);\n\n\tif (after.dhcpleasemax < want || after.perLan < want)\n\t\treturn { ok: false, changed: true, restarted: false, readBack: after,\n\t\t\treason: sprintf('the commit landed and read back lower than asked: dhcpleasemax %d, %s limit %d, wanted %d',\n\t\t\t\tafter.dhcpleasemax, pool.section.name, after.perLan, want) };\n",
+		"replace": "\tlet after = leaseLimits(lan);\n",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "a commit that does not land is refused"
+	},
+	{
+		"label": "the abandoned half-write is left pending - a dhcpleasemax nobody asked for lands on the next uci commit by anybody - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\tlet cleared = uci.revert('dhcp');",
+		"replace": "\tlet cleared = { ok: true, reason: null };",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "AND THE REPORT SHOUTS THAT DELTA RECORDS ARE STILL PENDING"
+	},
+	{
+		"label": "changed is false by definition again - a caller is told nothing is outstanding while delta records are still pending - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\t\tchanged: (cleared.ok !== true),",
+		"replace": "\t\tchanged: false,",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "so it does NOT claim nothing changed"
+	},
+	{
+		"label": "an unreadable lease file answers an empty set - a restarting dnsmasq unbinds every client on the LAN, which is why §4's second convention exists - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+		"find": "\tif (type(raw) != 'string')\n\t\treturn null;",
+		"replace": "\tif (type(raw) != 'string')\n\t\treturn leaseSet([]);",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "an UNREADABLE lease file is null"
+	},
+	{
+		"label": "expiry 0 stops meaning never - a static lease loses its address to a dynamic row further down the file - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+		"find": "\treturn (expires == 0) ? NEVER : expires;",
+		"replace": "\treturn expires;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "A STATIC LEASE (expiry 0) OUTRANKS A LATER REAL EXPIRY"
+	},
+	{
+		"label": "newest-wins is gone and the last line simply wins - a stale row takes a renewed client's address, which is a rule written for the wrong host - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+		"find": "\t\tif (exists(held, mac) && rankOf(expires) < rankOf(held[mac].expires))\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "A RENEWAL WINS: the later expiry is the live address"
+	},
+	{
+		"label": "the page order goes back to the file's - dnsmasq rewrites /tmp/dhcp.leases whole, so two reads a second apart can show one client twice and miss another - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+		"find": "\tfor (let mac in sort(keys(held)))\n\t\tpush(rows, held[mac]);",
+		"replace": "\tfor (let mac in keys(held))\n\t\tpush(rows, held[mac]);",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "THE FIRST PAGE STARTS AT THE LOWEST MAC, not at the first line of the file"
+	},
+	{
+		"label": "a negative page offset reaches slice() - a caller that arrived at -1 by subtracting two counts is handed the LAST page instead of the first - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+		"find": "\t\t\tif (from < 0)\n\t\t\t\tfrom = 0;",
+		"replace": "\t\t\tif (false)\n\t\t\t\tfrom = 0;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "A NEGATIVE OFFSET IS CLAMPED TO THE START - slice() counts from the END"
+	},
+	{
+		"label": "the hook hostname is cut at 253 rather than 63 - a name the client chose fills a log line and a table cell - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+		"find": "\t\thost: substr(text(args.host), 0, EVENT_HOST_MAX) };",
+		"replace": "\t\thost: substr(text(args.host), 0, HOST_MAX) };",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "THE HOSTNAME IS CUT TO 63 - it is whatever the client said it was"
+	},
+	{
+		"label": "any action string is accepted - an arp-add meant for the neigh object is processed as a DHCP lease - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+		"find": "\tif (!(action in ACTIONS))\n\t\treturn null;",
+		"replace": "\tif (false)\n\t\treturn null;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "so is an action dnsmasq does not send to a dhcp hook"
+	},
+	{
+		"label": "the event MAC stops going through bm.lib.mac - a second spelling of normalisation appears and an upper-case address stops matching a lease - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+		"find": "\tlet mac = normalizeMac(args.mac);",
+		"replace": "\tlet mac = text(args.mac);",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "the MAC through bm.lib.mac"
+	},
+	{
+		"label": "the generated-config name filter accepts a second dot - the half-written ${CONFIGFILE}.$$ of dnsmasq.init:919 is read as dnsmasq's live config - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "const CONF_NAME = /^dnsmasq\\.conf\\.[A-Za-z0-9_]+$/;",
+		"replace": "const CONF_NAME = /^dnsmasq\\.conf\\./;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "A HALF-WRITTEN ${CONFIGFILE}.$$ IS NOT A GENERATED CONFIG (dnsmasq.init:919)"
+	},
+	{
+		"label": "the generated-config name filter drops the section suffix - the bare BASECONFIGFILE, which dnsmasq never writes as an instance config, is counted as one - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "const CONF_NAME = /^dnsmasq\\.conf\\.[A-Za-z0-9_]+$/;",
+		"replace": "const CONF_NAME = /^dnsmasq\\.conf/;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "a bare dnsmasq.conf with no section suffix is not a generated config"
+	},
+	{
+		"label": "a /var/etc holding no generated config stops being its own answer - a router that has not started dnsmasq since boot is blamed on a missing hook file instead - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\tif (!length(files))\n\t\treturn { armed: false, read: true, hook: hook, configs: 0,",
+		"replace": "\tif (false)\n\t\treturn { armed: false, read: true, hook: hook, configs: 0,",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "so the answer is that dnsmasq has not started"
+	},
+	{
+		"label": "a /var/etc that would not list is reported as an answer rather than as unread - a router mid-boot is called unarmed with no way to tell - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\t\treturn { armed: false, read: false, hook: hookPresent(), configs: 0,",
+		"replace": "\t\treturn { armed: false, read: true, hook: hookPresent(), configs: 0,",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "and it says it could not read rather than pretending it looked"
+	},
+	{
+		"label": "hookArmed reads the hook directory instead of the generated config - the [N8] reading is undone and a hook dropped in after the last reload reports itself armed - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\t\t\tif (trim(line) == DHCP_SCRIPT_LINE)",
+		"replace": "\t\t\tif (hookPresent())",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "THE HOOK FILE IS THERE AND THE GENERATED CONFIG DOES NOT ASK FOR IT"
+	},
+	{
+		"label": "the not-reloaded sentence is reworded - the one line §4.12 names, and that readiness and manual test 30 look for, stops being the one answered - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\t\t\t? 'dnsmasq not reloaded since the hook appeared'",
+		"replace": "\t\t\t? 'dnsmasq is not armed'",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "IN §4.12'S OWN WORDS"
+	},
+	{
+		"label": "the accelerated handle is never asked for - a router with a bmfast pays for it and walks the ucode reader anyway - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+		"find": "\tif (native !== null)\n\t\treturn native;",
+		"replace": "\tif (false)\n\t\treturn native;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "LEASES NOW COMES BACK FROM THE ACCELERATOR"
+	},
+	{
+		"label": "the four-method handle check is gone - half a LeaseSet is handed to a caller that is about to call page() on it - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+		"find": "\t\tif (type(handle[name]) != 'function') {",
+		"replace": "\t\tif (false) {",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "A HANDLE WITH NO page() IS NOT A LeaseSet, so the ucode road is taken"
+	},
+	{
+		"label": "the per-function guard is gone - a bmfast with no leases() is called anyway and the raise is discovered rather than avoided - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc",
+		"find": "\tif (got.available !== true || type(got.mod) != 'object' || type(got.mod.leases) != 'function')",
+		"replace": "\tif (got.available !== true || type(got.mod) != 'object')",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "AND WITHOUT CALLING INTO IT - the guard asks for the function first"
+	},
+	{
+		"label": "hookPresent goes back to two answers - three hotplug directories nothing could open report themselves as holding no hook, on the field readiness uses to decide whether leases will ever be seen - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\treturn blind ? null : false;",
+		"replace": "\treturn false;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "A HOTPLUG DIRECTORY THAT WOULD NOT OPEN IS NOT \"no hook file\""
+	},
+	{
+		"label": "a hotplug directory that is simply NOT THERE is counted as one that would not open - the common router becomes the unreadable one and every answer turns into \"this cannot be said\", which is exactly the first failed repair of D102 - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\t\t\tif (read.why == 'unreadable')\n\t\t\t\tblind = true;",
+		"replace": "\t\t\tblind = true;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "with the fault disarmed and the file gone it is a plain false again"
+	},
+	{
+		"label": "one unreadable directory now outranks a hook another directory NAMED - an established fact is thrown away because a sibling was refused - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\t\tif (length(read.entries))\n\t\t\treturn true;",
+		"replace": "\t\tif (length(read.entries) && !blind)\n\t\t\treturn true;",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "a hook named in a later directory beats an earlier one that would not open"
+	},
+	{
+		"label": "the three-valued hook loses its sentence - a null falls through to the false branch and the operator is told there is no hook file under three directories nothing managed to open - reds api/dnsmasq",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc",
+		"find": "\t\treason: (hook === null)\n\t\t\t? 'the generated config does not ask for --dhcp-script, and the hotplug directories would not list, so whether a hook is sitting there waiting for a reload cannot be said from here'\n\t\t\t: hook",
+		"replace": "\t\treason: hook",
+		"probe": "packages/ci/probes/api/dnsmasq.uc",
+		"expect": "the sentence says what it could not do instead of claiming three empty directories"
+	}
+]

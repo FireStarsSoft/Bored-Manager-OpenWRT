@@ -14,19 +14,19 @@
 set -eu
 
 RIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-WORK="$RIG_DIR/work"
 
 # The SDK and everything it builds live on the WSL filesystem rather than under
-# the repo, and that is not a preference: the repo is on `/mnt/f`, which is NTFS
-# through drvfs and case-insensitive, and OpenWrt's own prerequisite check
-# refuses to build there. `Makefile` and `makefile` being the same file is not
-# something a build can be talked round.
+# the repo, and that is not a preference: the repo is on a Windows drive under
+# /mnt/<drive>, which is NTFS through drvfs and case-insensitive, and OpenWrt's
+# own prerequisite check refuses to build there. `Makefile` and `makefile`
+# being the same file is not something a build can be talked round.
 #
 # Nothing here is committed, so where it lives is invisible from the repo; what
 # is not invisible is a first run that fails on its slowest step.
 BUILD="${RIG_BUILD:-$HOME/bm-rig}"
+WORK="${RIG_WORK:-$BUILD/work}"
 OUT="$RIG_DIR/out"
-SECRETS="$RIG_DIR/.secrets"
+SECRETS="${RIG_SECRETS:-$BUILD/.secrets}"
 
 PREFIX="bmr-"
 LAN_BR="bmr-lan"
@@ -37,7 +37,7 @@ VLAN_FROM=101
 VM_MEM="${RIG_VM_MEM:-2048}"
 VM_CPUS="${RIG_VM_CPUS:-2}"
 SSH_PORT=2222
-HTTP_PORT=8080
+HTTP_PORT="${RIG_HTTP_PORT:-8080}"
 
 OPENWRT_VERSION="${RIG_OPENWRT:-25.12.5}"
 OPENWRT_TARGET="x86/64"
@@ -48,6 +48,8 @@ MIRROR="https://downloads.openwrt.org/releases/${OPENWRT_VERSION}/targets/x86/64
 log() { printf '\033[36m==\033[0m %s\n' "$*" >&2; }
 warn() { printf '\033[33m!!\033[0m %s\n' "$*" >&2; }
 die() { printf '\033[31mxx\033[0m %s\n' "$*" >&2; exit 1; }
+
+. "$RIG_DIR/access.sh"
 
 # Every name the rig is allowed to touch. A name that is not the rig's is a
 # name belonging to the machine this is running on, and the machine this is
@@ -109,14 +111,18 @@ diff_baseline() {
 }
 
 ssh_vm() {
+	[ -s "$SECRETS/known_hosts" ] || die "missing pinned VM host key; bootstrap the owned VM first"
 	ssh -q -p "$SSH_PORT" -i "$SECRETS/id_rig" \
-		-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
+		-o IdentitiesOnly=yes -o BatchMode=yes \
+		-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$SECRETS/known_hosts" \
 		-o ConnectTimeout=10 root@127.0.0.1 "$@"
 }
 
 scp_vm() {
+	[ -s "$SECRETS/known_hosts" ] || die "missing pinned VM host key; bootstrap the owned VM first"
 	scp -q -O -P "$SSH_PORT" -i "$SECRETS/id_rig" \
-		-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "$@"
+		-o IdentitiesOnly=yes -o BatchMode=yes \
+		-o StrictHostKeyChecking=yes -o "UserKnownHostsFile=$SECRETS/known_hosts" "$@"
 }
 
 vm_up() {

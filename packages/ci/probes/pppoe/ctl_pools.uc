@@ -1,0 +1,855 @@
+// `bm/pppoe/ctl/pools.uc` and `bm/pppoe/ctl/records.uc`: the five verbs, the
+// order they write in, the firewall they derive, and the guard they run inside.
+//
+// WHAT THIS ASKS THAT `packages/ci/probes/pool-lifecycle.uc` DOES NOT. That one
+// drives the daemon end to end through `bm.pppoe.service` and asserts the
+// sections and options a pool produces - the derivations. This one asks the
+// controller directly, with the api layer's own fakes underneath, so it can see
+// the things a reply never shows:
+//
+//   THE GUARD. Four verbs arm; `pool_check` does not. The caller is injected,
+//   so "no `guard_arm` reached the bus unless the call said `guard:'arm'`" is a
+//   reading of what the bus was asked rather than a reading of a reply.
+//   THE RELOADS. One network reload for a burst of edits, and the firewall
+//   reload as an argv on `api/shell`'s recorder - which is also how the
+//   injected `system()` runner `pppoed.uc` used to hand in stopped being
+//   needed.
+//   THE PAYLOAD DOOR. `api/fs.takePayload`'s eight refusals, each mapped to the
+//   sentence a surface renders. Three of the eight are new at T47 and close a
+//   way a world-writable /tmp turns `pool_create` into an arbitrary-file read
+//   as root.
+//   THE FIREWALL, ADOPTED. A zone LuCI wrote is `config zone 'cfg0492bc'` with
+//   `option name 'wan'`; a pool joining it must edit THAT section and must not
+//   rename it or write a second one. And every entry this package does not own
+//   - an inverted one included - comes back in the order it was in.
+//   THE COST. A create of N members is a bounded number of cursors, not one per
+//   member: a count, never a duration, for the reason
+//   `packages/ci/probes/pool-scale.uc` gives.
+//
+// NO CLOCK ASSERTION ANYWHERE. The coalescer's window is the fake uloop's
+// virtual clock, wound by `advance()`; `created` timestamps are read back as
+// whatever `time()` answered and never compared to a literal.
+
+import { chmod, mkdir, seed, wipe } from 'fs';
+import { cursor } from 'uci';
+
+import * as disk from 'fs';
+import * as fakeBus from 'ubus';
+import * as fakeShell from 'shell';
+import * as fakeUci from 'uci';
+import * as fakeLoop from 'uloop';
+
+import * as apiFs from 'bm.api.fs';
+import * as apiNetifd from 'bm.api.netifd';
+import * as apiProcd from 'bm.api.procd';
+import * as apiShell from 'bm.api.shell';
+import * as apiUbus from 'bm.api.ubus';
+import * as apiUci from 'bm.api.uci';
+import * as apiLoop from 'bm.api.loop';
+import * as clock from 'bm.lib.clock';
+import * as log from 'bm.lib.log';
+
+import * as pools from 'bm.pppoe.ctl.pools';
+import * as records from 'bm.pppoe.ctl.records';
+
+import { check, report, says } from 'probe';
+
+check('the reads attach', apiFs.attach({ fs: disk }), true);
+check('the shared uci fake attaches', apiUci.attach({ uci: fakeUci }), true);
+check('the shell recorder attaches', apiShell.attach(fakeShell), true);
+check('the fake bus attaches', apiUbus.attach({ ubus: fakeBus }), true);
+check('and connects', apiUbus.connect(2), true);
+check('netifd gets the bus', apiNetifd.attach({ bus: apiUbus }), true);
+check('and so does procd', apiProcd.attach({ bus: apiUbus }), true);
+check('reload work attaches to the loop', apiLoop.attach({ uloop: fakeLoop }), true);
+clock.attach({ millis: () => 1000 + fakeLoop.now() });
+
+// ---------------------------------------------------------------- the router
+//
+// One carrier, a LAN, a stock firewall, and a kernel new enough for `mtu_fix` -
+// which is not decoration: below 4.10 fw4 skips the WHOLE zone, so
+// `api/firewall.ensureZone` refuses to write it, and a pool asks for `mtu_fix`
+// by default.
+
+let uci = cursor();
+
+// THE GUARD POLICY, PINNED. This file is about what a pool write does to
+// uci, netifd and the firewall, not about the countdown around it, and every
+// scenario below names `guard` explicitly when it means to. Until 3.0.0 an
+// unset option was already `off` and this line did not have to exist; the
+// 3.0.0 default is `auto` (T84), which would send every write here down the
+// arming road and leave the replies below waiting on a bus this fixture
+// never answers.
+uci.set('bm_agent', 'main', 'agent');
+uci.set('bm_agent', 'main', 'guard', 'off');
+
+uci.set('bm_pppoe', 'main', 'pppoe');
+
+uci.set('network', 'lan', 'interface');
+uci.set('network', 'lan', 'device', 'br-lan');
+
+// The zone LuCI wrote, holding the LAN - and deliberately NOT called `lan`.
+// Every stock OpenWrt calls it that, but the name is configuration like any
+// other, and a forwarding whose `src` names a zone fw4 has never heard of is
+// silently dropped: every session dials and not one packet crosses. The section
+// name differs from `option name` too, which is the shape `ensureZone` cannot
+// address and the reason `writeZoneShape` has a second road at all.
+uci.set('firewall', 'cfg0492bc', 'zone');
+uci.set('firewall', 'cfg0492bc', 'name', 'lanside');
+uci.set('firewall', 'cfg0492bc', 'network', [ 'lan' ]);
+
+seed('/proc/version', 'Linux version 6.6.73 (buildbot@builder) #0 SMP' + chr(10));
+seed('/proc/meminfo', 'MemTotal:        2048000 kB' + chr(10) + 'MemAvailable:    1500000 kB' + chr(10));
+seed('/sys/class/net/eth1/address', 'aa:bb:cc:dd:ee:ff' + chr(10));
+seed('/sys/class/net/eth1/operstate', 'up' + chr(10));
+seed('/sys/class/net/eth2/address', 'aa:bb:cc:dd:ee:01' + chr(10));
+seed('/sys/class/net/eth2/operstate', 'up' + chr(10));
+mkdir('/sys/module', 0o755);
+mkdir('/sys/module/macvlan', 0o755);
+
+// What the router answers on the bus. `network.device status` is netifd's own
+// reading; `network reload` is the one the coalescer asks for, counted here.
+let reloads = 0;
+
+fakeBus.addObject('network', {
+	reload: { call: function(req) { reloads++; return {}; }, args: {} }
+});
+// This fixture materializes committed configuration immediately. Queue timing
+// and pending failures have their own probe; this one tests pool derivation.
+fakeBus.addObject('network.interface', { dump: { args: {}, call: function() {
+	let rows = [];
+	for (let row in apiUci.snapshot('network').sections) {
+		if (row.type == 'interface')
+			push(rows, { interface: row.name, proto: row.options.proto,
+				device: row.options.device, available: true, up: false, pending: false });
+	}
+	return { interface: rows };
+} } });
+
+fakeBus.addObject('network.device', {
+	status: {
+		call: function(req) {
+			let devices = {
+				eth1: { present: true, up: true, carrier: true, macaddr: 'AA:BB:CC:DD:EE:FF', type: 'ethernet' },
+				eth2: { present: true, up: false, carrier: false, macaddr: 'aa:bb:cc:dd:ee:01', type: 'ethernet' },
+				'br-lan': { present: true, up: true, carrier: true, type: 'bridge' }
+			};
+			return exists(req.args, 'name') ? (devices[req.args.name] ?? 2) : devices;
+		},
+		args: { name: '' }
+	}
+});
+
+// Every `/etc/init.d/<service> <verb>` answers 0, and the recorder keeps the
+// argv: this is the whole of what replaced `service.attachSystem`.
+fakeShell.setRun(0, '');
+
+// ------------------------------------------------------- what the router reads
+//
+// `deviceInfo` is two keys out of two very different readings. netifd answers
+// `present/up/carrier/macaddr/type`; /sys/class/net answers `operstate` and an
+// `address`. Both are narrowed to `{up, macaddr}` because that is all the gate
+// asks, and the MAC is handed over in whatever case it was written in - `macFor`
+// lowercases it itself, which is why `pool-lifecycle.uc` can assert the formula
+// against an upper-case carrier.
+let told = pools.deviceInfo();
+
+check('netifd answers first', told.eth1.up, true);
+check('and its macaddr comes through as written', told.eth1.macaddr, 'AA:BB:CC:DD:EE:FF');
+check('a device that is down reads down', told.eth2.up, false);
+check('the carrier MAC is lowercased for the formula', pools.carrierMacOf('eth1', null), 'aa:bb:cc:dd:ee:ff');
+check('and is read off /sys for a device no reading named', pools.carrierMacOf('eth9', { eth9: { macaddr: '' } }), '');
+
+fakeBus.addObject('network.device.empty', {});
+fakeBus.dropObject('network.device');
+fakeBus.addObject('network.device', {
+	status: { call: function(req) { return {}; }, args: {} }
+});
+
+let emptyTable = pools.deviceInfo();
+
+// Read defensively, so a reading that lost the fallback prints WRONG here
+// rather than taking the probe down on a null one line later: a case that
+// crashes proves nothing, because the assertion it was meant to red never ran.
+check('NETIFD ANSWERING AN EMPTY TABLE IS NOT AN ANSWER - /sys answers instead',
+	(type(emptyTable) == 'object' && type(emptyTable.eth1) == 'object') ? emptyTable.eth1.up : null, true);
+
+fakeBus.dropObject('network.device');
+let fallback = pools.deviceInfo();
+check('with netifd gone, /sys/class/net answers instead', fallback.eth1.up, true);
+check('and its address is already lower case there', fallback.eth1.macaddr, 'aa:bb:cc:dd:ee:ff');
+check('a device /sys has but netifd did not name is there too', (fallback.eth2 !== null), true);
+// COUNTED FROM HERE ON, because `gate()`'s cost is a count of router reads and
+// no reply shows it. `pools.deviceInfo` caches nothing, so one `status` call
+// here is one `gate()` - which is what makes "the pre-flight ran twice"
+// something a probe can see at all.
+let deviceReads = 0;
+
+fakeBus.addObject('network.device', {
+	status: {
+		call: function(req) {
+			deviceReads++;
+
+			let devices = { eth1: { present: true, up: true, macaddr: 'aa:bb:cc:dd:ee:ff' },
+				eth2: { present: true, up: true, macaddr: 'aa:bb:cc:dd:ee:01' } };
+			return exists(req.args, 'name') ? (devices[req.args.name] ?? 2) : devices;
+		},
+		args: { name: '' }
+	}
+});
+
+check('the macvlan module is loaded', pools.macvlanReady(), true);
+check('every network section name is known', pools.networkSectionNames().lan, true);
+
+let facts = pools.routerFacts();
+check('the router facts carry what /proc said', facts.memTotalKb, 2048000);
+check('and what fw4 says about offload', facts.flowOffload, false);
+check('and how many members this router carries, which is none yet', facts.members, 0);
+
+// ---------------------------------------------------------------- the guard
+//
+// The four verbs that arm, and the one that does not. `caller` is injected, so
+// what reaches the bus is a reading rather than an inference.
+
+let asked = [];
+let held = null;
+
+/** `api/ubus.callAsync`'s shape: the reply arrives through `cb`, later. */
+function holding(object, method, args, cb) {
+	push(asked, { object: object, method: method, args: args });
+	held = cb;
+
+	return { ok: true };
+}
+
+function armMethods() {
+	let out = [];
+
+	for (let one in asked)
+		push(out, one.method);
+
+	return join(',', out);
+}
+
+let spec = {
+	id: 'fpt1', mode: 'multi', prefix: 'fpt', carrier: 'eth1',
+	username: 'u@isp', password: 'pw1', table_base: 10000,
+	zone: 'bmwanpool', members: [ { vlan: 101 }, { vlan: 102 } ]
+};
+
+// pool_check writes nothing and is not on §5.2's arming list, so it takes no
+// `done` and no caller at all.
+asked = [];
+let checked = pools.check(spec);
+
+// Assert the reply contract before a later preflight dereferences its data.
+// A guard-wrapped pool_check returns a non-verdict; that must fail here,
+// rather than aborting at the capacity assertions below.
+check('pool_check answers a verdict', (type(checked) == 'object') ? checked.ok : null, true);
+check('and the router facts beside it',
+	(type(checked) == 'object' && type(checked.router) == 'object'), true);
+check('AND NOTHING WAS ASKED OF bm.agent', length(asked), 0);
+check('AND ITS REPLY CARRIES NO GUARD RECORD AT ALL',
+	(type(checked) == 'object') ? exists(checked, 'guard') : null, false);
+
+// A real pool preflight projects its own new members into the router total.
+// These are logical WAN sections, not extra pools that trip pool validation.
+for (let i = 0; i < 500; i++) {
+	uci.set('network', 'support' + i, 'interface');
+	uci.set('network', 'support' + i, 'proto', 'dhcp');
+}
+uci.commit('network');
+let supportChecked = pools.check(spec);
+let supportFindings = type(supportChecked) == 'object' ? supportChecked.findings : null;
+check('projected pool preflight returns a findings array', type(supportFindings), 'array');
+let supportWarnings = filter(type(supportFindings) == 'array' ? supportFindings : [],
+	(one) => one.label == 'support' && one.level == 'warning');
+check('pool preflight warns about the projected router total', length(supportWarnings), 1);
+check('pool preflight does not block a supported technical configuration for a warning',
+	type(supportChecked) == 'object' ? supportChecked.ok : null, true);
+for (let i = 0; i < 500; i++) uci.delete('network', 'support' + i);
+uci.commit('network');
+
+// `guard` absent, policy `off` (this file pins it - see the seed above): the
+// work runs and the bus is not touched.
+asked = [];
+let replied = null;
+pools.add(spec, (value) => { replied = value; return value; }, holding);
+
+check('an unguarded create ran', replied.ok, true);
+check('and says the guard was not armed', replied.guard.armed, false);
+check('AND NO guard_arm REACHED THE BUS', armMethods(), '');
+check('the pool exists', uci.get('bm_pppoe', 'fpt1', 'prefix'), 'fpt');
+check('with one member section per VLAN', uci.get('bm_pppoe', 'fpt1_101', 'vlan'), '101');
+check('and its interfaces', uci.get('network', 'fpt101', 'proto'), 'pppoe');
+
+// `guard:'arm'`: `guard_arm` goes out, the work does NOT run, and nothing is
+// replied - both or neither - until the agent answers.
+asked = [];
+held = null;
+replied = null;
+
+let armedSpec = {
+	id: 'vnpt', mode: 'multi', prefix: 'vnp', carrier: 'eth1',
+	username: 'a@vnpt', password: 'pv', table_base: 20000,
+	zone: 'bmwanpool', members: [ { vlan: 201 } ], guard: 'arm'
+};
+
+pools.add(armedSpec, (value) => { replied = value; return value; }, holding);
+
+check("guard:'arm' asks bm.agent to arm", armMethods(), 'guard_arm');
+check('naming the verb as the reason', asked[0].args.reason, 'pool_add');
+check('on the agent object', asked[0].object, 'bm.agent');
+check('AND THE POOL IS NOT WRITTEN while the arm answer is outstanding',
+	uci.get('bm_pppoe', 'vnpt'), null);
+check('AND NOTHING HAS BEEN REPLIED', replied, null);
+
+held({ ok: true, data: { ok: true, snapshot: 'guard-pool_add', deadline: 2200 } });
+
+check('the arm answer arrives and the pool is written', uci.get('bm_pppoe', 'vnpt', 'prefix'), 'vnp');
+check('and only then does the reply go out', replied.ok, true);
+check('carrying the snapshot it runs under', replied.guard.snapshot, 'guard-pool_add');
+check('and the armed flag', replied.guard.armed, true);
+
+// A guard already armed is the ONE arm answer that refuses: layering a second
+// unconfirmed change on the first is the state commit-confirm exists to prevent.
+asked = [];
+held = null;
+replied = null;
+
+pools.set({ id: 'fpt1', label: 'Front desk', guard: 'arm' },
+	(value) => { replied = value; return value; }, holding);
+// THE ARM HAS TO HAVE GONE OUT BEFORE THERE IS AN ANSWER TO HAND BACK, and
+// since T52 that is a real condition rather than a certainty: `pool_set` now
+// decides its cheap refusals BEFORE the wrapper (O102, the block below), so a
+// call that is refused early never reaches `holding` and `held` stays null.
+// Asserted, then guarded - a bare `held(...)` on a null raises "left-hand side
+// is not a function" and takes the rest of this file with it, which is how a
+// plant in `ctl/records.uc` reddening at a completely different assertion
+// turned up as "red for the wrong reason" during T52's teeth run.
+check('the edit asked bm.agent to arm before anything could answer', armMethods(), 'guard_arm');
+
+if (type(held) == 'function')
+	held({ ok: true, data: { ok: false, reason: 'a guard is already armed - confirm or cancel it first' } });
+
+check('a live guard refuses the edit', replied.ok, false);
+says('in the agent-s own words', replied.reason, /a guard is already armed/);
+check('AND THE EDIT DID NOT HAPPEN', uci.get('bm_pppoe', 'fpt1', 'label'), null);
+
+// `guard:'off'` runs unguarded and asks nothing, which is what `bmctl
+// --no-guard` and the app's deliberate sites send.
+asked = [];
+replied = null;
+pools.set({ id: 'fpt1', label: 'Front desk', guard: 'off' },
+	(value) => { replied = value; return value; }, holding);
+
+check("guard:'off' ran", replied.ok, true);
+check('asked nothing of bm.agent', armMethods(), '');
+check('and the edit landed', uci.get('bm_pppoe', 'fpt1', 'label'), 'Front desk');
+
+// ----------------------------------------- O102: a refused write arms nothing
+//
+// The four pool verbs take the same road `settings_set` took at T52: the checks
+// that write nothing run BEFORE `withGuardAsync`, so a call that was never
+// going to succeed never costs `bm.agent` a snapshot or a countdown - and never
+// locks the corrected call out behind `a guard is already armed`, which is the
+// half that actually stopped operators (see
+// `packages/ci/probes/pppoe/ctl_actions.uc`'s O102 block for the full reasoning
+// and T49's own note asking for this number to move).
+//
+// `guard:'arm'` on BOTH calls, deliberately: on the `off` road nothing arms
+// anyway, so a probe that sent `off` here would assert nothing at all. This is
+// the shape that would have armed before T52.
+asked = [];
+replied = null;
+
+pools.set({ id: 'fpt1', mode: 'single', guard: 'arm' },
+	(value) => { replied = value; return value; }, holding);
+
+// EVERY READ OF `replied` BELOW IS GUARDED, and that is not defensive style for
+// its own sake. A plant that takes the early check away sends this call through
+// `withGuardAsync`, which on the `arm` road replies NOTHING until `held(...)`
+// answers - so `replied` is null, and `replied.ok` would raise and kill the
+// probe before the assertion that names the claim. teeth.mjs rightly refuses a
+// case that reds for the wrong reason, so the case would prove nothing.
+check('AND NO guard_arm REACHED THE BUS, though the call asked for one (O102)',
+	armMethods(), '');
+check('a spec the gate refuses is refused',
+	(type(replied) == 'object') ? replied.ok : null, false);
+check('while the caller still gets the findings it needs to fix the spec',
+	(type(replied) == 'object') ? type(replied.findings) : null, 'array');
+check('and a guard record saying nothing was armed',
+	(type(replied) == 'object' && type(replied.guard) == 'object') ? replied.guard.armed : null, false);
+check('AND THE EDIT DID NOT HAPPEN', uci.get('bm_pppoe', 'fpt1', 'mode'), 'multi');
+
+asked = [];
+replied = null;
+
+pools.remove({ id: 'nosuchpool', guard: 'arm' },
+	(value) => { replied = value; return value; }, holding);
+
+check('and a delete naming no pool armed nothing either', armMethods(), '');
+check('while still being refused', (type(replied) == 'object') ? replied.ok : null, false);
+says('by name', (type(replied) == 'object') ? replied.reason : '', /^no pool called nosuchpool$/);
+
+// ------------------------- O102's other half: the road that arms nothing pays
+//                           nothing, which is a COUNT and not a duration
+//
+// A pre-flight buys exactly one thing: a snapshot and a countdown `bm.agent`
+// never has to spend. On `guard:'off'` - the shipped default on every router
+// today, what `bmctl --no-guard` sends, and what all but two calls in this file
+// send - there is nothing to buy, and on `pool_add`/`pool_set` there is a great
+// deal to lose: `pools.gate()` dumps netifd, reads `/sys`, walks the whole of
+// `/etc/config/network` and reads every pool record twice over. T52's first
+// draft ran it out here unconditionally, so every ACCEPTED write did all of
+// that TWICE - on the two verbs §7 already counts as expensive at 5000
+// sessions. `writeRefusal` and `deleteRefusalEarly` now ask
+// `bm.ctl.guarded.wouldArm` first and stand down where nothing would arm.
+//
+// ASSERTED ON AN ACCEPTED WRITE, DELIBERATELY, and this is the half that took a
+// second reading to get right: on a REFUSED write the pre-flight answers and
+// the verb body never runs, so the router is read once either way and the
+// number proves nothing. The extra read only exists where the gate PASSES.
+//
+// TWO IS THE NUMBER `pool_set` HAS ALWAYS HAD, and both readings have a name:
+// `gate()` takes one (`devices: deviceInfo()`, `bm/pppoe/ctl/pools.uc:426`) and the
+// reconciler takes another for the carrier's MAC
+// (`carrierMacOf(one.carrier, null)`, `bm/pppoe/ctl/pools.uc:1012`, which passes `null`
+// and so dumps netifd again for one address the gate had already read). The
+// second one is older than this refactor and is left alone here; it is noted in
+// T52's residue list rather than fixed from a verification task. THREE is the
+// number T52's first draft produced, and the only thing this assertion is
+// really watching: take the `wouldArm` line out of `writeRefusal` and it is 3.
+asked = [];
+replied = null;
+
+let readsBefore = deviceReads;
+
+pools.set({ id: 'fpt1', label: 'Reception', guard: 'off' },
+	(value) => { replied = value; return value; }, holding);
+
+check('an accepted edit on the off road lands', (type(replied) == 'object') ? replied.ok : null, true);
+check('and the label is what it wrote', uci.get('bm_pppoe', 'fpt1', 'label'), 'Reception');
+check('AND THE ROUTER WAS READ TWICE, NOT THREE TIMES - the O102 pre-flight stands down where no guard would arm',
+	deviceReads - readsBefore, 2);
+
+// ----------------------------------------------------------- the payload door
+//
+// `pool_create` takes a path, never a spec: a password that was an argument is a
+// password in `/proc/<pid>/cmdline`. Eight refusals, each rendered as a sentence
+// rather than as the api's slug - the three marked NEW close a way a
+// world-writable /tmp turns this into an arbitrary-file read as root.
+
+check('pool_create with no source at all is refused',
+	pools.create({ id: 'tst1', source: '' }, (v) => v, holding).ok, false);
+says('and says where inline specs go',
+	pools.create({ id: 'tst1', source: '' }, (v) => v, holding).reason,
+	/inline specs go to pool_add/);
+
+says('a path outside /tmp is refused by name',
+	pools.create({ id: 'tst1', source: '/etc/passwd' }, (v) => v, holding).reason,
+	/^the payload has to be a plain file directly in \/tmp$/);
+says('and so is a path in a subdirectory of it',
+	pools.create({ id: 'tst1', source: '/tmp/sub/spec.json' }, (v) => v, holding).reason,
+	/^the payload has to be a plain file directly in \/tmp$/);
+says('a payload that is not there reads as consumed',
+	pools.create({ id: 'tst1', source: '/tmp/gone.json' }, (v) => v, holding).reason,
+	/may already have been consumed/);
+
+seed('/tmp/open.json', '{}');
+chmod('/tmp/open.json', 0o644);
+says('NEW: a payload anybody could already have read is refused',
+	pools.create({ id: 'tst1', source: '/tmp/open.json' }, (v) => v, holding).reason,
+	/^the payload has to be mode 0600 - anybody could have read it already, so write it again with umask 077$/);
+check('and that file is still there - a refusal consumes nothing',
+	(disk.readfile('/tmp/open.json', null) !== null), true);
+
+seed('/tmp/theirs.json', '{}');
+chmod('/tmp/theirs.json', 0o600);
+disk.seedOwner('/tmp/theirs.json', 1000);
+says('NEW: a payload another user left there is refused',
+	pools.create({ id: 'tst1', source: '/tmp/theirs.json' }, (v) => v, holding).reason,
+	/^the payload has to be owned by root - write it as root, with umask 077$/);
+
+seed('/etc/shadow', 'root:$6$secret');
+chmod('/etc/shadow', 0o600);
+disk.symlink('/etc/shadow', '/tmp/link.json');
+says('NEW: a SYMLINK is refused by name, never followed',
+	pools.create({ id: 'tst1', source: '/tmp/link.json' }, (v) => v, holding).reason,
+	/^the payload has to be a regular file, not a symlink - write it again in \/tmp$/);
+check('and the link is still there', (disk.lstat('/tmp/link.json').type == 'link'), true);
+
+seed('/tmp/bad.json', 'not json at all');
+chmod('/tmp/bad.json', 0o600);
+says('a payload that will not parse is refused',
+	pools.create({ id: 'tst1', source: '/tmp/bad.json' }, (v) => v, holding).reason,
+	/^the payload is not valid JSON$/);
+check('AND IS UNLINKED ANYWAY - it passed the ownership checks, so it was ours',
+	disk.stat('/tmp/bad.json'), null);
+
+seed('/tmp/array.json', '[1,2,3]');
+chmod('/tmp/array.json', 0o600);
+says('a payload that parses to something other than an object is refused',
+	pools.create({ id: 'tst1', source: '/tmp/array.json' }, (v) => v, holding).reason,
+	/^the payload is not a spec object$/);
+
+seed('/tmp/spec.json', '{"mode":"multi","prefix":"tst","carrier":"eth1","username":"t@isp",' +
+	'"password":"tp","table_base":30000,"zone":"bmwanpool","members":[{"vlan":50}]}');
+chmod('/tmp/spec.json', 0o600);
+
+let fromFile = pools.create({ id: 'tst1', source: '/tmp/spec.json' }, (v) => v, holding);
+
+check('a 0600 root-owned payload creates the pool', fromFile.ok, true);
+check('the payload is consumed', disk.stat('/tmp/spec.json'), null);
+check('and the credential landed through uci, never through an argv',
+	uci.get('network', 'tst50', 'username'), 't@isp');
+// Every command this daemon has run, ever, is a firewall reload. The payload
+// door reads and unlinks a file from inside the process and runs nothing - which
+// is the whole point of it, and is why a password never reaches
+// `/proc/<pid>/cmdline`.
+let onlyReloads = true;
+
+for (let one in fakeShell.runsAsked()) {
+	if (join(' ', one.argv) != '/etc/init.d/firewall reload')
+		onlyReloads = false;
+}
+
+check('and the only command this daemon has ever run is a firewall reload', onlyReloads, true);
+
+// ----------------------------------------------------------- the two reloads
+//
+// Edits coalesce before the loop starts their generation. Network readback
+// precedes firewall and the handler does not synchronously run either call.
+fakeLoop.advance(10000);
+
+let before = reloads;
+
+check('a reload asked for when idle queues a new generation', pools.reloadSoon(), true);
+check('the caller does not synchronously enter netifd', reloads, before);
+check('a second before loop dispatch is folded', pools.reloadSoon(), false);
+check('a third too', pools.reloadSoon(), false);
+fakeLoop.advance(10000);
+check('netifd was asked ONCE for the three', reloads, before + 1);
+fakeLoop.advance(10000);
+check('the settled burst does not repeat', reloads, before + 1);
+
+fakeShell.resetLog();
+fakeLoop.advance(10000);
+
+check('the firewall reload queues when idle', pools.firewallSoon(), true);
+check('and does not run inside its caller', length(fakeShell.runsAsked()), 0);
+check('a burst behind it is folded', pools.firewallSoon(), false);
+fakeLoop.advance(7000);
+check('as an init script and not a ubus call',
+	join(' ', fakeShell.runsAsked()[0].argv), '/etc/init.d/firewall reload');
+check('with the 30 s ceiling pppoe/service.uc set', fakeShell.runsAsked()[0].timeoutMs, 30000);
+check('and only one command ran', length(fakeShell.runsAsked()), 1);
+fakeLoop.advance(10000);
+check('settled firewall work does not repeat', length(fakeShell.runsAsked()), 1);
+
+// ------------------------------------------------------------ the firewall
+//
+// The zone the pools name, shaped and kept; the zone LuCI wrote, adopted rather
+// than renamed; and everything this package does not own, carried over in the
+// order it was in.
+let zoneOf = (name, option) => {
+	let value = uci.get('firewall', name, option);
+
+	if (type(value) == 'array')
+		return join(',', value);
+
+	return (type(value) == 'string') ? value : '';
+};
+
+check('the pool zone exists under its own name', uci.get('firewall', 'bmwanpool'), 'zone');
+check('rejecting input', zoneOf('bmwanpool', 'input'), 'REJECT');
+check('accepting output', zoneOf('bmwanpool', 'output'), 'ACCEPT');
+check('masquerading', zoneOf('bmwanpool', 'masq'), '1');
+check('fixing the MTU, because the kernel allows it', zoneOf('bmwanpool', 'mtu_fix'), '1');
+check('and matching every session by one device pattern',
+	zoneOf('bmwanpool', 'device'), 'pppoe-fpt+,pppoe-vnp+,pppoe-tst+');
+check('no per-member network list at all', zoneOf('bmwanpool', 'network'), '');
+check('THE LAN FORWARDING NAMES THE LAN ZONE BY ITS OWN NAME, not the stock one',
+	zoneOf('bmfwd', 'src'), 'lanside');
+check('and the pool zone as its destination', zoneOf('bmfwd', 'dest'), 'bmwanpool');
+check('THE LAN ZONE KEPT ITS SECTION NAME', uci.get('firewall', 'cfg0492bc'), 'zone');
+check('and its own name option', zoneOf('cfg0492bc', 'name'), 'lanside');
+check('and nothing wrote a second zone under that name', uci.get('firewall', 'lanside'), null);
+
+// A zone somebody else owns, with an inverted entry and a foreign device in it.
+// A pool joining it may shape `masq`/`mtu_fix` and add its pattern, and must
+// leave `input` and both lists otherwise exactly as they were.
+uci.set('firewall', 'cfgshared', 'zone');
+uci.set('firewall', 'cfgshared', 'name', 'shared');
+uci.set('firewall', 'cfgshared', 'input', 'ACCEPT');
+uci.set('firewall', 'cfgshared', 'network', [ 'guest', '!wan6' ]);
+uci.set('firewall', 'cfgshared', 'device', [ '!eth9', 'tun0' ]);
+
+let moved = pools.set({ id: 'tst1', zone: 'shared' }, (v) => v, holding);
+
+check('a pool can be pointed at somebody else-s zone', moved.ok, true);
+check("AND THE OPERATOR'S `input ACCEPT` SURVIVES", zoneOf('cfgshared', 'input'), 'ACCEPT');
+check('while the two options a pool does own are written', zoneOf('cfgshared', 'masq'), '1');
+check('on the section that was already there', zoneOf('cfgshared', 'mtu_fix'), '1');
+check('the foreign network entries keep their order AND their inversion',
+	zoneOf('cfgshared', 'network'), 'guest,!wan6');
+check('the foreign devices keep theirs, with our pattern appended',
+	zoneOf('cfgshared', 'device'), '!eth9,tun0,pppoe-tst+');
+check('the pool that moved left its pattern behind',
+	zoneOf('bmwanpool', 'device'), 'pppoe-fpt+,pppoe-vnp+');
+check('and a second forwarding was written for the second zone',
+	zoneOf('bmfwd_shared', 'dest'), 'shared');
+check('AND NO SECOND ZONE CALLED SHARED WAS WRITTEN - the section somebody else made is the one edited',
+	uci.get('firewall', 'shared'), null);
+
+// ----------------------------------------------------- the zone that may go
+//
+// Empty in both lists, nothing of anybody else's on it, and no binder: the one
+// zone this daemon made and can remove. `removeZone(section, [])` is the api's
+// second gate on the same fact and it refuses a zone that still holds a
+// stranger's entry.
+log.capture();
+
+pools.remove({ id: 'tst1' }, (v) => v, holding);
+
+check('the shared zone is NOT removed - a stranger-s entries are still on it',
+	uci.get('firewall', 'cfgshared'), 'zone');
+check('our pattern is gone from it', zoneOf('cfgshared', 'device'), '!eth9,tun0');
+check('and its forwarding went with the pool', uci.get('firewall', 'bmfwd_shared'), null);
+
+pools.remove({ id: 'fpt1' }, (v) => v, holding);
+pools.remove({ id: 'vnpt' }, (v) => v, holding);
+
+check('the record of a deleted pool is forgotten', uci.get('bm_pppoe', 'fpt1'), null);
+check('and so are its member sections', uci.get('bm_pppoe', 'fpt1_101'), null);
+check('the last pool out takes the zone it made', uci.get('firewall', 'bmwanpool'), null);
+says('and says so', log.find(/removed the empty firewall zone/),
+	/^bm-agent: notice removed the empty firewall zone bmwanpool$/);
+check('the forwarding goes too', uci.get('firewall', 'bmfwd'), null);
+
+// With a binder on the router, the same empty zone stays: it is still the zone
+// the binder's WANs masquerade through.
+uci.set('bm_wanbind', 'pooled', 'instance');
+uci.set('bm_wanbind', 'pooled', 'carrier', 'eth2');
+
+let again = pools.add({
+	id: 'keep', mode: 'multi', prefix: 'kep', carrier: 'eth1',
+	username: 'k@isp', password: 'kp', table_base: 40000,
+	zone: 'bmkeep', members: [ { vlan: 301 } ]
+}, (v) => v, holding);
+
+check('a pool is created while a binder exists', again.ok, true);
+check('its zone is there', uci.get('firewall', 'bmkeep'), 'zone');
+
+pools.remove({ id: 'keep' }, (v) => v, holding);
+
+check('AND THE EMPTY ZONE STAYS, because the binder may be masquerading through it',
+	uci.get('firewall', 'bmkeep'), 'zone');
+check('with our pattern taken out of it', zoneOf('bmkeep', 'device'), '');
+
+log.release();
+
+// -------------------------------------------------------------- the records
+//
+// One snapshot per question instead of a cursor per question, and a write whose
+// cost does not grow with the member count. A COUNT, never a duration: a timing
+// assertion passes on a fast machine carrying the bug it exists to catch.
+uci.delete('bm_wanbind', 'pooled');
+
+let many = [];
+
+for (let vlan = 101; vlan < 161; vlan++)
+	push(many, { vlan: vlan });
+
+fakeUci.resetCounters();
+
+let big = pools.add({
+	id: 'big1', mode: 'multi', prefix: 'big', carrier: 'eth1',
+	username: 'b@isp', password: 'bp', table_base: 50000,
+	zone: 'bmbig', members: many
+}, (v) => v, holding);
+
+check('a sixty-member pool is created', big.ok, true);
+check('and every member has a record', uci.get('bm_pppoe', 'big1_160', 'vlan'), '160');
+
+let cursorsForSixty = fakeUci.opened();
+
+// The bound is a CONSTANT, not a multiple of the member count. Sixty members
+// through `writeOptions` would be a hundred and twenty loads of a file that has
+// sixty sections in it; `records.putMembers` writes them all on one cursor, for
+// the reason §4.5's `open()` row gives ("one cursor per WRITE operation").
+check('the record write cost does not grow with the member count',
+	(cursorsForSixty < 60) ? true : false, true);
+
+// The pool section keeps its PLACE: `writeOptions` is a diff, where the old
+// delete-then-set moved the section to the end of the file on every edit.
+let nameAt = (n) => {
+	let seen = [];
+
+	uci.foreach('bm_pppoe', 'pool', (section) => { push(seen, section['.name']); });
+
+	return (length(seen) > n) ? seen[n] : '';
+};
+
+// A second pool behind it, so "where it was in the file" is a question with an
+// answer: one pool is always first.
+pools.add({
+	id: 'big2', mode: 'multi', prefix: 'bg2', carrier: 'eth1',
+	username: 'c@isp', password: 'cp', table_base: 60000,
+	zone: 'bmbig', members: [ { vlan: 401 } ]
+}, (v) => v, holding);
+
+check('the first pool in the file is the one that was written first', nameAt(0), 'big1');
+check('and the second is behind it', nameAt(1), 'big2');
+
+pools.set({ id: 'big1', label: 'Named' }, (v) => v, holding);
+
+check('AN EDIT LEAVES THE POOL SECTION WHERE IT WAS', nameAt(0), 'big1');
+check('with the second still behind it', nameAt(1), 'big2');
+check('and the label landed', uci.get('bm_pppoe', 'big1', 'label'), 'Named');
+
+// An option the plan no longer writes is REMOVED, which is what the
+// delete-then-set bought and the diff has to reproduce.
+pools.set({ id: 'big1', label: '' }, (v) => v, holding);
+check('AND CLEARED - the stale option is removed, not left behind',
+	uci.get('bm_pppoe', 'big1', 'label'), null);
+
+// The reads, through the store rather than through a verb.
+check('every pool is listed', length(records.pools()), 2);
+check('by id', records.pool('big1').prefix, 'big');
+check('a pool nobody created is null', records.pool('nope'), null);
+check('and both models answer the taken-id question', records.anyPool('big1'), true);
+check('a legacy pool is not a v2 one', length(records.legacyPools()), 0);
+
+uci.set('bm_pppoe', 'oldone', 'pool');
+uci.set('bm_pppoe', 'oldone', 'prefix', 'ppp');
+uci.set('bm_pppoe', 'oldone', 'seq_from', '1');
+uci.set('bm_pppoe', 'oldone', 'seq_to', '4');
+
+check('a sequence-range record is LEGACY and not listed as a pool', length(records.pools()), 2);
+check('it is listed as a legacy pool', records.legacyPool('oldone').count, 4);
+check('and its name is taken either way', records.anyPool('oldone'), true);
+
+says('and every verb but delete refuses it',
+	pools.check({ id: 'oldone' }).reason,
+	/^this is a pool from the old model - delete it and create it again as a pool of VLANs$/);
+says('including an edit', pools.set({ id: 'oldone', label: 'x' }, (v) => v, holding).reason,
+	/delete it and create it again/);
+says('and a create under the same name',
+	pools.add({ id: 'oldone', mode: 'multi', prefix: 'ppp', carrier: 'eth1',
+		username: 'u', password: 'p', table_base: 60000, members: [ { vlan: 1 } ] },
+		(v) => v, holding).reason,
+	/delete it and create it again/);
+
+// --------------------------------------------------------------- the gates
+//
+// The same two refusals `packages/ci/probes/pppoe/ctl_gates.uc` asks of
+// `ctl/gates.uc` directly, reached here through the verbs that apply them - and
+// through `force`, which is the half a gate cannot answer for itself.
+uci.delete('bm_pppoe', 'oldone');
+
+// The two pools above go first: `held` dials VLAN 101 on eth1, and so does
+// `big1` - the same number on the same carrier is a collision the create gate
+// refuses, which is a different assertion from the ones below and is
+// `pool-lifecycle.uc`'s.
+pools.remove({ id: 'big1' }, (v) => v, holding);
+pools.remove({ id: 'big2' }, (v) => v, holding);
+
+// One per-interface object, so the ordering claim can be witnessed: a member
+// leaving the pool is taken DOWN while its section still exists, because netifd
+// will not tear down a session whose config has already been deleted out from
+// under it.
+let downWhileWritten = null;
+
+fakeBus.addObject('network.interface.hld102', {
+	down: {
+		call: function(req) {
+			downWhileWritten = (uci.get('network', 'hld102', 'proto') == 'pppoe');
+
+			return {};
+		},
+		args: {}
+	}
+});
+
+let held2 = pools.add({
+	id: 'held', mode: 'multi', prefix: 'hld', carrier: 'eth1',
+	username: 'h@isp', password: 'hp', table_base: 45000,
+	zone: 'bmheld', members: [ { vlan: 101 }, { vlan: 102 } ]
+}, (v) => v, holding);
+
+check('a pool to hold the gates against', held2.ok, true);
+
+uci.set('bm_wanbind', 'desk', 'direct');
+uci.set('bm_wanbind', 'desk', 'wan', 'hld102');
+
+let dropped = pools.set({ id: 'held', members: [ { vlan: 101 } ] }, (v) => v, holding);
+
+check('an edit that drops a bound member is refused', dropped.ok, false);
+says('and names the binding', dropped.reason, /one-to-one binding\(s\) desk leave by sessions this edit removes/);
+check('AND NOTHING WAS WRITTEN', uci.get('network', 'hld102', 'proto'), 'pppoe');
+
+let forced = pools.set({ id: 'held', members: [ { vlan: 101 } ], force: true }, (v) => v, holding);
+
+check('force carries it through', forced.ok, true);
+check('and the section is gone', uci.get('network', 'hld102'), null);
+check('the member RECORD went with it', uci.get('bm_pppoe', 'held_102'), null);
+check('and the one that stayed is still recorded', uci.get('bm_pppoe', 'held_101', 'vlan'), '101');
+check('AND IT WAS TAKEN DOWN WHILE ITS CONFIG WAS STILL THERE', downWhileWritten, true);
+
+uci.set('bm_wanbind', 'pooled', 'instance');
+uci.set('bm_wanbind', 'pooled', 'carrier', 'eth1m3');
+
+let onPort = pools.set({ id: 'held', carrier: 'eth2' }, (v) => v, holding);
+
+check('MOVING THE CARRIER OUT FROM UNDER A SLOTTED INSTANCE IS REFUSED', onPort.ok, false);
+says('and the instance is named', onPort.reason, /bm-wanbind instance pooled hands clients to WANs on eth1/);
+
+let samePort = pools.set({ id: 'held', label: 'Upstairs' }, (v) => v, holding);
+
+check('an edit that leaves the carrier alone is none of that gate-s business', samePort.ok, true);
+
+let refusedDelete = pools.remove({ id: 'held' }, (v) => v, holding);
+
+check('and the delete is refused for the same reason', refusedDelete.ok, false);
+check('force deletes it', pools.remove({ id: 'held', force: true }, (v) => v, holding).ok, true);
+
+check('a pool that is not there refuses by name',
+	pools.remove({ id: 'nope' }, (v) => v, holding).ok, false);
+says('saying which', pools.remove({ id: 'nope' }, (v) => v, holding).reason, /^no pool called nope$/);
+
+// A large device inventory must never be requested as one ubus payload.
+// Model actual named device replies, including code 2 for a missing device.
+seed('/sys/class/net/eth1/address', 'aa:bb:cc:dd:ee:ff\n');
+seed('/sys/class/net/eth1/operstate', 'up\n');
+seed('/sys/class/net/eth2/address', 'aa:bb:cc:dd:ee:01\n');
+seed('/sys/class/net/eth2/operstate', 'up\n');
+for (let i=0; i<1000; i++) {
+	seed('/sys/class/net/pppoe-r'+i+'/operstate', 'up\n');
+	seed('/sys/class/net/eth1.'+(i+1)+'/operstate', 'up\n');
+}
+let bulkReads=0, scopedReads=0;
+fakeBus.dropObject('network.device');
+fakeBus.addObject('network.device', {status:{args:{name:''},call:function(req) {
+	if (!exists(req.args,'name')) { bulkReads++; return null; }
+	scopedReads++;
+	if (req.args.name=='eth1') return {present:true,up:true,macaddr:'AA:BB:CC:DD:EE:FF'};
+	if (req.args.name=='eth2') return {present:true,up:false,macaddr:'aa:bb:cc:dd:ee:01'};
+	return 2;
+}}});
+let largeCarriers=pools.deviceInfo();
+check('large inventory keeps the physical carrier MAC', largeCarriers?.eth1?.macaddr, 'AA:BB:CC:DD:EE:FF');
+check('large inventory keeps the netifd down state', largeCarriers?.eth2?.up, false);
+check('large inventory excludes session and VLAN devices before reading', length(keys(largeCarriers ?? {})), 2);
+check('large inventory does not call aggregate device status', bulkReads, 0);
+check('large inventory reads exactly its two carrier candidates', scopedReads, 2);
+let priorScoped=scopedReads;
+check('one carrier MAC uses a named lookup', pools.carrierMacOf('eth1',null), 'aa:bb:cc:dd:ee:ff');
+check('one carrier MAC reads only that device', scopedReads-priorScoped, 1);
+fakeBus.dropObject('network.device');
+let largeFallback=pools.deviceInfo();
+check('large inventory falls back to only the selected sysfs devices', length(keys(largeFallback ?? {})), 2);
+check('selected sysfs fallback preserves its own up state', largeFallback?.eth2?.up, true);
+
+clock.attach(null);
+report();

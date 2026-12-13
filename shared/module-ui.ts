@@ -7,6 +7,25 @@ import type { ModuleManifest } from './modules'
 import { CORE_HISTORY_STREAMS, ownsHistoryStream } from './modules'
 import { isRecord } from './validation'
 
+/** Appends one query argument to an invoke method; sorting uses a leading '-' for descending. */
+export interface PageQuery {
+  offset: number
+  limit: number
+  filter: string
+  sort: string
+}
+
+/** Counts are unknown until read. Rows and both counts describe the same query. */
+export interface DataPage<Row = Record<string, unknown>> {
+  rows: Row[]
+  total: number | null
+  matching: number | null
+  capped: boolean
+  read: boolean
+  auditing: { done: number; total: number } | null
+  sort?: string
+}
+
 /**
  * How a raw value is printed. Maps 1-1 to formatBytes/Rate/Pct/Temp/Duration in
  * src/lib/utils.ts. Three are odd ones out: `duration`'s raw value is an
@@ -83,7 +102,7 @@ export const FORM_COLOR_SWATCHES: readonly string[] = [
  */
 export type DataSource =
   | { kind: 'stream'; event: string; path?: string }
-  | { kind: 'invoke'; method: string; args?: unknown[]; intervalKey?: string; path?: string }
+  | { kind: 'invoke'; method: string; args?: unknown[]; intervalKey?: string; path?: string; /** Table/select only: append PageQuery, expect DataPage. */ paged?: boolean }
   | { kind: 'history'; stream: string; keys: string[]; liveEvent?: string }
   | { kind: 'core'; stream: 'system' | 'top' | 'services'; path?: string }
 
@@ -511,6 +530,8 @@ export interface FormField {
    * `select` only: choices asked of the module instead of listed here, so a
    * form can offer what actually exists on the target machine. Must resolve to
    * an `Array<{ value, label }>`; read once when the block first becomes visible.
+   * An invoke with `paged:true` receives PageQuery as its last argument and
+   * returns DataPage<FormFieldOption>; search is debounced and runs on the server.
    */
   optionsFrom?: DataSource
   /** `file` only: browser file-picker filter; defaults to `.txt`. */
@@ -929,7 +950,7 @@ function checkWhen(
 }
 
 /** `where` names the source field itself (`blocks[0].source`, `...fields[1].optionsFrom`). */
-function checkSource(problems: string[], where: string, source: unknown, manifest: ModuleManifest): void {
+function checkSource(problems: string[], where: string, source: unknown, manifest: ModuleManifest, allowPaged = false): void {
   if (!isRecord(source)) {
     problems.push(`${where} is missing`)
     return
@@ -947,6 +968,8 @@ function checkSource(problems: string[], where: string, source: unknown, manifes
       break
     }
     case 'invoke':
+      if (s['paged'] != null && typeof s['paged'] !== 'boolean') problems.push(`${where}.paged must be boolean`)
+      if (s['paged'] === true && (!allowPaged || s['path'] != null)) problems.push(`${where}: paged sources are only for tables/select options and cannot use path`)
       checkMethod(problems, where, s['method'], manifest)
       if (s['args'] != null && !Array.isArray(s['args'])) {
         problems.push(`${where}.args is not an array`)
@@ -1055,7 +1078,7 @@ function checkFields(problems: string[], where: string, fields: unknown, manifes
     }
     if (f['optionsFrom'] != null) {
       if (input !== 'select') problems.push(`${at}.optionsFrom only applies to a select`)
-      checkSource(problems, `${at}.optionsFrom`, f['optionsFrom'], manifest)
+      checkSource(problems, `${at}.optionsFrom`, f['optionsFrom'], manifest, true)
     }
     if (f['accept'] != null) {
       if (input !== 'file') problems.push(`${at}.accept only applies to a file input`)
@@ -1365,7 +1388,8 @@ function checkBlock(problems: string[], where: string, block: unknown, manifest:
       break
     }
     case 'table': {
-      checkSource(problems, `${where}.source`, b['source'], manifest)
+      checkSource(problems, `${where}.source`, b['source'], manifest, true)
+      if (isRecord(b['source']) && b['source']['paged'] === true && Array.isArray(b['groupModes']) && b['groupModes'].length) problems.push(`${where}: paged tables cannot group a partial page`)
       const columns = b['columns']
       const columnKeys = new Set<string>()
       if (

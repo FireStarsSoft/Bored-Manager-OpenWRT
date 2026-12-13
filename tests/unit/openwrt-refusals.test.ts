@@ -2,8 +2,9 @@ import { describe, expect, it } from 'vitest'
 import type { ModuleCheckReport } from '@shared/check'
 import type { ModuleExecResult } from '@shared/modules'
 import activate from '../../openwrt/main/index'
+import { fakeAgent, healthyReadiness, type AgentDaemon } from '../helpers/agent'
 import { moduleHarness, sharedModuleConfig } from '../helpers/module-harness'
-import { BINDING_AGENT_INFO, OLD_BINDING_AGENT_INFO } from '../helpers/router'
+import { AGENT_INFO, BINDING_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
 
 /**
  * What the module says when it will not do the thing. A refusal that names no
@@ -28,19 +29,6 @@ const settle = async (rounds = 30): Promise<void> => {
     await new Promise((resolve) => setTimeout(resolve, 0))
   }
 }
-
-const ROUTER_TOOLS = [
-  '/sbin/ubus',
-  '/sbin/uci',
-  '/sbin/ip',
-  '/sbin/fw4',
-  '/sbin/logread',
-  '/usr/sbin/nft',
-  '/sbin/netifd',
-  '/usr/sbin/pppd',
-  '/usr/sbin/dnsmasq',
-  '/usr/bin/apk'
-]
 
 interface RouterShape {
   /** `id -u`. Anything but 0 is a login that cannot install packages. */
@@ -76,42 +64,65 @@ const BOTH_DAEMONS: Record<string, unknown> = {
 }
 
 /**
- * A healthy router, minus whatever `without` names. `ip-full` is special: the
- * `ip` binary is present on every OpenWRT build, and only the functional test
- * in `===IPRULE===` tells a BusyBox `ip` from one that can do policy routing.
+ * `bm-agent` cleared R17 on its own; `bm-wanbind` beside it has not been
+ * updated since 2.3.0, before the contract this module drives - the ordinary
+ * state of a router mid-upgrade, since the packages are apk names installed
+ * one at a time rather than one atomic unit.
  */
-function probeOutput(without: string[] = [], shape: RouterShape = {}): string {
-  const tools = ROUTER_TOOLS.filter(
-    (path) => !without.includes(path.split('/').pop() ?? '')
-  )
-  const ipRule = without.includes('ip-full') ? [] : ['ok']
-  return [
-    '===REL===',
-    "DISTRIB_ID='OpenWrt'",
-    "DISTRIB_RELEASE='25.12.0'",
-    '===BOARD===',
-    JSON.stringify({ model: 'Test Router', release: { distribution: 'OpenWrt', version: '25.12.0' } }),
-    '===TOOLS===',
-    ...tools,
-    '===PPP===',
-    'plugin',
-    'kmod',
-    '===PKG===',
-    ...(shape.pkg === '' ? [] : [shape.pkg ?? 'apkdb']),
-    '===IDU===',
-    shape.uid ?? '0',
-    '===SPACE===',
-    'Filesystem           1K-blocks      Used Available Use% Mounted on',
-    '/dev/loop0                8192      2048      6144  25% /overlay',
-    '===IPRULE===',
-    ...ipRule,
-    '===AGENT===',
-    ...(shape.agent ? [JSON.stringify(shape.agent)] : []),
-    // The sentinel that tells a router which answered from one which never
-    // did. Without it every capability reads unknown, and both create gates
-    // answer "The router has not been checked yet" whatever the router said.
-    '===DONE==='
-  ].join('\n')
+const STALE_WANBIND: Record<string, unknown> = {
+  ...BINDING_AGENT_INFO,
+  features: [
+    { name: 'bm-wanbind', version: '2.3.0', apiVersion: 1, provides: ['binding', 'direct'] }
+  ]
+}
+
+/**
+ * `bm.agent readiness`'s reply for a healthy router, minus whatever `without`
+ * names. `ip-full` is special: it names `policyRouting`, the kernel
+ * capability the router's own row now carries in place of the old ip-full
+ * package check.
+ */
+function readinessReplyFrom(without: readonly string[] = [], shape: RouterShape = {}): Record<string, unknown> {
+  const gone = new Set(without)
+  const hasApk = shape.pkg !== ''
+  const coreTools = ['ubus', 'uci', 'ip', 'netifd']
+  const missingCore = coreTools.filter((name) => gone.has(name))
+  const groups: Array<Record<string, unknown>> = []
+  if (gone.has('dnsmasq')) {
+    groups.push({ key: 'dnsmasq', title: 'DHCP leases', packages: ['dnsmasq'], purpose: 'Discovering LAN devices from DHCP leases' })
+  }
+  const problem = missingCore.length
+    ? `OpenWRT is missing required command(s): ${missingCore.join(', ')}. These are part of the base system, so they cannot be installed from here.`
+    : !hasApk
+      ? 'No apk package database on this router. This module needs OpenWrt 25.12 or newer, which replaced opkg with apk.'
+      : ''
+  const uid = Number(shape.uid ?? '0')
+
+  return healthyReadiness({
+    state: problem ? 'blocked' : groups.length > 0 ? 'attention' : 'ready',
+    problem,
+    groups,
+    facts: {
+      tools: [
+        ...coreTools.filter((name) => !gone.has(name)),
+        'logread',
+        ...(gone.has('fw4') ? [] : ['fw4']),
+        ...(gone.has('nft') ? [] : ['nft']),
+        ...(gone.has('pppd') ? [] : ['pppd']),
+        ...(gone.has('dnsmasq') ? [] : ['dnsmasq']),
+        ...(hasApk ? ['apk'] : [])
+      ],
+      pkgDb: { apk: hasApk, opkg: false },
+      uid: Number.isFinite(uid) ? uid : -1,
+      policyRouting: !gone.has('ip-full'),
+      ppp: { plugin: !gone.has('pppd'), kmod: !gone.has('pppd'), macvlan: false },
+      services: {
+        netifd: gone.has('netifd') ? 'unknown' : 'running',
+        dnsmasq: gone.has('dnsmasq') ? 'unknown' : 'running',
+        fw4: gone.has('fw4') || gone.has('nft') ? 'unknown' : 'running'
+      }
+    }
+  })
 }
 
 const CREATE = { name: 'Office', lan: 'lan', carrier: 'eth1' }
@@ -137,10 +148,14 @@ function moduleUnprobed(
   without: string[] = [],
   shape: RouterShape = {}
 ): Module & { probe(): Promise<void> } {
+  const agent = fakeAgent()
+  agent.on('readiness', () => readinessReplyFrom(without, shape))
   const harness = moduleHarness('openwrt', () => ok(), { config: sharedModuleConfig(null) })
-  harness.exec.mockImplementation(async (command) =>
-    command.includes("echo '===REL==='") ? ok(probeOutput(without, shape)) : ok()
-  )
+  harness.exec.mockImplementation(async (command) => {
+    if (isBootstrapCommand(command)) return ok(routerBootstrapOutput({ agent: shape.agent ?? null }))
+    if (command.trimStart().startsWith('ubus -S call')) return agent.answer(command) ?? ok('')
+    return ok()
+  })
   const runtime = activate(harness.ctx)
   const call = async (method: string, values: unknown): Promise<ModuleCheckReport> =>
     (await harness.handlers.get(method)?.(values)) as ModuleCheckReport
@@ -299,7 +314,7 @@ describe('refusals name a control that exists', () => {
     // owns instances and one-to-one bindings and speaks the contract before
     // this one. Telling somebody to install a package they can see installed is
     // how a sentence stops being read.
-    const module = await moduleWith([], { agent: OLD_BINDING_AGENT_INFO })
+    const module = await moduleWith([], { agent: STALE_WANBIND })
 
     const detail = text(await module.bindingCheck())
 
@@ -312,12 +327,16 @@ describe('refusals name a control that exists', () => {
   })
 
   it('tells a disconnected user what to do, on every page that can say it', async () => {
-    const harness = moduleHarness('openwrt', () => ok(), { config: sharedModuleConfig(null) })
     // The pool daemon is on this router, so the pool gate lets the check
     // through to the one refusal this test is about: the connection.
-    harness.exec.mockImplementation(async (command) =>
-      command.includes("echo '===REL==='") ? ok(probeOutput([], { agent: BOTH_DAEMONS })) : ok()
-    )
+    const agent: AgentDaemon = fakeAgent()
+    agent.on('readiness', () => readinessReplyFrom([], { agent: BOTH_DAEMONS }))
+    const harness = moduleHarness('openwrt', () => ok(), { config: sharedModuleConfig(null) })
+    harness.exec.mockImplementation(async (command) => {
+      if (isBootstrapCommand(command)) return ok(routerBootstrapOutput({ agent: BOTH_DAEMONS }))
+      if (command.trimStart().startsWith('ubus -S call')) return agent.answer(command) ?? ok('')
+      return ok()
+    })
     // Probe a healthy router first, then pull the link. Capabilities keep the
     // last good answer, so these two gates are reachable - which is the only
     // way a user ever sees them.
@@ -349,10 +368,12 @@ describe('refusals name a control that exists', () => {
 
 describe('a missing pool daemon points at Router packages', () => {
   it('names the install page rather than a package manager command alone', async () => {
-    // A healthy router with no Bored Manager agent: the dialing stack and the
-    // firewall are all there, so what stops the pool form is the daemon that
-    // owns pools - and the way forward is the page that installs it.
-    const module = await moduleWith()
+    // A healthy router with the Bored Manager agent but no bm-pppoe-pool
+    // beside it: the dialing stack and the firewall both answer readiness
+    // directly, so what stops the pool form is the daemon that owns pools -
+    // and the way forward is the page that installs it. Bare `AGENT_INFO`
+    // provides nothing, which is exactly that router.
+    const module = await moduleWith([], { agent: AGENT_INFO })
 
     const report = await module.pppoeCheck()
 

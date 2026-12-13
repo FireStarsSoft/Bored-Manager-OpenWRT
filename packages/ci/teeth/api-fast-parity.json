@@ -1,0 +1,146 @@
+[
+	{
+		"label": "BMFAST_ABI unexported from bm/version.uc - api/fast's named import names nothing, and packages:check is what says so",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/version.uc",
+		"find": "export const BMFAST_ABI = 1;",
+		"replace": "const BMFAST_ABI = 1;",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "imports { BMFAST_ABI } from 'bm.version', which does not export it"
+	},
+	{
+		"label": "the abi comparison switched off - an accelerator from another build is loaded and called",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc",
+		"find": "if (abi != BMFAST_ABI) {",
+		"replace": "if (false) {",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "AN ACCELERATOR OF THE WRONG ABI IS REFUSED, not used"
+	},
+	{
+		"label": "a refusal reports abi 0 instead of the number the module claimed - the reader cannot tell 'wrong build' from 'no module'",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc",
+		"find": "abi: (type(claimedAbi) == 'int') ? claimedAbi : 0,",
+		"replace": "abi: 0,",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "the abi reported is the one the module CLAIMED, not 0 - 0 means none was read"
+	},
+	{
+		"label": "report() hands the C module handle out on a bus reply, where a resource is not JSON",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc",
+		"find": "\t\treason: got.reason,",
+		"replace": "\t\treason: got.reason,\n\t\tmod: got.mod,",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "AND NO MODULE HANDLE - a bus reply is JSON and a C resource is not"
+	},
+	{
+		"label": "attach() logs its refusal and answers true anyway - a caller is told the module it named was taken",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc",
+		"find": "takes an object - nothing was swapped');\n\n\t\treturn false;",
+		"replace": "takes an object - nothing was swapped');\n\n\t\treturn true;",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "attach refuses anything that is not a dependency object"
+	},
+	{
+		"label": "open() ignores the injected module and asks require() anyway - the native road becomes unreachable in every probe",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc",
+		"find": "if (injected != null)",
+		"replace": "if (false)",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "WITH THE ACCELERATOR ATTACHED THE SAME FACADE ANSWERS BMFAST"
+	},
+	{
+		"label": "the accelerator's rule sort key loses its zero padding - the two backends order 520 rules differently",
+		"file": "packages/ci/fakes/bmfast.uc",
+		"find": "return sprintf('%010d|%s|%s|%010d', one.pref, one.cidr, one.dst, one.table);",
+		"replace": "return sprintf('%d|%s|%s|%d', one.pref, one.cidr, one.dst, one.table);",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "rules4().all() - every rule, in the comparator-free order"
+	},
+	{
+		"label": "the accelerator's route sort key loses its zero padding - table 254 sorts after table 10000 on one road and before it on the other",
+		"file": "packages/ci/fakes/bmfast.uc",
+		"find": "return sprintf('%010d|%s|%s', one.table, one.dst, one.oif);",
+		"replace": "return sprintf('%d|%s|%s', one.table, one.dst, one.oif);",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "routes4().all()"
+	},
+	{
+		"label": "the accelerator repeats the first row of a shared key instead of taking one per repetition - two rules at one priority become one, twice",
+		"file": "packages/ci/fakes/bmfast.uc",
+		"find": "push(out, shift(byKey[k]));",
+		"replace": "push(out, byKey[k][0]);",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "rules4().find(17000) - BOTH rules at one priority, not one"
+	},
+	{
+		"label": "the accelerator's rule identity drops the destination selector - a rule matching on destination becomes the same rule as one matching on source",
+		"file": "packages/ci/fakes/bmfast.uc",
+		"find": "\t\t(type(one.dst) == 'string') ? one.dst : '',",
+		"replace": "\t\t'',",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "rules4().diff() unbanded, which names every rule on the router"
+	},
+	{
+		"label": "the accelerator stops normalising either spelling of the default route - defaultDevices() answers an empty list on every router",
+		"file": "packages/ci/fakes/bmfast.uc",
+		"find": "return (dst == '0.0.0.0/0' || dst == 'default' || dst == '0.0.0.0') ? '' : dst;",
+		"replace": "return dst;",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "routes4().defaultDevices() - read off oif, never dev"
+	},
+	{
+		"label": "the accelerator's rule add drops NLM_F_EXCL - a second add of one rule silently makes two instead of EEXIST",
+		"file": "packages/ci/fakes/bmfast.uc",
+		"find": "adding ? (C.NLM_F_CREATE | C.NLM_F_EXCL) : 0,",
+		"replace": "adding ? C.NLM_F_CREATE : 0,",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "apply() - the whole errno list, in the order the ops were given"
+	},
+	{
+		"label": "the accelerator's route delete stops forcing RT_SCOPE_NOWHERE - every connected route survives a delete that reports success",
+		"file": "packages/ci/fakes/bmfast.uc",
+		"find": "scope: (type(C.RT_SCOPE_NOWHERE) == 'int') ? C.RT_SCOPE_NOWHERE : 255",
+		"replace": "scope: 0",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "routeRemove() of a LINK-SCOPED route - the RT_SCOPE_NOWHERE trap"
+	},
+	{
+		"label": "the accelerator keeps the first lease per MAC instead of the newest - a client that renewed onto a new address is bound to the old one",
+		"file": "packages/ci/fakes/bmfast.uc",
+		"find": "\t\tif (before && rank < ((before.expires == 0) ? 2147483647 : before.expires))\n\t\t\tcontinue;",
+		"replace": "\t\tif (before)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "LeaseSet.get() - NEWEST LEASE PER MAC WINS, record and key order and all"
+	},
+	{
+		"label": "the accelerator asks the kernel for one dump more than the ucode backend - identical answers, one extra netlink round trip a pass",
+		"file": "packages/ci/fakes/bmfast.uc",
+		"find": "return allRules() !== null;",
+		"replace": "return allRules() !== null && allRules() !== null;",
+		"probe": "packages/ci/probes/api/rtnl_parity.uc",
+		"expect": "AND THE ACCELERATOR ASKED FOR EXACTLY THE SAME NUMBER"
+	},
+	{
+		"label": "the native flag a caller hands over is never consulted - uci decides even when a controller said otherwise - reds api/rtnl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc",
+		"find": "function nativeOff(override, selection) {\n\tif (override != null) {",
+		"replace": "function nativeOff(override, selection) {\n\tif (false) {",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "A NATIVE FLAG HANDED OVER BEATS UCI"
+	},
+	{
+		"label": "an overridden load() writes the cache, so one caller’s what-if becomes every hot-path caller’s answer - reds api/rtnl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc",
+		"find": "\tif (asked != null)\n\t\treturn decide(asked);",
+		"replace": "\tif (asked != null) {\n\t\tcached = decide(asked);\n\n\t\treturn cached;\n\t}",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "and its reason is the module one, not the switch one"
+	},
+	{
+		"label": "an unrecognised native flag reads as OFF instead of falling through - a typo takes a router off the native path - reds api/rtnl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc",
+		"find": "\t\tif (index(NATIVE_OFF, word) >= 0)",
+		"replace": "\t\tif (index(NATIVE_ON, word) < 0)",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "an unusable flag falls through to the uci road"
+	}
+]

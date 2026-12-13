@@ -16,14 +16,14 @@
  * the rows are one tick stale, and the snapshot says so.
  */
 import type { DirectRow } from './types'
-import { diffAssignments, recordEvents } from './events'
+import { recordEvents } from './events'
 import { handoverPending } from './handover'
 import { handoverNotice } from './handover-notice'
 import {
-  wanbindAssignments,
-  wanbindBindings,
+  wanbindAssignmentsAll,
+  wanbindBindingsAll,
   wanbindInfo,
-  wanbindWaiting,
+  wanbindWaitingAll,
   type WanbindBindingsReply,
   type WanbindInfo
 } from '../agent'
@@ -157,10 +157,16 @@ export function refreshCache(runtime: BindingRuntime, force = false): Promise<vo
     }
 
     const deps = agentDeps(runtime)
+    // Walked, not asked once. From 2.6.0 both of these answer a window of five
+    // hundred rows, and a router with four instances over a five-thousand
+    // session pool has more seats than that - so one call is the first page of
+    // the assignments and a bindings table missing every section past it. The
+    // walk costs a round trip per five hundred rows and nothing at all on the
+    // ordinary router, which fits in one.
     const [info, assignments, bindings] = await Promise.all([
       wanbindInfo(deps),
-      wanbindAssignments(deps),
-      wanbindBindings(deps)
+      wanbindAssignmentsAll(deps),
+      wanbindBindingsAll(deps)
     ])
 
     if (generation !== runtime.generation) return
@@ -187,7 +193,7 @@ export function refreshCache(runtime: BindingRuntime, force = false): Promise<vo
     // with five hundred bindings under four instances they were most of the
     // answer, and none of them is waiting for anything.
     const waiting = anybodyUnseated(info.data)
-      ? await wanbindWaiting(deps, '', { includeReserved: true, limit: 500 })
+      ? await wanbindWaitingAll(deps, '', { includeReserved: true })
       : null
 
     if (generation !== runtime.generation) return
@@ -200,25 +206,30 @@ export function refreshCache(runtime: BindingRuntime, force = false): Promise<vo
     // seated on it, and diffing against it would write "assigned" into the
     // history for every client on the router - once per reconnect, once per
     // module reset, once per switch back to a machine.
-    if (previous.fetchedAt > 0 && previous.info && assignments.ok && assignments.data) {
-      recordEvents(runtime, diffAssignments(previous.assignments, assignments.data.assignments))
+    if (assignments.ok) {
+      await recordEvents(
+        runtime,
+        info.data,
+        previous.assignments,
+        assignments.rows,
+        previous.fetchedAt > 0 && previous.info !== null
+      )
     }
 
     runtime.cache = {
       info: info.data,
-      assignments:
-        assignments.ok && assignments.data
-          ? assignments.data.assignments
-          : runtime.cache.assignments,
+      assignments: assignments.ok ? assignments.rows : runtime.cache.assignments,
       // An empty list rather than the previous one when the call was skipped:
       // it was skipped precisely because the daemon says nobody is unseated,
       // which makes empty the answer rather than the absence of one.
-      waiting: waiting
-        ? waiting.ok && waiting.data
-          ? waiting.data.waiting
-          : runtime.cache.waiting
-        : [],
-      bindings: bindings.ok && bindings.data ? bindings.data : runtime.cache.bindings,
+      waiting: waiting ? (waiting.ok ? waiting.rows : runtime.cache.waiting) : [],
+      // The first page's reply with every page's rows in it: the counts, the
+      // priority band and the per-instance bands describe the router rather
+      // than the window, and the rows are now all of them.
+      bindings:
+        bindings.ok && bindings.first
+          ? { ...bindings.first, bindings: bindings.rows }
+          : runtime.cache.bindings,
       fetchedAt: Date.now(),
       stale: false,
       error: firstError(assignments, bindings, waiting)
