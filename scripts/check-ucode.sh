@@ -156,8 +156,15 @@ if [ ! -x "$UCODE" ]; then
 	# Every extension off. The point is the language, and the modules this
 	# package tree imports are stubbed below rather than linked - which is also
 	# what lets this build on a machine with no libubus, libuci or libnl.
+	#
+	# The pinned ucode builds with -Werror. The glibc of ubuntu-26.04 runners
+	# declares strchr/strrchr qualifier-preserving (C23), which turns four lines
+	# of that upstream C into discarded-qualifiers errors. They are upstream
+	# warnings in the interpreter, not in anything this check compiles, so that
+	# one warning stays a warning; every other -Werror still applies.
 	cmake -S "$WORK" -B "$WORK/build" \
 		-DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_C_FLAGS=-Wno-error=discarded-qualifiers \
 		-DFS_SUPPORT=OFF -DMATH_SUPPORT=OFF -DUBUS_SUPPORT=OFF \
 		-DUCI_SUPPORT=OFF -DRTNL_SUPPORT=OFF -DNL80211_SUPPORT=OFF \
 		-DRESOLV_SUPPORT=OFF -DSTRUCT_SUPPORT=OFF -DSOCKET_SUPPORT=OFF \
