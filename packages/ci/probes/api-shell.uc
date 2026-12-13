@@ -562,6 +562,14 @@ check('and so is a short write', shell.uciImportWrite('bm_wanbind', BODY), null)
 // SIGPIPE is fenced for the length of the write and PUT BACK afterwards -
 // both halves, because a fence that never lifts is a process that silently
 // stops dying on a broken pipe everywhere else.
+// The probe sets 'default' itself rather than trusting what it inherited: a
+// parent that ignores SIGPIPE hands that on through exec, and from 'ignore' a
+// fence that never went up and a fence that never came down would both look
+// right. CI on ubuntu-latest (26.04 at the time) failed this check with "got
+// ignore, wanted default", and the same probe run under `trap "" PIPE`
+// reproduces that line exactly.
+let inheritedPipe = signal('PIPE');
+signal('PIPE', 'default');
 fsFake.wipe();
 fsFake.setPopen('');
 fsFake.setPopenClose(0);
@@ -572,7 +580,7 @@ check('SIGPIPE is back to what it was before the write', signal('PIPE'), 'defaul
 signal('PIPE', 'ignore');
 shell.uciImportWrite('bm_wanbind', BODY);
 check('and back to what it was, not to "default"', signal('PIPE'), 'ignore');
-signal('PIPE', 'default');
+signal('PIPE', inheritedPipe);
 
 // The defensive branch: a handle with no `write` at all. A real write-mode
 // `fs.proc` always has one, so this is about not crashing into a shape the
