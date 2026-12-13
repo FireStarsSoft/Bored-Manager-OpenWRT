@@ -16,8 +16,12 @@ NATIVE_FLAGS=''
 if [ "${BM_NATIVE_SANITIZE:-0}" = 1 ]; then
     NATIVE_FLAGS='-fsanitize=address,undefined -fno-omit-frame-pointer -g'
 fi
+# The pinned ucode builds with -Werror, and newer glibc (ubuntu-26.04 runners)
+# makes four upstream lines discarded-qualifiers errors; see the same flag in
+# scripts/check-ucode.sh. Only the upstream runtime build gets it: the module
+# compiles below keep every -Werror.
 cmake -S "$UCODE_WORK" -B "$NATIVE_WORK/runtime" -DFS_SUPPORT=ON \
-    -DCMAKE_C_FLAGS="$NATIVE_FLAGS" \
+    -DCMAKE_C_FLAGS="$NATIVE_FLAGS -Wno-error=discarded-qualifiers" \
     -DUBUS_SUPPORT=OFF -DUCI_SUPPORT=OFF -DRTNL_SUPPORT=OFF -DNL80211_SUPPORT=OFF \
     -DULOOP_SUPPORT=OFF >/dev/null
 cmake --build "$NATIVE_WORK/runtime" --target ucode fs_lib -j2 >/dev/null
