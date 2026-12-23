@@ -413,14 +413,16 @@ jobs:
               shutil.copyfile(local, file)
           else:
               roots = [f"targets/{recipe['firmware']['target']}/packages", f"packages/{recipe['firmware']['architecture']}/base"]
-              for root in roots:
+              # A rebuilt live feed drops the older package; the archive keeps it.
+              for host, root in [(h, r) for h in ('downloads', 'archive') for r in roots]:
                   try:
-                      url = f"https://downloads.openwrt.org/releases/{recipe['firmware']['version']}/{root}/{original['file']}"
+                      url = f"https://{host}.openwrt.org/releases/{recipe['firmware']['version']}/{root}/{original['file']}"
                       data = urllib.request.urlopen(url, timeout=60).read()
-                  except Exception:
+                  except Exception as error:
+                      print(f'{url}: {error!r}', flush=True)
                       continue
                   if hashlib.sha256(data).hexdigest() != original['sha256']:
-                      raise RuntimeError('Pinned ubusd rollback APK checksum differs')
+                      raise RuntimeError(f'Pinned ubusd rollback APK checksum differs: {url}')
                   file.write_bytes(data)
                   break
               else:
@@ -452,14 +454,16 @@ jobs:
           original = recipe['original']
           file = pathlib.Path(original['file'])
           roots = [f"targets/{recipe['firmware']['target']}/packages", f"packages/{recipe['firmware']['architecture']}/base"]
-          for root in roots:
+          # A rebuilt live feed drops the older package; the archive keeps it.
+          for host, root in [(h, r) for h in ('downloads', 'archive') for r in roots]:
               try:
-                  url = f"https://downloads.openwrt.org/releases/{recipe['firmware']['version']}/{root}/{original['file']}"
+                  url = f"https://{host}.openwrt.org/releases/{recipe['firmware']['version']}/{root}/{original['file']}"
                   data = urllib.request.urlopen(url, timeout=60).read()
-              except Exception:
+              except Exception as error:
+                  print(f'{url}: {error!r}', flush=True)
                   continue
               if hashlib.sha256(data).hexdigest() != original['sha256']:
-                  raise RuntimeError('Firmware rollback APK checksum differs')
+                  raise RuntimeError(f'Firmware rollback APK checksum differs: {url}')
               file.write_bytes(data)
               break
           else:
