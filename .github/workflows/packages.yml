@@ -12,6 +12,7 @@ on:
       - 'rig/**'
       - 'scripts/check-packages.mjs'
       - 'scripts/check-ucode.sh'
+      - 'scripts/teeth.mjs'
       - 'scripts/*package*.mjs'
       - 'scripts/sign-package-manifest.sh'
       - 'scripts/build-rtnl-backport.py'
@@ -26,6 +27,7 @@ on:
       - 'rig/**'
       - 'scripts/check-packages.mjs'
       - 'scripts/check-ucode.sh'
+      - 'scripts/teeth.mjs'
       - 'scripts/*package*.mjs'
       - 'scripts/sign-package-manifest.sh'
       - 'scripts/build-rtnl-backport.py'
@@ -38,6 +40,14 @@ on:
   # Called by packages-release.yml, so a tag builds through exactly the steps
   # main already builds through rather than a second copy of them that drifts.
   workflow_call:
+
+# A newer push to a pull request cancels the run it replaces. Every other run
+# has a group of its own - `run_id` - so a push to main, a manual run and a
+# release are neither cancelled nor replaced while they wait. In a call from
+# packages-release.yml `github` is the caller's context: a tag push.
+concurrency:
+  group: packages-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   # SDK/libc used for the candidate and VM acceptance. Native is target-specific.
@@ -228,19 +238,43 @@ jobs:
           node --import tsx --input-type=module -e 'import fs from "node:fs"; import { BUNDLE_VALIDATE_UCODE } from "./openwrt/main/agent/bundle-archive.ts"; fs.writeFileSync("/tmp/bundle-validator.uc", BUNDLE_VALIDATE_UCODE)'
           UCODE_BIN=/tmp/bm-native-test/runtime/ucode UCODE_FS_DIR=/tmp/bm-native-test/runtime BUNDLE_VALIDATOR=/tmp/bundle-validator.uc python3 rig/test_bundle_archive.py -v
 
-      # The teeth matrix, all three probe kinds - the .uc cases included,
-      # which is why it sits in this job: ucode is built two steps above and
-      # nowhere else in CI. `npm run check` carries only the gate-script
-      # cases (`teeth:gates`), because those need neither WSL nor a vitest
-      # boot; the ucode and vitest halves are proven here.
-      #
-      # Until this step existed, `npm run teeth` ran in no workflow and was
-      # in no npm script anything else called, while
-      # packages/docs/architecture.md listed teeth.mjs in its gate table
-      # beside eight gates that really do run on every push. A gate nothing
-      # invokes is documentation.
-      - name: Prove every teeth case still reds at its own assertion
-        run: npm run teeth
+  # The teeth matrix, one job a probe kind. The three kinds are every kind
+  # teeth.mjs knows, so together these jobs run every case; `npm run check`
+  # repeats only the gate cases (`teeth:gates`).
+  #
+  # It takes hours, so `build` does not wait for it. A release does: `publish`
+  # in packages-release.yml needs every job of this workflow.
+  teeth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [ucode, vitest, gate]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # The first ucode case would otherwise build the interpreter inside its
+      # own 180 s probe timeout.
+      - name: Install the ucode build prerequisites
+        if: matrix.kind == 'ucode'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends cmake pkg-config libjson-c-dev build-essential
+
+      - name: Build ucode and check the tree before planting anything in it
+        if: matrix.kind == 'ucode'
+        run: sh scripts/check-ucode.sh
+
+      - name: Prove every ${{ matrix.kind }} case still reds at its own assertion
+        run: node scripts/teeth.mjs --kinds ${{ matrix.kind }}
 
   targets:
     runs-on: ubuntu-latest

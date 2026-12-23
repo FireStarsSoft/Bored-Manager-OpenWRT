@@ -84,7 +84,7 @@ function Body({ info }: { info: AgentInfo }) {
   return (
     <div className="flex flex-col gap-4">
       <Road key={live ? 'dashboard' : 'daemons'} info={info} live={live} dashboard={dashboard} />
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid items-start gap-3 lg:grid-cols-2">
         <ReadinessCard answer={readiness} onRecheck={() => recheck()} onInstalled={() => recheck()} />
         <CapacityCard answer={capacity} onRecheck={(force) => recapacity(force)} />
       </div>

@@ -32,7 +32,7 @@ export default function Maintenance() {
     const now = routerNow(info)
     body = (
       <>
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid items-start gap-4 xl:grid-cols-2">
           <Updates info={info} packages={view?.packages ?? null} now={now} />
           <Packages info={info} />
         </div>

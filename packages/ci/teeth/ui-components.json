@@ -409,9 +409,9 @@
 		"file": "packages/bm-ui/src/app/useReturnFocus.ts",
 		"find": "  return lastOutside?.isConnected ? lastOutside : null\n",
 		"replace": "  return null\n",
-		"probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+		"probe": "packages/bm-ui/src/app/useReturnFocus.test.tsx",
 		"vitestConfig": "vitest.ui.config.ts",
-		"expect": "gives the focus back to the pool’s menu button when an editor opened from it is closed"
+		"expect": "gives the focus back to the button of a menu that had gone before the dialog rendered (T82)"
 	},
 	{
 		"label": "the throughput chart keeps Recharts' accessibility layer - a focusable role=application inside an aria-hidden frame (T82)",

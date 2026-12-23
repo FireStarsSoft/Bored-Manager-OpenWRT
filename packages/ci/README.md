@@ -73,7 +73,9 @@ is not a substitute for isolating a measured candidate.
 | `npm run acceptance:check` | Validate `acceptance.json`; record actual outcomes externally |
 | `npm run api:coverage:check` | Verify the generated export-to-reference census |
 
-The `.uc` and Vitest mutation halves also run in the package CI workflow.
+The package CI workflow runs every case in its `teeth` job, one shard for each
+`--kinds` value (`ucode`, `vitest`, `gate`). The package build does not wait for
+that job; a package release does.
 Record failed results and source identity. A passing subset does not replace a
 complete required run. A mutation whose `file` equals `probe` tests the test's
 own assertion rather than production behavior; keep that limitation explicit.
