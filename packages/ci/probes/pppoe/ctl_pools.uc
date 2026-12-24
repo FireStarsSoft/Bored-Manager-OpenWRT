@@ -34,6 +34,7 @@ import { chmod, mkdir, seed, wipe } from 'fs';
 import { cursor } from 'uci';
 
 import * as disk from 'fs';
+import * as fault from 'fs_faults';
 import * as fakeBus from 'ubus';
 import * as fakeShell from 'shell';
 import * as fakeUci from 'uci';
@@ -51,6 +52,7 @@ import * as log from 'bm.lib.log';
 
 import * as pools from 'bm.pppoe.ctl.pools';
 import * as records from 'bm.pppoe.ctl.records';
+import { read as reloadConfiguration } from 'bm.pppoe.ctl.reload_config';
 
 import { check, report, says } from 'probe';
 
@@ -850,6 +852,514 @@ fakeBus.dropObject('network.device');
 let largeFallback=pools.deviceInfo();
 check('large inventory falls back to only the selected sysfs devices', length(keys(largeFallback ?? {})), 2);
 check('selected sysfs fallback preserves its own up state', largeFallback?.eth2?.up, true);
+
+// -------------------------------------------- a refused firewall, taken back
+//
+// A reconcile that is refused half way has already SAVED the edits before it,
+// and `/tmp/.uci` belongs to nobody: the next commit of `firewall`, whoever
+// makes it, writes what this daemon has just reported as not written.
+//
+// The shared fake cannot show that being undone - one store, and a `revert`
+// that puts nothing back (its own deviation 1). So for this block `firewall`
+// gets the two files a router has: `flash` is /etc/config/firewall as the last
+// commit left it, and the delta file is one saved call per line, laid over
+// `flash` by every cursor that opens. The calls themselves are still the shared
+// fake's, and it is handed back at the end.
+const DELTA = '/tmp/.uci/firewall';
+
+let flash = null;
+let written = null;
+
+function overlaid() {
+	let raw = fakeUci.cursor();
+
+	for (let name in keys(raw.get_all('firewall')))
+		raw.delete('firewall', name);
+
+	for (let name in flash) {
+		raw.set('firewall', name, flash[name]['.type']);
+
+		for (let option in flash[name]) {
+			if (substr(option, 0, 1) != '.')
+				raw.set('firewall', name, option, flash[name][option]);
+		}
+	}
+
+	for (let line in split(disk.readfile(DELTA) ?? '', '\n')) {
+		if (length(line)) {
+			let call = json(line);
+			let rest = slice(call, 1);
+
+			raw[call[0]]('firewall', ...rest);
+		}
+	}
+
+	return raw;
+}
+
+function routerCursor() {
+	let raw = overlaid();
+	let calls = '';
+
+	return {
+		...raw,
+		set: (config, section, a, b) => {
+			if (config == 'firewall')
+				calls += sprintf('%J\n', [ 'set', section, a, b ]);
+
+			return raw.set(config, section, a, b);
+		},
+		delete: (config, section, option) => {
+			if (config == 'firewall')
+				calls += sprintf('%J\n', [ 'delete', section, option ]);
+
+			return raw.delete(config, section, option);
+		},
+		save: (config) => {
+			if (config == 'firewall')
+				seed(DELTA, (disk.readfile(DELTA) ?? '') + calls);
+
+			return raw.save(config);
+		},
+		commit: (config) => {
+			let done = raw.commit(config);
+
+			if (config == 'firewall' && done === true) {
+				flash = raw.get_all('firewall');
+				seed(DELTA, '');
+			}
+
+			return done;
+		},
+		revert: (config) => {
+			if (config != 'firewall')
+				return raw.revert(config);
+
+			seed(DELTA, '');
+			overlaid();
+
+			return true;
+		}
+	};
+}
+
+/** `uci commit firewall` from anywhere that is not this daemon. */
+function commitElsewhere() {
+	let cur = routerCursor();
+
+	cur.load('firewall');
+
+	return cur.commit('firewall');
+}
+
+fakeUci.onCommit((name, text) => {
+	if (name == 'firewall')
+		written = text;
+});
+
+// No binder, so the zone a pool leaves empty is deleted and not only emptied.
+// And a named rule of the operator's: its section name is what makes a pool's
+// zone of the same name unwritable, with nothing wrong with uci at all.
+uci.delete('bm_wanbind', 'pooled');
+uci.delete('bm_wanbind', 'desk');
+uci.set('firewall', 'guests', 'rule');
+uci.set('firewall', 'guests', 'target', 'ACCEPT');
+flash = uci.get_all('firewall');
+
+check('the router with a delta file attaches', apiUci.attach({ uci: { cursor: routerCursor } }), true);
+check('a pool in a zone of its own', pools.add({
+	id: 'undo', mode: 'multi', prefix: 'und', carrier: 'eth1',
+	username: 'n@isp', password: 'np', table_base: 46000,
+	zone: 'bmundo', members: [ { vlan: 601 } ]
+}, (v) => v, holding).ok, true);
+says('is in the committed firewall', written, /list device 'pppoe-und\+'/);
+check('and a second one beside it', pools.add({
+	id: 'well', mode: 'multi', prefix: 'wel', carrier: 'eth1',
+	username: 'w@isp', password: 'wp', table_base: 52000,
+	zone: 'bmwell', members: [ { vlan: 701 } ]
+}, (v) => v, holding).ok, true);
+
+let sound = written;
+
+log.capture();
+check('moving it to a zone that cannot be written still answers', pools.set({ id: 'undo', zone: 'guests' }, (v) => v, holding).ok, true);
+says('AND THE LOG SAYS THE ZONE WAS NOT WRITTEN, and that nothing is left of the attempt',
+	log.find(/^bm-agent: error pool undo:/),
+	/the firewall zone guests could not be written; the edits of this attempt were taken back$/);
+log.release();
+
+commitElsewhere();
+check('A REFUSED FIREWALL LEAVES NOTHING FOR SOMEBODY ELSE-S COMMIT', written, sound);
+
+// The same refusal with a `uci set` somebody made and has not committed yet:
+// one on a section of their own, one on the zone this pool is being moved out of.
+let theirs = routerCursor();
+
+theirs.load('firewall');
+theirs.set('firewall', 'guests', 'target', 'DROP');
+theirs.set('firewall', 'bmundo', 'log', '1');
+theirs.save('firewall');
+
+let staged = disk.readfile(DELTA);
+let second = pools.reconcile(records.pools(), null);
+
+check('the second attempt is refused too', second.ok, false);
+check('and says nothing changed, because nothing did', second.changed, false);
+check('AN EDIT SOMEBODY ELSE STAGED IS STILL STAGED, byte for byte', disk.readfile(DELTA), staged);
+
+commitElsewhere();
+says('so their own commit still writes it', written, /option target 'DROP'/);
+says('and on the zone the refused attempt had deleted', written, /option log '1'/);
+says('which still matches the pool-s sessions', written, /list device 'pppoe-und\+'/);
+
+// What cannot be put back is said, and nobody's edits are lost with it.
+seed(DELTA, staged);
+fault.arm('short', 0);
+log.capture();
+
+let stuck = pools.reconcile(records.pools(), null);
+
+fault.arm('short', null);
+log.release();
+check('EDITS THAT COULD NOT BE TAKEN BACK ARE NOT REPORTED AS TAKEN BACK', stuck.changed, true);
+says('and the reason says where to look', stuck.reason,
+	/^the firewall zone guests could not be written; \/tmp\/\.uci\/firewall COULD NOT BE PUT BACK AS IT WAS - `uci changes firewall` shows what is staged now$/);
+check('with what somebody else had staged still in front of them', index(disk.readfile(DELTA), staged), 0);
+
+// A commit that does not land is the same promise: `api/uci.commit` throws the
+// whole package's records away behind one, and only some of them were ours.
+seed(DELTA, staged);
+fakeUci.failCommit('firewall', true);
+log.capture();
+
+let unlanded = pools.reconcile([], null);
+
+fakeUci.failCommit('firewall', false);
+log.release();
+check('a commit that does not land is refused', unlanded.ok, false);
+says('in words that are true of it', unlanded.reason,
+	/^the firewall configuration could not be committed; the edits of this attempt were taken back$/);
+check('AND LEAVES WHAT SOMEBODY ELSE HAD STAGED WHERE IT WAS', disk.readfile(DELTA), staged);
+check('in a file only root can read', disk.stat(DELTA).mode & 0o777, 0o600);
+seed(DELTA, '');
+
+// A delete during the refusal of ANOTHER pool's zone. The entry of this pool
+// stays in the firewall, and the record is the one thing that recognises it. So
+// the pool stays whole: a record whose interfaces are gone is not one
+// `ctl/reload_config.uc` takes, and from then on no pool gets a reload.
+let downs = 0;
+
+fakeBus.addObject('network.interface.wel701', {
+	down: { call: function(req) { downs++; return {}; }, args: {} }
+});
+log.capture();
+
+let refused = pools.remove({ id: 'well' }, (v) => v, holding);
+
+check('A DELETE THE FIREWALL REFUSED IS NOT ANSWERED AS DONE', refused.ok, false);
+says('and says that nothing was changed, and why', refused.reason,
+	/^the pool was not deleted, and nothing in \/etc\/config was changed: the firewall zone guests could not be written; the edits of this attempt were taken back$/);
+check('with nothing counted as removed', refused.removed, 0);
+says('the log says the same', log.find(/^bm-agent: error pool well:/), /: the pool was not deleted, /);
+check('ITS SESSIONS WERE NOT TAKEN DOWN', downs, 0);
+check('ITS INTERFACES ARE STILL THERE', uci.get('network', 'wel701', 'proto'), 'pppoe');
+says('its entry is still in the firewall', written, /list device 'pppoe-wel\+'/);
+check('SO ITS RECORD IS KEPT', records.pool('well')?.prefix, 'wel');
+check('AND THE CONFIGURATION IS STILL ONE A RELOAD GOES OUT FOR', reloadConfiguration().read, true);
+
+let issued = reloads;
+
+fakeLoop.advance(10000);
+check('SO THE EDITS MADE BEFORE IT REACH NETIFD', reloads, issued + 1);
+
+// And a pool the firewall never took an entry of has nothing to wait for. Two
+// pools in one refused zone would otherwise each keep the other for ever.
+check('a second pool in the refused zone', pools.add({
+	id: 'twin', mode: 'multi', prefix: 'twi', carrier: 'eth1',
+	username: 't@isp', password: 'tp', table_base: 56000,
+	zone: 'guests', members: [ { vlan: 801 } ]
+}, (v) => v, holding).ok, true);
+issued = reloads;
+fakeLoop.advance(10000);
+check('AND A POOL ADDED AFTER THE REFUSED DELETE GETS ITS RELOAD', reloads, issued + 1);
+fault.arm('rename', true);
+check('a refusal whose own edits are still staged deletes nothing',
+	pools.remove({ id: 'twin' }, (v) => v, holding).ok, false);
+fault.arm('rename', null);
+seed(DELTA, '');
+check('neither interface', uci.get('network', 'twi801', 'proto'), 'pppoe');
+check('nor record', records.pool('twin')?.prefix, 'twi');
+
+// Nothing of it was in the firewall, so there is nothing to have put back when
+// its interfaces will not go either.
+fakeUci.failCommit('network', true);
+says('A POOL THE FIREWALL HELD NOTHING OF HAS LOST NOTHING THERE', pools.remove({ id: 'twin' }, (v) => v, holding).reason,
+	/so the pool record is being kept; its sessions were taken down$/);
+fakeUci.failCommit('network', false);
+check('A POOL THE FIREWALL HOLDS NOTHING OF CAN BE DELETED DURING A REFUSAL',
+	pools.remove({ id: 'twin' }, (v) => v, holding).ok, true);
+check('and its interface goes with it', uci.get('network', 'twi801'), null);
+check('and its record', records.pool('twin'), null);
+// An entry in the old per-member spelling is the pool's as much as the pattern.
+let perMember = routerCursor();
+
+perMember.load('firewall');
+perMember.delete('firewall', 'bmwell', 'device');
+perMember.set('firewall', 'bmwell', 'network', [ 'wel701' ]);
+perMember.commit('firewall');
+check('AN ENTRY IN THE OLD PER-MEMBER SPELLING KEEPS THE RECORD TOO',
+	pools.remove({ id: 'well' }, (v) => v, holding).ok, false);
+check('so the pool can still be named', records.pool('well')?.prefix, 'wel');
+log.release();
+
+// With the name free again the same records land, so nothing remembered the
+// refused attempt as if it had been written.
+let freed = routerCursor();
+
+freed.load('firewall');
+freed.delete('firewall', 'guests');
+freed.commit('firewall');
+
+check('with the name free the same reconcile lands', pools.reconcile(records.pools(), null).ok, true);
+says('in the zone that was asked for', written, /config zone 'guests'/);
+check('and the zone it moved out of is gone', index(written, "config zone 'bmundo'"), -1);
+check('the pool whose delete was refused still has its zone', index(written, "config zone 'bmwell'") >= 0, true);
+
+// A network configuration that cannot be read is known before anything is
+// touched: a zone that was removed and made anew has lost what was set on it.
+check('a router whose network configuration will not load attaches', apiUci.attach({ uci: { cursor: () => {
+	let raw = routerCursor();
+
+	return {
+		...raw,
+		load: (config) => (config == 'network') ? null : raw.load(config),
+		foreach: (config, kind, fn) => (config == 'network') ? null : raw.foreach(config, kind, fn),
+		get_all: (config, section) => (config == 'network') ? null : raw.get_all(config, section)
+	};
+} } }), true);
+downs = 0;
+log.capture();
+
+let wrote = fakeUci.commits('firewall');
+
+says('A DELETE THAT COULD NOT READ THE NETWORK SAYS SO', pools.remove({ id: 'well' }, (v) => v, holding).reason,
+	/^the pool was not deleted, and nothing in \/etc\/config was changed: cannot read \/etc\/config\/network$/);
+check('AND HAS NOT WRITTEN THE FIREWALL', fakeUci.commits('firewall'), wrote);
+check('nor taken a session down', downs, 0);
+log.release();
+check('the router with a delta file is back', apiUci.attach({ uci: { cursor: routerCursor } }), true);
+
+// The interfaces go second, and /etc/config/network can refuse them after the
+// firewall has let the pool go. The pool stays, so its zone has to come back.
+let passes = [];
+let seePass = (name, text) => {
+	if (name == 'firewall') {
+		written = text;
+		push(passes, text);
+	}
+};
+
+fakeLoop.advance(20000);
+fakeShell.resetLog();
+downs = 0;
+fakeUci.onCommit(seePass);
+fakeUci.failCommit('network', true);
+log.capture();
+
+let stays = pools.remove({ id: 'well' }, (v) => v, holding);
+
+check('A DELETE WHOSE INTERFACES WOULD NOT GO IS NOT ANSWERED AS DONE', stays.ok, false);
+says('and says why, and what became of the sessions', stays.reason,
+	/^the network configuration could not be committed, so the pool record is being kept; its sessions were taken down$/);
+check('which is so', downs, 1);
+check('NONE OF ITS INTERFACES IS COUNTED AS REMOVED', stays.removed, 0);
+check('because it is still there', uci.get('network', 'wel701', 'proto'), 'pppoe');
+check('with its record', records.pool('well')?.prefix, 'wel');
+check('the firewall had let it go', index(passes[0], 'pppoe-wel+'), -1);
+says('AND HAS TAKEN IT BACK', written, /list device 'pppoe-wel\+'/);
+fakeLoop.advance(20000);
+check('A FIREWALL WRITTEN TWICE IS RELOADED', length(fakeShell.runsAsked()), 1);
+
+// And when the firewall refuses that second pass, the answer says so.
+fakeShell.resetLog();
+fakeUci.onCommit((name, text) => {
+	seePass(name, text);
+
+	if (name == 'firewall')
+		fakeUci.failCommit('firewall', true);
+});
+
+let lost = pools.remove({ id: 'well' }, (v) => v, holding);
+
+fakeUci.failCommit('firewall', false);
+fakeUci.failCommit('network', false);
+fakeUci.onCommit(seePass);
+check('a delete that lost the firewall entries on the way is no more done', lost.ok, false);
+says('AND SAYS THAT THEY ARE GONE', lost.reason,
+	/; its sessions were taken down and its firewall entries could not be put back: the firewall configuration could not be committed; the edits of this attempt were taken back$/);
+says('and so does the log', log.find(/^bm-agent: error pool well: .* could not be put back/), /could not be committed/);
+log.release();
+check('they are', index(written, 'pppoe-wel+'), -1);
+fakeLoop.advance(20000);
+check('THE RUNNING FIREWALL STILL HAS THEM, so it is not reloaded', length(fakeShell.runsAsked()), 0);
+check('the record is kept', records.pool('well')?.prefix, 'wel');
+check('AND OTHER POOLS STILL GET THEIR RELOADS', reloadConfiguration().read, true);
+check('the next pass of any pool', pools.reconcile(records.pools(), null).ok, true);
+says('writes the entry again', written, /list device 'pppoe-wel\+'/);
+issued = reloads;
+check('and can be deleted now', pools.remove({ id: 'well' }, (v) => v, holding).ok, true);
+fakeLoop.advance(20000);
+check('A DELETED POOL IS TAKEN TO NETIFD', reloads, issued + 1);
+check('AND TO THE FIREWALL', length(fakeShell.runsAsked()), 1);
+check('interface', uci.get('network', 'wel701'), null);
+check('record', records.pool('well'), null);
+check('AND FIREWALL ENTRY', index(written, 'pppoe-wel+'), -1);
+
+// Two pools moved into a zone that cannot be written, each with its entry still
+// in the zone it came from: each is refused for the other. The way out is to
+// move one of them on, whatever has become of the name.
+let taken = routerCursor();
+
+taken.load('firewall');
+taken.set('firewall', 'blocked', 'rule');
+taken.commit('firewall');
+log.capture();
+
+for (let one in [ [ 'left', 'lef', 911, 36000 ], [ 'right', 'rig', 912, 37000 ] ]) {
+	check('a pool of two', pools.add({
+		id: one[0], mode: 'multi', prefix: one[1], carrier: 'eth1',
+		username: one[0] + '@isp', password: 'xp', table_base: one[3],
+		zone: 'bm' + one[0], members: [ { vlan: one[2] } ]
+	}, (v) => v, holding).ok, true);
+}
+
+for (let id in [ 'left', 'right' ])
+	check('is moved there', pools.set({ id: id, zone: 'blocked' }, (v) => v, holding).ok, true);
+
+check('neither can be deleted', pools.remove({ id: 'left' }, (v) => v, holding).ok, false);
+check('for the other', pools.remove({ id: 'right' }, (v) => v, holding).ok, false);
+check('one is moved on', pools.set({ id: 'right', zone: 'bmright' }, (v) => v, holding).ok, true);
+check('AND TWO POOLS IN A REFUSED ZONE DO NOT KEEP EACH OTHER', pools.remove({ id: 'left' }, (v) => v, holding).ok, true);
+check('nor does the last one stay', pools.remove({ id: 'right' }, (v) => v, holding).ok, true);
+check('with the entry of one', index(written, 'pppoe-lef+'), -1);
+check('or the other', index(written, 'pppoe-rig+'), -1);
+log.release();
+
+// ------------------------------------- a zone name fw4 does not read as one
+//
+// fw4 refuses a name that starts with a digit, so `ensureZone` never writes it
+// and the gate has to say so. A pool STORED with one, by a release whose gate
+// took it, is another matter: it is one pool without a firewall, and the pass
+// is about all of them.
+let digit = {
+	id: 'five', mode: 'multi', prefix: 'fiv', carrier: 'eth1',
+	username: 'f@isp', password: 'fp', table_base: 48000,
+	zone: '5g', members: [ { vlan: 901 } ]
+};
+
+check('a pool in a zone called 5g is refused by pool_check', pools.check(digit).ok, false);
+check('AND BY pool_add', pools.add(digit, (v) => v, holding).ok, false);
+check('with nothing recorded', records.pool('five'), null);
+
+// What such a release left: the record, and a zone fw4 has never built.
+check('the same pool under a name fw4 takes', pools.add({ ...digit, zone: 'bmfive' }, (v) => v, holding).ok, true);
+uci.set('bm_pppoe', 'five', 'zone', '5g');
+
+let earlier = routerCursor();
+
+earlier.load('firewall');
+earlier.delete('firewall', 'bmfive');
+earlier.set('firewall', '5g', 'zone');
+earlier.set('firewall', '5g', 'name', '5g');
+earlier.set('firewall', '5g', 'device', [ 'pppoe-fiv+' ]);
+earlier.commit('firewall');
+
+log.capture();
+check('a sound pool beside it is created', pools.add({
+	id: 'fine', mode: 'multi', prefix: 'fin', carrier: 'eth1',
+	username: 's@isp', password: 'sp', table_base: 35000,
+	zone: 'bmfine', members: [ { vlan: 902 } ]
+}, (v) => v, holding).ok, true);
+says('AND GETS ITS ZONE, whatever zone the other pool names', written, /list device 'pppoe-fin\+'/);
+says('and the LAN is let into it', written, /option dest 'bmfine'/);
+says('THE LOG NAMES THE POOL THAT HAS NONE, and says why', log.find(/^bm-agent: error pool five:/),
+	/: the firewall zone 5g was not written, because fw4 refuses a zone name that starts with a digit - move the pool to a zone with another name$/);
+log.release();
+check('what an earlier release wrote under that name goes, because fw4 never built it', index(written, "config zone '5g'"), -1);
+check('THE STORED POOL IS STILL LISTED', records.pool('five')?.zone, '5g');
+
+// Two pools stored in it, and one goes: nothing recognises its entry once the
+// record is gone.
+check('a second pool', pools.add({ ...digit, id: 'six', prefix: 'six', table_base: 20000, zone: 'bmsix', members: [ { vlan: 903 } ] }, (v) => v, holding).ok, true);
+uci.set('bm_pppoe', 'six', 'zone', '5g');
+
+let shared = routerCursor();
+
+shared.load('firewall');
+shared.delete('firewall', 'bmsix');
+shared.set('firewall', '5g', 'zone');
+shared.set('firewall', '5g', 'name', '5g');
+shared.set('firewall', '5g', 'device', [ 'pppoe-fiv+', 'pppoe-six+' ]);
+shared.commit('firewall');
+check('one of two pools stored in 5g goes', pools.remove({ id: 'six' }, (v) => v, holding).ok, true);
+check('AND TAKES ITS ENTRY WITH IT', index(written, 'pppoe-six+'), -1);
+
+let relabel = pools.set({ id: 'five', label: 'Fifth' }, (v) => v, holding);
+
+check('an edit that keeps the name is refused', relabel.ok, false);
+says('with the reason among its findings', join('; ', map(relabel.findings ?? [], (one) => one.label)),
+	/The firewall zone name cannot start with a digit/);
+check('one that changes it is not', pools.check({ id: 'five', zone: 'bmfive' }).ok, true);
+check('AND IT CAN BE DELETED', pools.remove({ id: 'five' }, (v) => v, holding).ok, true);
+check('record and all', records.pool('five'), null);
+check('with the zone that was written for it', index(written, "config zone '5g'"), -1);
+
+fakeUci.onCommit(null);
+
+// A pass refused before it staged anything: a pool that keeps the LAN out, on a
+// router with no forwarding of ours. There may be no /tmp/.uci to write into
+// yet, which is the rename that fails here, and there is nothing to take back.
+let quiet = routerCursor();
+
+quiet.load('firewall');
+quiet.delete('firewall', 'bmfwd');
+quiet.delete('firewall', 'bmfwd_bmfine');
+quiet.set('firewall', 'guests', 'rule');
+quiet.commit('firewall');
+seed(DELTA, '');
+fault.arm('rename', true);
+log.capture();
+
+let idle = pools.reconcile([ { ...records.pool('fine'), id: 'idle', prefix: 'idl', zone: 'guests', lanForward: false } ], null);
+
+fault.arm('rename', null);
+log.release();
+check('a pass refused at its first write', idle.ok, false);
+check('has staged nothing', disk.readfile(DELTA), '');
+check('AND DOES NOT ANSWER THAT SOMETHING IS STILL STAGED', idle.changed, false);
+
+// A firewall that cannot be read, in its two kinds. A file that is there may
+// hold an entry of the pool; a router that has none never got one.
+check('a router whose firewall will not load attaches', apiUci.attach({ uci: { cursor: () => {
+	let raw = fakeUci.cursor();
+
+	return {
+		...raw,
+		load: (config) => (config == 'firewall') ? null : raw.load(config),
+		get_all: (config, section) => (config == 'firewall') ? null : raw.get_all(config, section)
+	};
+} } }), true);
+seed('/etc/config/firewall', 'config zone');
+log.capture();
+check('A DELETE THAT COULD NOT READ THE FIREWALL IS NOT ANSWERED AS DONE',
+	pools.remove({ id: 'fine' }, (v) => v, holding).ok, false);
+check('and keeps the interface', uci.get('network', 'fin902', 'proto'), 'pppoe');
+check('and the record', records.pool('fine')?.prefix, 'fin');
+disk.unlink('/etc/config/firewall');
+check('A ROUTER WITH NO FIREWALL CONFIGURATION STILL LETS A POOL GO',
+	pools.remove({ id: 'fine' }, (v) => v, holding).ok, true);
+log.release();
+check('the shared uci fake is handed back', apiUci.attach({ uci: fakeUci }), true);
 
 clock.attach(null);
 report();

@@ -35,6 +35,36 @@ binding counts separate from measured zero. Tuning advice keeps its existing
 formulas and minimums and identifies an incomplete observed load. The agent
 contract revision is 17; its API version remains 4.
 
+Checks on names, addresses and file names read a text with a line break the same
+way on the ucode in the OpenWrt 25.12 images and on the newer one its package
+feed serves. On the newer one such a text could pass when only one of its lines
+was valid.
+
+If the firewall step of a pool change is refused or does not commit, the edits
+it had staged are taken back and edits others had staged before it are kept; if
+that fails, the log says so. A pool delete does its firewall step first. If that
+fails while the firewall configuration still names the pool, or is there and
+cannot be read, nothing of the pool is removed, it goes on working, and the
+answer says so. The same goes for a network configuration that cannot be read.
+If its interfaces cannot be removed after that, the pool stays with its
+sessions taken down, its firewall entries are put back, and the answer says
+when they could not be. Deleting a pool made by a 1.x release works as before.
+The name of a pool's firewall zone can no longer start with a digit, because
+fw4 refuses such a name. A pool an earlier release stored with one is listed
+and can be deleted, but it gets no zone, and no other edit is accepted, until
+it is moved to another zone; the log says so, and the other pools get theirs.
+
+Rule work continues on routers whose `ucode-mod-rtnl` does not return the
+interface names of rules, which is the case for both versions OpenWrt 25.12
+serves (`2026.01.16~85922056` and `2026.07.09~b885dd0f`).
+The agent reports the rule library's status as unknown with the reason, native
+stays refused, and lists may show such a rule without its interface. Rule work
+still pauses when a service finds that its loaded library differs from the one
+on disk, until that service is restarted. The rule monitor also recognises
+netifd's own `iif lo` rule from a library that returns the names. The rtnl
+backport is an option, not a requirement, and must not be installed over
+`2026.07.09~b885dd0f`.
+
 Two verbs leave the bus, `guard` grows into a string on `bm.agent` the way it
 has been on `bm.wanbind` and `bm.pppoe` since 2.6.0, and the guard policy
 default flips. `release` moves to **3.0.0** on the five base packages and the

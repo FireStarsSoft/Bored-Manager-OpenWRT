@@ -45,6 +45,7 @@
 import * as fs from 'fs';
 import { ok, refusal } from 'bm.lib.errors';
 import { err } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 const FILE_MODE = 0o644;
 const DIR_MODE = 0o700;

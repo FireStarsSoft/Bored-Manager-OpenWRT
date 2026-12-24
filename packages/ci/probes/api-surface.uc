@@ -128,6 +128,7 @@ import * as libErrors from 'bm.lib.errors';
 import * as libIpv4 from 'bm.lib.ipv4';
 import * as libLog from 'bm.lib.log';
 import * as libMac from 'bm.lib.mac';
+import * as libPattern from 'bm.lib.pattern';
 import * as libSelftestList from 'bm.lib.selftest_list';
 import * as libShellQuote from 'bm.lib.shell_quote';
 import * as libSize from 'bm.lib.size';
@@ -195,6 +196,7 @@ const MODULES = {
 	'bm.lib.ipv4': libIpv4,
 	'bm.lib.log': libLog,
 	'bm.lib.mac': libMac,
+	'bm.lib.pattern': libPattern,
 	'bm.lib.selftest_list': libSelftestList,
 	'bm.lib.shell_quote': libShellQuote,
 	'bm.lib.size': libSize,

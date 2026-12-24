@@ -41,6 +41,7 @@
 
 import { readText } from 'bm.api.fs';
 import * as model from 'bm.pppoe.model.counters';
+import { splitText as split } from 'bm.lib.pattern';
 
 /** The one file, named once. */
 const NETDEV = '/proc/net/dev';

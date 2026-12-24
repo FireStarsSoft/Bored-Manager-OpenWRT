@@ -65,6 +65,7 @@
 // that pinned each one as it stood now pins the repair.
 
 import { refusal } from 'bm.lib.errors';
+import { matchText as match } from 'bm.lib.pattern';
 import { arrayOr, objectOr } from 'bm.lib.uci_values';
 import { CONFIG_SCHEMA, RELEASE, compare } from 'bm.version';
 

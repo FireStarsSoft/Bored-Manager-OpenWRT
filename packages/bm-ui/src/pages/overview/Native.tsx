@@ -19,7 +19,7 @@ export function Native({ data }: { data?: Partial<NativeReport> | null }) {
       </dl>
       {reason && <Notice tone="info">{reason}</Notice>}
       {ruleReason && <Notice tone={data?.rulesSafe === false ? 'warn' : 'info'}>{ruleReason}</Notice>}
-      {data?.rulesSafe === false && <p className="text-sm">{t('Rule operations are paused until the firmware library is compatible. Setup and diagnostics remain available.')}</p>}
+      {data?.rulesSafe === false && <p className="text-sm">{t('Rule operations are paused until the affected Bored Manager services are restarted. Setup and diagnostics remain available.')}</p>}
     </section>
   )
 }

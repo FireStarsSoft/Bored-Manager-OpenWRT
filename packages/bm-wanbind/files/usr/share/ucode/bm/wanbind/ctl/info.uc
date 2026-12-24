@@ -40,6 +40,7 @@ import * as passCtl from 'bm.wanbind.ctl.pass';
 import * as bindCtl from 'bm.wanbind.ctl.bind';
 import * as settingsCtl from 'bm.wanbind.ctl.settings';
 import * as supportCtl from 'bm.wanbind.ctl.support';
+import { matchText as match } from 'bm.lib.pattern';
 
 /** This package's own version, independent of `API_VERSION` below - see the
  * file header for why both live here rather than in `runtime/daemon.uc` or

@@ -42,6 +42,7 @@
 // to also be changing it.
 
 import { debug } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 import * as rtnl from 'bm.api.rtnl';
 import { normalize as pageOf, asked as pagingAsked } from 'bm.model.paging';

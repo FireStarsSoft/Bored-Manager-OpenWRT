@@ -47,6 +47,7 @@
 
 import { known as knownPackage, packages as sixPackages } from 'bm.lib.uci_packages';
 import { intOr, objectOr } from 'bm.lib.uci_values';
+import { matchText as match, replaceText as replace } from 'bm.lib.pattern';
 
 // The UCI packages a snapshot covers: everything this project writes to, plus
 // the three of the router's own that it changes. Anything else on the router is

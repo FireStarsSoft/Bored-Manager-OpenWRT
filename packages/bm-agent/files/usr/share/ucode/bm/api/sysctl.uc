@@ -104,6 +104,7 @@ import * as fsmod from 'fs';
 import { readText } from 'bm.api.fs';
 import { refusal } from 'bm.lib.errors';
 import { err, notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 let os = fsmod;
 

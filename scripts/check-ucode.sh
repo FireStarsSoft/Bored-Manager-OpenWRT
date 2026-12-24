@@ -17,8 +17,17 @@
 # `.github/workflows/packages.yml` runs this file rather than repeating it, so
 # what CI checks and what a developer can check are the same thing.
 #
+# TWO ENGINES, ONE AT A TIME. The images of 25.12 ship that commit; the package
+# feed of the same release has since moved to a newer one, and a router that
+# upgrades its packages runs it. The two read a pattern differently on a text
+# with a line break in it (`bm/lib/pattern.uc`), so the same files have to pass
+# on both. UCODE_ENGINE says which one this run is about, and the default is the
+# image's. Both are built from upstream's commit without the patches OpenWrt
+# puts on top.
+#
 # Usage:
 #   sh scripts/check-ucode.sh            build ucode if needed, then check
+#   UCODE_ENGINE=feed sh ...             the same, on the ucode the feed serves
 #   UCODE_WORK=/somewhere sh ...         build somewhere other than /tmp
 #
 # On Debian or Ubuntu the prerequisites are:
@@ -30,9 +39,17 @@
 
 set -eu
 
-UCODE_COMMIT=85922056ef7abeace3cca3ab28bc1ac2d88e31b1
+UCODE_ENGINE=${UCODE_ENGINE:-image}
 UCODE_URL=https://github.com/jow-/ucode.git
-WORK=${UCODE_WORK:-/tmp/bm-ucode}
+case "$UCODE_ENGINE" in
+	image) UCODE_COMMIT=85922056ef7abeace3cca3ab28bc1ac2d88e31b1; WORK=/tmp/bm-ucode ;;
+	feed) UCODE_COMMIT=b885dd0fe1e974551fb1233ca5f3aa74d80b74d9; WORK=/tmp/bm-ucode-feed ;;
+	*)
+		echo "FAIL  UCODE_ENGINE is \"$UCODE_ENGINE\"; it is image (what OpenWrt 25.12 ships, the default) or feed (what its package feed serves)" >&2
+		exit 2
+		;;
+esac
+WORK=${UCODE_WORK:-$WORK}
 
 # A WINDOWS-SHAPED UCODE_WORK IS REFUSED, BECAUSE IT DOES NOT FAIL - IT LANDS.
 #
@@ -134,9 +151,36 @@ if [ -n "$missing" ]; then
 	exit 2
 fi
 
+# A WORK FOLDER BELONGS TO THE ENGINE IT WAS BUILT FOR. The build is kept and
+# reused, so without this a UCODE_WORK left over from the other engine would
+# answer for the wrong one, and the run would end by naming a commit it never
+# ran. The folder is refused rather than rebuilt: somebody named it, and it may
+# be the one another run is using.
+#
+# Three places say what a folder holds. The stamp is written after a build that
+# finished. A folder older than the stamp has the commit in .git/HEAD, read as a
+# file because `git` declines a folder another user owns. A folder with nothing
+# but the binary in it - mutation runs are given those - is asked the question
+# the two engines answer differently.
+STAMP="$WORK/build/.bm-ucode-commit"
+if [ -x "$UCODE" ]; then
+	built=$(cat "$STAMP" 2>/dev/null || cat "$WORK/.git/HEAD" 2>/dev/null || true)
+	if [ -z "$built" ]; then
+		built="the other engine's commit"
+		reads=$("$UCODE" -e 'print(match("a\nb", /^a$/) ? "feed" : "image")' 2>/dev/null || true)
+		[ "$reads" != "$UCODE_ENGINE" ] || built=$UCODE_COMMIT
+	fi
+	if [ "$built" != "$UCODE_COMMIT" ]; then
+		echo "FAIL  $WORK holds a ucode built from $built" >&2
+		echo "      and this run is for UCODE_ENGINE=$UCODE_ENGINE, $UCODE_COMMIT. Name the engine the" >&2
+		echo "      folder was built for (image or feed), or give this one a UCODE_WORK of its own." >&2
+		exit 2
+	fi
+fi
+
 # Built once and kept. The second run of this script is the compile alone.
 if [ ! -x "$UCODE" ]; then
-	echo "==> building ucode $UCODE_COMMIT"
+	echo "==> building ucode $UCODE_COMMIT ($UCODE_ENGINE)"
 
 	if [ ! -d "$WORK/.git" ]; then
 		rm -rf "$WORK"
@@ -171,6 +215,7 @@ if [ ! -x "$UCODE" ]; then
 		-DZLIB_SUPPORT=OFF -DDIGEST_SUPPORT=OFF -DLOG_SUPPORT=OFF \
 		-DDEBUG_SUPPORT=OFF >/dev/null
 	cmake --build "$WORK/build" --parallel >/dev/null
+	echo "$UCODE_COMMIT" > "$STAMP"
 fi
 
 "$UCODE" -e 'print("==> ucode ready\n")'
@@ -516,4 +561,4 @@ if [ "$failed" -ne 0 ]; then
 fi
 
 echo
-echo "ok    $checked file(s) build and probe against ucode $UCODE_COMMIT"
+echo "ok    $checked file(s) build and probe against ucode $UCODE_COMMIT ($UCODE_ENGINE)"

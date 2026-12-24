@@ -31,6 +31,7 @@
 //   disagrees with its lib twin.
 
 import * as ipv4 from 'bm.lib.ipv4';
+import { matchText as match } from 'bm.lib.pattern';
 
 const MAC = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;
 

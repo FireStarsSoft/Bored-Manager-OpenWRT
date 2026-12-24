@@ -31,6 +31,7 @@
 import { exists as fileExists } from 'bm.api.fs';
 import { sectionsOfType } from 'bm.api.uci';
 import { debug } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 import { text } from 'bm.lib.uci_values';
 
 const WANBIND = 'bm_wanbind';

@@ -53,6 +53,7 @@
 import { listDir, readJson } from 'bm.api.fs';
 import { refusal } from 'bm.lib.errors';
 import { err } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 // TWO PREFIXES BELOW, AND WHICH ONE A DIRECTORY IS UNDER IS THE WHOLE OF WHY
 // IT IS THERE. `/usr/share/bm/` is apk's: the first four are `$(INSTALL_DIR)`

@@ -86,6 +86,7 @@ import { rearming } from 'bm.api.loop';
 import { listen as rtnlListen, numbers as rtnlNumbers } from 'bm.api.rtnl';
 import { isRefusal, reasonOf } from 'bm.lib.errors';
 import { debug, err, notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 import { number, objectOr, text } from 'bm.lib.uci_values';
 import { millis as clockMillis } from 'bm.lib.clock';
 import * as totals from 'bm.lib.pass_totals';

@@ -78,6 +78,18 @@ configuration through the independent management path before retrying.
 
 ## Firmware-specific rtnl compatibility package
 
+This package is an option, not a requirement. Both `ucode-mod-rtnl` builds that
+OpenWrt 25.12 serves (`2026.01.16~85922056` and `2026.07.09~b885dd0f`) return a
+policy rule without its `iif` and `oif` names. Rule work continues on them: a
+missing name does not make Bored Manager write or remove a rule it would
+otherwise leave alone. What changes is text. Lists, `rules.txt` in a snapshot and
+the rule monitor may show such a rule without its interface, call an
+`iif wg0 lookup main` rule the main-table rule and so say of every binding after
+it that it comes after the main table, count a rule bound to one interface as
+outranking the bindings, or credit it to netifd. Check such a rule
+with `ip rule show`. Install the backport only where those statements matter, or
+where native is to be measured.
+
 The two-field interface-name backport is a separate artifact, described by
 `bm-rtnl-backport.json` and its detached signature. It is excluded from the
 portable packages manifest and offline bundle. Its profile pins OpenWrt
@@ -94,6 +106,12 @@ board`, `apk --print-arch`, `apk info -v ucode-mod-rtnl` and the SHA-256 of
 checksums against the manifest and retain the rollback APK outside the router
 as well as locally. A package name or architecture match alone is insufficient.
 
+Stop if the installed version is not the profile's original version. A router
+that carries `2026.07.09~b885dd0f` (r3 or r5, which the 25.12 feed now serves) is
+not covered by this profile: installing r91 there is a downgrade, and the
+retained rollback APK is not the package that router had. Leave it as it is; rule
+work runs on that build, with the same incomplete lists.
+
 Back up configuration and confirm an independent console/restore path before
 stopping services. In the maintenance window, install the verified backport APK
 with `apk add --allow-untrusted --force-reinstall ./ucode-mod-rtnl-2026.01.16~85922056-r91.apk`.
@@ -105,11 +123,12 @@ parity before proceeding with normal traffic or native qualification.
 
 Rollback uses the retained, verified original APK with the same force-reinstall
 operation, followed by the affected service restarts and a digest/configuration
-comparison. The original library's known interface-name defect returns with it;
-rolling back is restoration, not evidence that its rule-reading behavior is safe.
-Setup and diagnostics must remain available while rule-dependent operations are
-held until a compatible stack is restored. A successful backport build or install
-does not itself qualify native performance or enable automatic native selection.
+comparison. The original library's known interface-name defect returns with it,
+and with it the incomplete lists. Do not leave out the restart: a service that
+re-checks its libraries while the loaded one differs from the one on disk stops
+its rule reads and writes until it is restarted; setup and diagnostics remain
+available. A successful backport build or install does not itself qualify native
+performance or enable automatic native selection.
 
 For a local build, use `scripts/build-rtnl-backport.py` with a Linux SDK directory,
 the pinned original APK and a new output directory. Its recipe in
@@ -368,8 +387,8 @@ and new artifacts.
 
 | Option | Read at | Default | What it does |
 |---|---|---|---|
-| `dump_max` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:400-411` (`DUMP_MAX` at `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:314`) | `1160` | Above this known or configured interface count, aggregate dumps are refused before RPC, including boot/rejoin; continuous audit fills the views instead |
-| `native` | `packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc:151` | `auto` (also when absent) | Auto requires an accepted firmware/architecture/ABI/library profile. Explicit `1` permits a compatible candidate for measurement, while `0` uses ucode. Neither setting bypasses the known defective rtnl guard. |
+| `dump_max` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:401-412` (`DUMP_MAX` at `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:315`) | `1160` | Above this known or configured interface count, aggregate dumps are refused before RPC, including boot/rejoin; continuous audit fills the views instead |
+| `native` | `packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc:151` | `auto` (also when absent) | Auto requires an accepted firmware/architecture/ABI/library profile. Explicit `1` permits a compatible candidate for measurement, while `0` uses ucode. Explicit `1` does not run native on an rtnl library known to drop the interface names of rules, and neither setting lifts the pause on a replaced rtnl library. |
 | `guard` | `packages/bm-agent/files/usr/share/ucode/bm/api/guard.uc:189-193` | `auto` (from 3.0.0; `off` through 2.7.0) | Whether a write on the arming verbs takes a commit-confirm snapshot first; through 2.7.0 anything but `auto` read as off, and from 3.0.0 anything but `off` reads as `auto` |
 
 APK records the pristine conffile checksum and uses it to distinguish a
@@ -401,9 +420,17 @@ The current x86/64 candidate is compatible but has `autoQualified:false`.
 Automatic native qualification and its remaining A/B and sustained-run acceptance
 remain deferred; current release acceptance uses ucode. ARMv8 builds are separate
 from runtime qualification. Native missing, disabled or incompatible selects
-ucode with a reason. The known rtnl iif/oif defect or a replaced loaded rtnl mapping
-pauses rule reads/writes instead of treating incomplete rules as an empty table;
-setup and diagnostics remain available. Unknown rule-library qualification is
+ucode with a reason. A service that finds its loaded rtnl library different from
+the one on disk pauses its rule reads/writes until it is restarted. Each service
+checks once after a start; only bm-agent checks again, on a reload. bm-wanbind
+does not, so after a library is replaced it goes on with the old one, without a
+message, until it is restarted. A paused bm-wanbind says in the rule monitor and
+in `bmwan verify` that the rules could not be read; a paused bm-agent says so in
+the `rules.txt` of its snapshots. The list of bindings does not: it marks every
+binding as if its rule were missing, which is no evidence that it is. Setup and
+diagnostics remain available. A library known to drop the interface names of
+rules does not pause rule work: its status is unknown, the reason says what is
+missing, and native is refused. Unknown rule-library qualification is
 reported as unknown and is not evidence of acceptance on that firmware.
 
 ## Reading a router that isn't doing what it should
@@ -417,7 +444,7 @@ reported as unknown and is not evidence of acceptance on that firmware.
 when something answers, that answer is what gets printed, verbatim, with
 `service: running` set beside it - so `started`/`uptime` are the DAEMON's own,
 never this short-lived CLI invocation's
-(`packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli.uc:201-214`).
+(`packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli.uc:202-215`).
 When nothing answers, `bmctl info` falls back to the same `info()` the ubus
 object itself computes
 (`packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc:454-540`),
@@ -496,7 +523,7 @@ sentence itself already says: read the permissions on
 `bmwan rules` asks the daemon for the actual `ip rule` table over ubus - it
 needs `bm.wanbind` answering, and says so if it is not (the same
 `call()` every `cli_rules.uc` verb routes through:
-`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc:223-245`) -
+`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc:224-246`) -
 and prints one line per rule: priority, what it matches, the table it points
 into, who wrote it, and whose it is:
 
@@ -511,7 +538,7 @@ $ bmwan rules
 A router whose rules could not be dumped over netlink prints one sentence
 instead of a table - "the router's ip rules could not be read, so this is not
 a report of what it is doing"
-(`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:153-154`)
+(`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:154-155`)
 - never an empty table, which on this command would read as "no rules on this
 router" (see `result.read` below).
 
@@ -541,7 +568,7 @@ larger `--offset`) is how to see the rest (`cli_rules.uc:177-188`).
 `bmwan check` rounds this out without a bus at all: it reads
 `/etc/config/bm_wanbind` directly and prints every instance and binding this
 build would refuse and why, and it works with the daemon stopped
-(`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:339-414`).
+(`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:340-415`).
 That is not the only state a flush ever runs in,
 though: `bmctl config restore` and every guard expiry call `bmwan flush`
 before their reloads with `bm-wanbind` still running
@@ -552,7 +579,7 @@ it (see Upgrading, above).
 
 `bmwan verify` is a different tool for a different state: unlike `check` and
 `flush`, it needs `bm.wanbind` answering
-(`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:248`,
+(`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:249`,
 the same refusal `bmwan rules` prints if it is not - `cli.uc:222-244`, the
 `call()` both route through), and it compares what the daemon wants against
 what the kernel actually holds, printing `missing` (wanted, absent - usually
@@ -564,7 +591,7 @@ daemon-down tool like the other two.
 
 ### `bmpppoe status`: why a pool member is not up
 
-`bmpppoe status` needs `bm.pppoe` answering (`packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc:92-111`)
+`bmpppoe status` needs `bm.pppoe` answering (`packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc:93-112`)
 and prints one row per pool with a state breakdown - up, dialling, down,
 error, stopped - plus throughput:
 
@@ -588,7 +615,7 @@ the member itself: section, VLAN, device, state, address, table, and the
 `errorCode` a stuck member is failing with
 (`packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli_print.uc:117-136`). `bmpppoe reconcile` asks the daemon to re-read netifd
 and the counters right now rather than waiting for its own timer
-(`packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc:242-253`).
+(`packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc:243-254`).
 
 ### The one log filter that actually works for all three daemons
 
@@ -607,9 +634,9 @@ The message text carries its own service tag. Every `notice()`/`err()`/`debug()`
 call in all three daemons goes through the one shared `bm.lib.log` module,
 which renders `<tag>: <level> <message>` and defaults `tag` to the constant
 `'bm-agent'` (`DEFAULT_TAG`,
-`packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:37`) until something
+`packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:39`) until something
 in the process calls its exported `prefix(name)`
-(`packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:82-87`). `bm-agent`
+(`packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:84-89`). `bm-agent`
 never calls it, so its lines still carry the default; `bm-wanbind` and
 `bm-pppoe` each call it as the FIRST statement of their own runtime
 `main()`, ahead of even the compatibility refusal, so that refusal is
@@ -660,7 +687,7 @@ reload, `bm.api.procd.service` for whichever of `network`/`firewall`/
 and `guard`'s expiry calls into `restore` for exactly that reload
 (`packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc:95`); `tune`
 reloads a service the same way, through `bm.api.procd.service`
-(`packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:133,280`);
+(`packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:134,280`);
 `metrics` rereads `logread` on its own cycle through `bm.api.logread.tail`
 (`packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/metrics.uc:68`); and
 `bm.agent selftest` reads it again on demand, off the same list
@@ -811,7 +838,7 @@ complete package set.
 run with `--no-guard`, and there is deliberately no migration step: going
 back to an older build cannot move data forward, and if the release being
 removed had already migrated the schema, the older daemon refuses to start
-and says so via `bmctl schema` (`packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:1570-1574`, see `bmctl info` above).
+and says so via `bmctl schema` (`packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:1571-1575`, see `bmctl info` above).
 **That is the case `bmctl config restore` is for**: the snapshot taken
 automatically before the original update (or the guard's own
 `guard-*` snapshot, if the update was still inside its countdown) is what
@@ -837,11 +864,11 @@ validation between the API and model layers. `bm.api.bm_tree.migrations()`
 loads the file and enforces what a directory listing can tell on its own -
 that the file returned an object with an int `from` and an int `to` - and
 drops a bad candidate out of the chain rather than raising
-(`packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:501-552`, the
+(`packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:502-553`, the
 type check at `:528`). `bm.agent.model.migration.validate()` adds the two
 checks only the model may make: that `apply` is a function, and that the hop
 moves exactly one schema step, `to == from + 1`
-(`packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:106-120`).
+(`packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:107-121`).
 So the shape a migration file must return is `{ from, to, describe, apply }`:
 `from` and `to` as integers exactly one schema apart, `apply` as a function,
 and `describe` as an optional string - a missing one is quietly read as `''`
@@ -870,7 +897,7 @@ directly, so `ctx.cursor` is now `bm.api.uci.open`, which takes a single
 options object and reads only its `.strict` field off it - the three
 directory arguments are pinned at their defaults and there is no door
 through which this call can move them
-(`packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:187-197`).
+(`packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:188-198`).
 Neither migration shipped today calls `ctx.cursor` at all - both
 `001-pppoe-pool-v2.uc` and `002-wanbind-scoped-instances.uc` call only
 `ctx.notice` - so this substitution is inherited rather than proven, and a

@@ -230,6 +230,7 @@ import * as uci from 'bm.api.uci';
 import { fromFiles, leaseEvent as normaliseEvent } from 'bm.api.dnsmasq_leases';
 import { flag, number, text } from 'bm.lib.uci_values';
 import { debug } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 /** dnsmasq's own fallback, `dnsmasq.init:1067` and `:1103`. */
 export const DEFAULT_LEASE_FILE = '/tmp/dhcp.leases';

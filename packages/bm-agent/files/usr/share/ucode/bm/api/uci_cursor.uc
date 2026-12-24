@@ -66,6 +66,7 @@
 import * as uci from 'uci';
 import { err } from 'bm.lib.log';
 import { isRefusal, refusal } from 'bm.lib.errors';
+import { matchText as match } from 'bm.lib.pattern';
 
 let mod = uci;
 

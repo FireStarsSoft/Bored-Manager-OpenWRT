@@ -141,9 +141,9 @@ export function router(nLan, nPppoe) {
  * The three rules the kernel holds for every interface with a table.
  *
  * Written the way a rule dump comes back rather than the way `ip rule` prints:
- * the bare third one carries no selector at all over netlink - not even the
- * `iif lo` the command line shows - which is the one detail that makes this
- * fixture worth having rather than inventing.
+ * the third one is `iif lo` in the kernel, and the rtnl library 25.12 ships
+ * drops the name, so it arrives with no selector at all - which is the one
+ * detail that makes this fixture worth having rather than inventing.
  */
 export function netifdRules(entries) {
 	let out = [];

@@ -1,6 +1,6 @@
-// The five verbs that change a pool, and the order every one of them lands in:
-// record first, network sections next, firewall after, reloads last and
-// coalesced.
+// The five verbs that change a pool, and the order they land in: record first,
+// network sections next, firewall after, reloads last and coalesced. A delete
+// undoes them the other way round: firewall, network sections, record, reloads.
 //
 // THE ORDER IS THE INVARIANT THE PACKAGE STANDS ON. The record is written
 // before the interfaces and removed after them, so a flow interrupted anywhere
@@ -56,7 +56,7 @@ import {
 	flowOffload,
 	removeForwarding
 } from 'bm.api.firewall_forwardings';
-import { listDir, readText, takePayload } from 'bm.api.fs';
+import { listDir, readText, stat, takePayload, writeAtomic } from 'bm.api.fs';
 import {
 	devices as netifdDevices,
 	down as netifdDown
@@ -65,6 +65,7 @@ import { meminfo } from 'bm.api.proc';
 import { moduleLoaded, netDevices } from 'bm.api.sysfs';
 import {
 	get as uciOption,
+	invalidate,
 	sectionsOf,
 	snapshot,
 	writeOptions
@@ -79,7 +80,7 @@ import * as gates from 'bm.pppoe.ctl.gates';
 import * as legacy from 'bm.pppoe.ctl.legacy';
 import * as records from 'bm.pppoe.ctl.records';
 import * as record from 'bm.pppoe.model.record';
-import { validMac } from 'bm.pppoe.model.record_values';
+import { fw4Zone, validMac } from 'bm.pppoe.model.record_values';
 import * as network from 'bm.pppoe.ctl.network';
 import * as supportCtl from 'bm.pppoe.ctl.support';
 import { create as reloadQueue } from 'bm.pppoe.ctl.reload';
@@ -594,6 +595,56 @@ function writeZoneShape(section, name, shape) {
 }
 
 /**
+ * Whether the firewall still holds an entry of this pool, asked when a delete
+ * was refused its firewall half. The record is what recognises such an entry,
+ * so the pool stays while there is one, and does not when there is none: a
+ * pool whose zone was never written has nothing to wait for. A file that is
+ * there and would not load may hold one; a router without the file holds none.
+ */
+function holdsEntryOf(one) {
+	let snap = snapshot(FIREWALL);
+	let mine = (entry) => oursBy([ one ], entry) || ourPattern([ one ], entry);
+
+	if (snap.read !== true)
+		return (stat('/etc/config/' + FIREWALL) !== null);
+
+	return length(filter(snap.sections, (row) => row.type == 'zone' &&
+		length(filter([ ...listOf(row.options.network), ...listOf(row.options.device) ], mine)))) > 0;
+}
+
+/**
+ * A reconcile that was refused, or whose commit was: the delta file goes back
+ * to what it was before the first write.
+ *
+ * Every write `reconcile` makes is a saved delta record in `/tmp/.uci`. One
+ * left there is written by the next commit of `firewall` by anybody - this
+ * daemon, bm-wanbind's forwardings, a CLI `uci commit` - after this one has
+ * said it was not. `staged` is the file as it stood before the first write, one
+ * per package, so a `uci set firewall...` somebody has not committed is kept.
+ *
+ * NOT `api/uci.revert`: libuci answers OK for a delta file with a line it
+ * cannot parse and empties nothing, and a restore behind a revert that did
+ * work can still fail, with somebody else's edits already gone. One rename
+ * does both or neither. After a commit that did not land it only puts back:
+ * `api/uci.commit` has thrown the package's records away by then. A file that
+ * stands as it did is left alone: a pass refused at its first write may find no
+ * /tmp/.uci to write into, and has nothing to take back.
+ *
+ * What another process does while the reconcile is running is not seen: an edit
+ * staged then goes with ours, an edit committed then is staged again, and a
+ * commit made then has already written ours to /etc/config/firewall.
+ */
+function abandon(staged, why) {
+	let undone = (readText('/tmp/.uci/' + FIREWALL) ?? '') == staged || !isRefusal(writeAtomic('/tmp/.uci/' + FIREWALL, staged, 0o600));
+
+	invalidate(FIREWALL);
+
+	return { ok: false, changed: !undone, reason: why + (undone
+		? '; the edits of this attempt were taken back'
+		: '; /tmp/.uci/firewall COULD NOT BE PUT BACK AS IT WAS - `uci changes firewall` shows what is staged now') };
+}
+
+/**
  * Make the firewall match the records.
  *
  * `pools` is every pool that should exist afterwards; `retiring` is the one
@@ -610,13 +661,7 @@ export function reconcile(pools, retiring) {
 	if (snap.read !== true)
 		return { ok: false, changed: false, reason: 'cannot open uci: ' + text(snap.reason) };
 
-	let everyPool = [];
-
-	for (let one in pools)
-		push(everyPool, one);
-
-	if (retiring)
-		push(everyPool, retiring);
+	let everyPool = retiring ? [ ...pools, retiring ] : pools;
 
 	// What each zone should carry: masquerade and MTU fixing are the union of
 	// what its pools ask - a shared zone masquerades if any pool needs it.
@@ -626,8 +671,17 @@ export function reconcile(pools, retiring) {
 	for (let one in pools) {
 		if (!exists(wanted, one.zone)) {
 			wanted[one.zone] = { masq: false, mtuFix: false, lanForward: false, devices: [] };
-			push(order, one.zone);
+
+			if (fw4Zone(one.zone))
+				push(order, one.zone);
 		}
+
+		// The gate refuses such a name, but a record an earlier release wrote
+		// can carry one. Asking `ensureZone` for it would refuse the whole pass,
+		// and every other pool's firewall with it. So nothing is written for it,
+		// and entries of ours already under that name go: fw4 never read them.
+		if (!fw4Zone(one.zone))
+			err('pool ' + one.id + ': the firewall zone ' + one.zone + ' was not written, because fw4 refuses a zone name that starts with a digit - move the pool to a zone with another name');
 
 		let zone = wanted[one.zone];
 
@@ -658,6 +712,7 @@ export function reconcile(pools, retiring) {
 
 	let held = zonesByName(snap);
 	let lan = lanZoneName();
+	let staged = readText('/tmp/.uci/' + FIREWALL) ?? '';
 	let changed = false;
 	let refused = null;
 
@@ -723,7 +778,7 @@ export function reconcile(pools, retiring) {
 	// pool being deleted. Our entries go; the zone goes with them when it is
 	// empty, unclaimed, and the binder does not exist.
 	for (let name in held) {
-		if (exists(wanted, name))
+		if (name in order)
 			continue;
 
 		let current = held[name];
@@ -821,39 +876,28 @@ export function reconcile(pools, retiring) {
 			changed = true;
 	}
 
-	if (refused !== null)
-		return { ok: false, changed: changed, reason: refused };
+	if (refused === null && changed && isRefusal(fwCommit()))
+		refused = 'the firewall configuration could not be committed';
 
-	if (changed && isRefusal(fwCommit())) {
-		err('the firewall configuration would not commit');
-
-		return { ok: false, changed: false, reason: 'the firewall configuration could not be committed' };
-	}
-
-	return { ok: true, changed: changed };
+	return (refused === null) ? { ok: true, changed: changed } : abandon(staged, refused);
 };
 
 // ---------------------------------------------------------------------------
-// The mutations. Record first, network second, firewall third, reloads last.
+// The mutations. Record first, network second, firewall third, reloads last;
+// `deletePool` says why it is the other way round.
 
 /** Every interface section a pool's members are dialled as. */
 function memberSections(one) {
-	let out = [];
-
-	for (let member in one.members) {
-		if (member.vlan >= 0)
-			push(out, sectionFor(one.prefix, member.vlan));
-	}
-
-	return out;
+	return map(filter(one.members, (member) => member.vlan >= 0), (member) => sectionFor(one.prefix, member.vlan));
 }
 
-/** The firewall pass every mutation ends with, and the reloads behind it. A
- * firewall that would not reconcile is LOGGED and never fatal: the pool is
- * written, and a reload is owed either way. */
-function settle(id, pools, retiring, removed) {
-	let fw = reconcile(pools, retiring);
-
+/**
+ * What every mutation that landed ends with: the reloads, and the tables the
+ * daemon answers from. `fw` is what its firewall pass answered. One that would
+ * not reconcile is LOGGED and never fatal to a write: the pool is written, and
+ * a reload is owed either way.
+ */
+function settle(id, fw, removed) {
 	if (!fw.ok)
 		err('pool ' + id + ': ' + fw.reason);
 
@@ -863,6 +907,14 @@ function settle(id, pools, retiring, removed) {
 		firewallSoon();
 
 	live.rebuild();
+}
+
+/** A delete that stopped, in the log as in the answer. The pool keeps its
+ * record and every interface section, so none is counted as removed. */
+function notDeleted(id, why) {
+	err('pool ' + id + ': ' + why);
+
+	return { ok: false, id: id, removed: 0, reason: why };
 }
 
 /** The gate every mutation runs, and nothing is written. */
@@ -911,7 +963,7 @@ function createPool(id, spec) {
 		return { ok: false, reason: written.reason, id: id, created: length(written.added) };
 	}
 
-	settle(id, records.pools(), null, null);
+	settle(id, reconcile(records.pools(), null), null);
 
 	return { ok: true, id: id, created: length(written.added) };
 }
@@ -1002,10 +1054,7 @@ function setPool(args) {
 	if (!written.ok)
 		return { ok: false, reason: written.reason, id: id };
 
-	let removedNames = [];
-	for (let vlan in written.removed)
-		push(removedNames, sectionFor(previous.prefix, vlan));
-	settle(id, records.pools(), null, removedNames);
+	settle(id, reconcile(records.pools(), null), map(written.removed, (vlan) => sectionFor(previous.prefix, vlan)));
 
 	return {
 		ok: true,
@@ -1083,33 +1132,43 @@ function deletePool(args) {
 	if (length(bound))
 		notice(gates.deleteForcedNotice(id, bound));
 
-	for (let member in one.members)
-		netifdDown(sectionFor(one.prefix, member.vlan));
+	// What cannot be read cannot be removed. Asked before the firewall lets go of
+	// the pool: a zone that is made anew has lost what somebody had set on it.
+	if (network.readState().interfaces === null)
+		return notDeleted(id, 'the pool was not deleted, and nothing in /etc/config was changed: cannot read /etc/config/network');
+
+	// The firewall goes first, because it can be refused for a reason that is
+	// another pool's: one pass writes the zones of all of them. Refused here, it
+	// has cost nothing and the pool goes on working. Refused with the interfaces
+	// already gone, it would leave a record without them, and while there is one
+	// `ctl/reload_config.uc` lets no reload go out, for any pool.
+	//
+	// A pool the firewall holds nothing of has nothing to wait for: two pools in
+	// a zone that cannot be written would otherwise keep each other for ever. A
+	// pass whose own edits are still staged has not answered that.
+	let fw = reconcile(filter(records.pools(), (other) => other.id != id), one);
+
+	if (!fw.ok && (fw.changed || holdsEntryOf(one)))
+		return notDeleted(id, 'the pool was not deleted, and nothing in /etc/config was changed: ' + fw.reason);
+
+	for (let name in memberSections(one))
+		netifdDown(name);
 
 	let gone = network.removeAll(one);
 
-	if (!gone.ok)
-		return gone;
+	if (!gone.ok) {
+		// The pool stays, so what the pass above took out goes back in. A zone
+		// it removed as empty is made anew, without an option somebody had added.
+		let lost = fw.changed ? reconcile(records.pools(), null).reason : null;
 
-	let remaining = [];
+		if (fw.changed && !lost)
+			firewallSoon();
 
-	for (let other in records.pools()) {
-		if (other.id != id)
-			push(remaining, other);
+		return notDeleted(id, gone.reason + '; its sessions were taken down' + (lost ? ' and its firewall entries could not be put back: ' + lost : ''));
 	}
 
-	let fw = reconcile(remaining, one);
-
-	if (!fw.ok)
-		err('pool ' + id + ': ' + fw.reason);
-
 	records.forget(id);
-	reloadSoon(memberSections(one));
-
-	if (fw.ok && fw.changed)
-		firewallSoon();
-
-	live.rebuild();
+	settle(id, fw, memberSections(one));
 
 	return { ok: true, id: id, removed: gone.removed };
 }

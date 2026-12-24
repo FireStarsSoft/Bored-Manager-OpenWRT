@@ -1,4 +1,5 @@
-// Policy and fail-closed rule paths. The kernel double records state; actual
+// Policy and the two rule paths: a library that drops interface names keeps rule
+// work running, a replaced one stops it. The kernel double records state; actual
 // optional-library loading and ABI failures also require the VM acceptance.
 import * as stack from 'bm.api.fast_stack';
 import * as fast from 'bm.api.fast';
@@ -38,12 +39,23 @@ says('missing native stays a recoverable fallback',fast.load().reason,/no bmfast
 identity.nativeSha256=B;profile.abi=2;prepare();
 says('profile ABI mismatch remains a ucode fallback',fast.load({native:true}).reason,/different native ABI/);
 profile.abi=1;identity.files[RTNL].sha256=OLD;identity.rtnlVersion='2026.01.16~85922056-r2';prepare();
-says('known-bad rule library refuses even explicit native',fast.load({native:true}).reason,/misreads iif\/oif/);
-check('native report exposes unsafe rule data',fast.report().rulesSafe,false);
-says('unsafe rule data carries actionable recovery',fast.report().ruleReason,/backport/);
+says('a library without interface names refuses even explicit native',fast.load({native:true}).reason,/^native needs a rule library/);
+check('the native report does not call it a stop',fast.report().rulesSafe,null);
+says('and says what the library does not return',fast.report().ruleReason,/does not return the interface names/);
 says('explicit disable still falls back immediately',fast.load({native:false}).reason,/flag handed over is off/);
-check('disabling native does not hide the firmware defect',fast.report({native:false}).rulesSafe,false);
-rules.attach({rtnl:kernel});kernel.setRules([]);kernel.resetRuleDumps();
+says('disabling native does not hide the firmware defect',fast.report({native:false}).ruleReason,/does not return the interface names/);
+rules.attach({rtnl:kernel});kernel.setRuleNamesReadable(false);kernel.setRules([{priority:500,table:100,iif:'wg0'}]);
+check('rules are still read through it',length(rules.allRules()),1);
+check('and written',rules.add(42000,'192.0.2.1/32',249),true);
+check('and removed, so none of ours is left behind',rules.remove(42000,'192.0.2.1/32',249),true);
+check('the stranger\'s rule keeps its name in the kernel',kernel.kernelRules()[0].iif,'wg0');
+kernel.setRuleNamesReadable(true);
+identity.files[RTNL].current=false;prepare();
+says('a replaced library refuses even explicit native',fast.load({native:true}).reason,/restart/);
+check('native report exposes unsafe rule data',fast.report().rulesSafe,false);
+says('unsafe rule data carries actionable recovery',fast.report().ruleReason,/restart the affected Bored Manager services/);
+check('disabling native does not hide the stop',fast.report({native:false}).rulesSafe,false);
+kernel.setRules([]);kernel.resetRuleDumps();
 check('unsafe rule snapshot remains unread',rules.rules4(),null);
 check('unsafe all-rules read stays null',rules.allRules(),null);
 check('unsafe destination rule read stays null',rules.destRules(),null);
@@ -58,7 +70,7 @@ check('unsafe batch keeps one result per item',length(errors),2);
 check('unsafe batch add reports failure',errors[0],-1);
 check('unsafe batch remove reports failure',errors[1],-1);
 check('unsafe operations leave kernel state untouched',length(kernel.kernelRules()),0);
-identity.files[RTNL].sha256=A;identity.rtnlVersion='r91';prepare();
+identity.files[RTNL]={sha256:A,current:true};identity.rtnlVersion='r91';prepare();
 check('compatible ucode rule reads resume',rules.rules4().count(),0);
 check('compatible ucode rule writes resume',rules.add(42000,'192.0.2.1/32',249),true);
 check('the safe write reached the recorded kernel',length(kernel.kernelRules()),1);

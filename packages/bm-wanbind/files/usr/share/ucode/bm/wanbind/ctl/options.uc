@@ -2,6 +2,7 @@
 // automatic LAN choice count correctly even after a search or page change.
 import * as info from 'bm.wanbind.ctl.info';
 import { normalize, window, guard } from 'bm.model.paging';
+import { matchText as match } from 'bm.lib.pattern';
 
 /** Search and sort the eligible choices before returning a bounded window. */
 export const PAGE = { rows: 'options', default: 50, max: 500,

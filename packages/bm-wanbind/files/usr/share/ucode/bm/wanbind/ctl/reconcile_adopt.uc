@@ -29,6 +29,7 @@
 // this task is not about.
 
 import { debug, notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 import * as rtnl from 'bm.api.rtnl';
 

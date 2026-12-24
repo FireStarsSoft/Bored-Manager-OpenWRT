@@ -91,6 +91,7 @@ import { capture } from 'bm.api.shell';
 import { df } from 'bm.api.shell_argv';
 import { millis } from 'bm.lib.clock';
 import { debug, err } from 'bm.lib.log';
+import { matchText as match, splitText as split } from 'bm.lib.pattern';
 
 // `/overlay` is what an installed OpenWrt writes to; `/` is what a router
 // running from a read-only squashfs with no overlay answers with, and what

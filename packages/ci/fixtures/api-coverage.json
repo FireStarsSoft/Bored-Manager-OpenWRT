@@ -1,7 +1,7 @@
 {
 	"schema": 1,
 	"source": "runtime",
-	"modules": 57,
+	"modules": 58,
 	"limitations": [
 		"Calls are found by a source scan, not assertion coverage or runtime instrumentation.",
 		"Name-resolution-only and facade-only coverage are marked separately and do not prove behaviour.",
@@ -3150,7 +3150,8 @@
 			"covered": true,
 			"probes": [
 				"packages/ci/probes/api/native_selection.uc",
-				"packages/ci/probes/api/rtnl.uc"
+				"packages/ci/probes/api/rtnl.uc",
+				"packages/ci/probes/wanbind/rule_names.uc"
 			],
 			"how": "binding, facade",
 			"proseOnly": false,
@@ -3304,7 +3305,8 @@
 				"packages/ci/probes/api/native_selection.uc",
 				"packages/ci/probes/api/rtnl.uc",
 				"packages/ci/probes/api/rtnl_parity.uc",
-				"packages/ci/probes/api/rtnl_sets.uc"
+				"packages/ci/probes/api/rtnl_sets.uc",
+				"packages/ci/probes/wanbind/rule_names.uc"
 			],
 			"how": "binding, facade",
 			"proseOnly": false,
@@ -6047,7 +6049,8 @@
 				"packages/ci/probes/view/wanbind_ubus.uc",
 				"packages/ci/probes/wanbind/ctl_prepare.uc",
 				"packages/ci/probes/wanbind/ctl_router.uc",
-				"packages/ci/probes/wanbind/ctl_tables.uc"
+				"packages/ci/probes/wanbind/ctl_tables.uc",
+				"packages/ci/probes/wanbind/rule_names.uc"
 			],
 			"how": "binding, named import",
 			"proseOnly": false,
@@ -6404,6 +6407,63 @@
 			"facadeOnly": false
 		},
 		{
+			"module": "bm.lib.pattern",
+			"name": "force",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-pattern.uc"
+			],
+			"how": "named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.pattern",
+			"name": "matchText",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/agent/ctl_stash.uc",
+				"packages/ci/probes/lib-pattern.uc"
+			],
+			"how": "named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.pattern",
+			"name": "replaceText",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-pattern.uc"
+			],
+			"how": "named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
+			"module": "bm.lib.pattern",
+			"name": "splitText",
+			"kind": "function",
+			"callable": true,
+			"covered": true,
+			"probes": [
+				"packages/ci/probes/lib-pattern.uc"
+			],
+			"how": "named import",
+			"proseOnly": false,
+			"nameOnly": false,
+			"facadeOnly": false
+		},
+		{
 			"module": "bm.lib.selftest_list",
 			"name": "READS",
 			"kind": "array",
@@ -6625,6 +6685,7 @@
 			"callable": true,
 			"covered": true,
 			"probes": [
+				"packages/ci/probes/lib-pattern.uc",
 				"packages/ci/probes/lib-values.uc",
 				"packages/ci/probes/name-resolution.uc"
 			],

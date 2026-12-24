@@ -65,6 +65,7 @@
 // covers a WAN, and two spellings of it is how an instance handed out an empty
 // pool on a router where every WAN was up.
 import * as naming from 'bm.model.pool_naming';
+import { matchText as match } from 'bm.lib.pattern';
 
 // Interfaces that can carry a client. Anything else on the carrier - a bridge
 // member, a relay, an unmanaged device - is not a WAN and is left alone.

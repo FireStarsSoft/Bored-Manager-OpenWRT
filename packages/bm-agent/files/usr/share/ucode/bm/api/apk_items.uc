@@ -49,6 +49,7 @@
 
 import { refusal } from 'bm.lib.errors';
 import { err } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 // §4.19's item shape, and the length `bm.api.shell_argv`'s `WORD` will accept
 // (1 leading character plus 120).

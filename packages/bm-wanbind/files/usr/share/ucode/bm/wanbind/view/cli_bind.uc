@@ -26,6 +26,7 @@
 // `cli_print.printPage` adds under the table.
 
 import { normalizeMac } from 'bm.lib.mac';
+import { matchText as match, replaceText as replace } from 'bm.lib.pattern';
 import { asJson, errors, printFindings, printPage } from 'bm.wanbind.view.cli_print';
 
 /**

@@ -820,11 +820,11 @@ export function rules4() {
 		 * unnumbered entries carry no source and no destination, so both come
 		 * back here with `cidr` and `dst` empty. "No selector" means those two
 		 * and not "nothing readable": netifd's rule carries FRA_IFNAME
-		 * (`netifd-src/system-linux.c:3653-3654`), which the module answers
-		 * under `iif` (`rtnl.c:1200`) and `allRules()` keeps - so a caller who
-		 * needs to tell the kernel's own bare rules from netifd's reads `iif`.
-		 * §4.8/§4.9 say that rule has no readable selector over ucode rtnl;
-		 * that is a design defect, reported rather than followed.
+		 * (`netifd-src/system-linux.c:3653-3654`), and `allRules()` keeps it as
+		 * `iif` when the module returns it. The module OpenWrt 25.12 ships does
+		 * not (`rtnl.c:1200` reads the name as an index), so there a caller who
+		 * needs to tell the kernel's own bare rules from netifd's reads the
+		 * priority and the table, never `iif`.
 		 * A pass that flushed a band by
 		 * priority and then reported "no rule at pref N" would be wrong about
 		 * exactly those, and a pass that wrote one at a priority already

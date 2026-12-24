@@ -46,7 +46,7 @@ That lexer decides `/` by the last significant character before it and does not
 re-enter `${...}` inside a template, so it has blind spots; the two-count check is
 what keeps them from being silent.
 
-**It does not reprint the headers.** 351 of the 1345 headers carry something this
+**It does not reprint the headers.** 352 of the 1350 headers carry something this
 generator reads as a citation - almost always a `file:line`, occasionally an anchor -
 written in a shorthand that means something to a reader of
 that file and nothing to `scripts/check-docs.mjs` - a bare vendored-source basename,
@@ -68,11 +68,11 @@ the wrong file.
 | layer | files | exports | with a header | without |
 | --- | ---: | ---: | ---: | ---: |
 | `bm.api` | 45 | 363 | 326 | 37 |
-| `bm.lib` | 12 | 55 | 55 | 0 |
+| `bm.lib` | 13 | 59 | 59 | 0 |
 | `bm.model` | 7 | 55 | 55 | 0 |
 | `bm.agent.model` | 13 | 128 | 128 | 0 |
 | `bm.ctl` | 3 | 12 | 12 | 0 |
-| `bm.pppoe.model` | 9 | 58 | 58 | 0 |
+| `bm.pppoe.model` | 9 | 59 | 59 | 0 |
 | `bm.wanbind.model` | 21 | 169 | 167 | 2 |
 | `bm.agent.ctl` | 19 | 113 | 113 | 0 |
 | `bm.agent.view` | 7 | 29 | 28 | 1 |
@@ -83,12 +83,12 @@ the wrong file.
 | `bm.wanbind.ctl` | 34 | 269 | 249 | 20 |
 | `bm.wanbind.view` | 10 | 39 | 38 | 1 |
 | `bm.wanbind.runtime` | 2 | 2 | 2 | 0 |
-| **total** | **207** | **1407** | **1345** | **62** |
+| **total** | **208** | **1412** | **1350** | **62** |
 
-The generator's plain-regex pass over the same lines found 1407 export lines and
-the lexer classified 1407 of them as code. The two agree, so no export was lost to a misread string or comment.
+The generator's plain-regex pass over the same lines found 1412 export lines and
+the lexer classified 1412 of them as code. The two agree, so no export was lost to a misread string or comment.
 
-Summaries: 1234 reprinted, 111 withheld (57 too long, 52 citation, 2 pipe).
+Summaries: 1239 reprinted, 111 withheld (57 too long, 52 citation, 2 pipe).
 
 ## Exports with no header
 
@@ -111,14 +111,14 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:99-100` | The waiter `bm/api/apk_run.uc` uses for the lock retry, injected in one call so a caller never has to know the file is split. |
-| `add` | function | `(items, options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:132-151` | `{code, out, lockedRetry, optionRejected}`, or null when nothing was asked. |
-| `addFiles` | function | `(paths, options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:195-228` | `apk add --allow-untrusted <path>...` for archives already on this router. |
-| `update` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:252-253` | `apk update` - the index refresh, same envelope, same lock retry. |
-| `del` | function | `(items, options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:261-262` | `apk del <name>...`, same envelope. |
-| `installed` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:301-322` | Is this package installed? true, false, or null. |
-| `freeKb` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:357-360` | §4.19's `freeKb({fresh})`, from `bm/api/apk_space.uc` - the `df -k /overlay` then `/` reading with its 60 s cache. |
-| `architecture` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:365` | Exact apk architecture, or null on a failed, empty or malformed read. |
+| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:100-101` | The waiter `bm/api/apk_run.uc` uses for the lock retry, injected in one call so a caller never has to know the file is split. |
+| `add` | function | `(items, options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:133-152` | `{code, out, lockedRetry, optionRejected}`, or null when nothing was asked. |
+| `addFiles` | function | `(paths, options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:196-229` | `apk add --allow-untrusted <path>...` for archives already on this router. |
+| `update` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:253-254` | `apk update` - the index refresh, same envelope, same lock retry. |
+| `del` | function | `(items, options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:262-263` | `apk del <name>...`, same envelope. |
+| `installed` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:302-323` | Is this package installed? true, false, or null. |
+| `freeKb` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:358-361` | §4.19's `freeKb({fresh})`, from `bm/api/apk_space.uc` - the `df -k /overlay` then `/` reading with its 60 s cache. |
+| `architecture` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc:366` | Exact apk architecture, or null on a failed, empty or malformed read. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/apk_items.uc`
 
@@ -126,9 +126,9 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `refuse` | function | `(what, why)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_items.uc:99-109` | One refusal, said once, in the shape every function in `bm.api.apk` answers with. |
-| `validated` | function | `(what, items)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_items.uc:116-144` | Every item a package name, checked before an argv exists (§4.19). |
-| `validatedFiles` | function | `(what, items)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_items.uc:161-176` | Every item an absolute path to an `.apk` on this router, checked before an argv exists - the second door, for the operand kind `validated` above refuses. |
+| `refuse` | function | `(what, why)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_items.uc:100-110` | One refusal, said once, in the shape every function in `bm.api.apk` answers with. |
+| `validated` | function | `(what, items)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_items.uc:117-145` | Every item a package name, checked before an argv exists (§4.19). |
+| `validatedFiles` | function | `(what, items)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_items.uc:162-177` | Every item an absolute path to an `.apk` on this router, checked before an argv exists - the second door, for the operand kind `validated` above refuses. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc`
 
@@ -136,10 +136,10 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc:102-111` | The `wait(ms)` a probe injects, so a check does not spend three real seconds proving that it waited three seconds. |
-| `attempt` | function | `(args, timeoutMs)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc:140-170` | _see header_ |
-| `envelope` | function | `(result, optionRejected)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc:220-254` | `attempt()`'s answer as §4.19's four-key envelope - `{code, out, lockedRetry, optionRejected}` - or null for the answer that was never given. |
-| `rejectedTheOption` | function | `(result)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc:270-281` | Did apk refuse an option it has never heard of? |
+| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc:103-112` | The `wait(ms)` a probe injects, so a check does not spend three real seconds proving that it waited three seconds. |
+| `attempt` | function | `(args, timeoutMs)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc:141-171` | _see header_ |
+| `envelope` | function | `(result, optionRejected)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc:221-255` | `attempt()`'s answer as §4.19's four-key envelope - `{code, out, lockedRetry, optionRejected}` - or null for the answer that was never given. |
+| `rejectedTheOption` | function | `(result)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc:271-282` | Did apk refuse an option it has never heard of? |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/apk_space.uc`
 
@@ -147,7 +147,7 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `freeKb` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_space.uc:210-230` | Free KiB on the mount the installer writes to, or null. |
+| `freeKb` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/api/apk_space.uc:211-231` | Free KiB on the mount the installer writes to, or null. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc`
 
@@ -155,19 +155,19 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `FEATURES_DIR` | const | = `'/usr/share/bm/features'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:68-93` | Where every OTHER Bored Manager package declares itself, one JSON file each. |
-| `KEYS_DIR` | const | = `'/usr/share/bm/keys'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:96-117` | _see header_ |
-| `MIGRATIONS_DIR` | const | = `'/usr/share/bm/migrations'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:120-138` | _see header_ |
-| `CONTRACT_DIR` | const | = `'/usr/share/bm/contract'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:141-157` | One generated JSON per ubus object - `bm.agent`, `bm.pppoe` and `bm.wanbind` today - which `contract()` below opens by name. |
-| `SNAPSHOTS_DIR` | const | = `'/etc/bm/snapshots'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:160-180` | _see header_ |
-| `PACKAGES_DIR` | const | = `'/etc/bm/packages'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:183-203` | The `.apk` archives themselves, in the three subdirectories `stashDirs()` names below. |
-| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:221-262` | The one seam this file admits, and the reason a whole shape of `agent/ctl/migrate.uc`'s `run()` had no assertion at all until O91. |
-| `features` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:342-366` | What every installed feature says about itself, or `null` if the directory would not list. |
-| `featuresRead` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:373-403` | The same read, complete: `{entries, skipped}` - or `null` for the directory that would not open. |
-| `keys` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:408-422` | Every signing key on this router, as full paths, sorted - or `null` if the directory would not list. |
-| `migrations` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:442-500` | The migration chain as it sits on disk: `[{path, from, to, describe, apply}]`, ordered - or `null` if the directory would not list. |
-| `contract` | function | `(object)` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:554-566` | The generated contract for one ubus object - see the header for who writes that directory and what stops anything else from doing so. |
-| `stashDirs` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:577-585` | The three package directories an update moves archives between. |
+| `FEATURES_DIR` | const | = `'/usr/share/bm/features'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:69-94` | Where every OTHER Bored Manager package declares itself, one JSON file each. |
+| `KEYS_DIR` | const | = `'/usr/share/bm/keys'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:97-118` | _see header_ |
+| `MIGRATIONS_DIR` | const | = `'/usr/share/bm/migrations'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:121-139` | _see header_ |
+| `CONTRACT_DIR` | const | = `'/usr/share/bm/contract'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:142-158` | One generated JSON per ubus object - `bm.agent`, `bm.pppoe` and `bm.wanbind` today - which `contract()` below opens by name. |
+| `SNAPSHOTS_DIR` | const | = `'/etc/bm/snapshots'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:161-181` | _see header_ |
+| `PACKAGES_DIR` | const | = `'/etc/bm/packages'` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:184-204` | The `.apk` archives themselves, in the three subdirectories `stashDirs()` names below. |
+| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:222-263` | The one seam this file admits, and the reason a whole shape of `agent/ctl/migrate.uc`'s `run()` had no assertion at all until O91. |
+| `features` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:343-367` | What every installed feature says about itself, or `null` if the directory would not list. |
+| `featuresRead` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:374-404` | The same read, complete: `{entries, skipped}` - or `null` for the directory that would not open. |
+| `keys` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:409-423` | Every signing key on this router, as full paths, sorted - or `null` if the directory would not list. |
+| `migrations` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:443-501` | The migration chain as it sits on disk: `[{path, from, to, describe, apply}]`, ordered - or `null` if the directory would not list. |
+| `contract` | function | `(object)` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:555-567` | The generated contract for one ubus object - see the header for who writes that directory and what stops anything else from doing so. |
+| `stashDirs` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/bm_tree.uc:578-586` | The three package directories an update moves archives between. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/board.uc`
 
@@ -175,11 +175,11 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `board` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/board.uc:250-264` | _see header_ |
-| `info` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/board.uc:269-292` | _see header_ |
-| `release` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/board.uc:351-386` | _see header_ |
-| `boardJson` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/board.uc:428-445` | `{model, json}` or null: what this router calls itself, and the file that describes its ports. |
-| `uid` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/board.uc:462-501` | The uid this process runs as, from a fork: an int, `null`, or the one REFUSAL this file can answer. |
+| `board` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/board.uc:251-265` | _see header_ |
+| `info` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/board.uc:270-293` | _see header_ |
+| `release` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/board.uc:352-387` | _see header_ |
+| `boardJson` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/board.uc:429-446` | `{model, json}` or null: what this router calls itself, and the file that describes its ports. |
+| `uid` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/board.uc:463-502` | The uid this process runs as, from a fork: an int, `null`, or the one REFUSAL this file can answer. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc`
 
@@ -187,14 +187,14 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `DEFAULT_LEASE_FILE` | const | = `'/tmp/dhcp.leases'` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:234` | _see header_ |
-| `LEASE_DEFAULT` | const | = `150` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:237-239` | _see header_ |
-| `leaseFile` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:374-398` | Where dnsmasq is writing leases. |
-| `leaseLimits` | function | `(lan)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:442-478` | `{dhcpleasemax, perLan}` plus, for each, whether the number is dnsmasq's own default rather than something a person wrote. |
-| `raiseLimits` | function | `(lan, wanted)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:583-607` | Raise both ceilings to `wanted` and restart dnsmasq. |
-| `leases` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:707-715` | Every lease dnsmasq has written, newest wins per MAC - or null. |
-| `leaseEvent` | function | `(args)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:720-721` | One hook call, normalised, or null. |
-| `hookArmed` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:810-841` | Whether dnsmasq is actually calling the lease hook. |
+| `DEFAULT_LEASE_FILE` | const | = `'/tmp/dhcp.leases'` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:235` | _see header_ |
+| `LEASE_DEFAULT` | const | = `150` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:238-240` | _see header_ |
+| `leaseFile` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:375-399` | Where dnsmasq is writing leases. |
+| `leaseLimits` | function | `(lan)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:443-479` | `{dhcpleasemax, perLan}` plus, for each, whether the number is dnsmasq's own default rather than something a person wrote. |
+| `raiseLimits` | function | `(lan, wanted)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:584-608` | Raise both ceilings to `wanted` and restart dnsmasq. |
+| `leases` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:708-716` | Every lease dnsmasq has written, newest wins per MAC - or null. |
+| `leaseEvent` | function | `(args)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:721-722` | One hook call, normalised, or null. |
+| `hookArmed` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq.uc:811-842` | Whether dnsmasq is actually calling the lease hook. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc`
 
@@ -202,9 +202,9 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `fromFile` | function | `(path)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc:234-258` | Every lease in `path`, newest wins per MAC - or null. |
-| `leaseEvent` | function | `(args)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc:300-313` | One hook call, normalised, or null. |
-| `fromFiles` | function | `(paths)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc:333-336` | Read distinct paths in configuration order, retaining the single-file native handle. |
+| `fromFile` | function | `(path)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc:235-259` | Every lease in `path`, newest wins per MAC - or null. |
+| `leaseEvent` | function | `(args)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc:301-314` | One hook call, normalised, or null. |
+| `fromFiles` | function | `(paths)` | `packages/bm-agent/files/usr/share/ucode/bm/api/dnsmasq_leases.uc:334-337` | Read distinct paths in configuration order, retaining the single-file native handle. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc`
 
@@ -224,10 +224,10 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fast_stack.uc:70-72` | Replace only the snapshot provider for controlled tests; null restores real file/package reads. |
-| `report` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/fast_stack.uc:83-85` | Compatibility and the process identity that produced it. |
-| `refresh` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/fast_stack.uc:98-100` | Clear the startup snapshot after an explicit reload, including mapped-file checks. |
-| `nativeMapped` | function | `(expectedHash)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fast_stack.uc:103-105` | After require(), confirm the native file actually mapped at the expected path. |
+| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fast_stack.uc:71-73` | Replace only the snapshot provider for controlled tests; null restores real file/package reads. |
+| `report` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/fast_stack.uc:84-86` | Compatibility and the process identity that produced it. |
+| `refresh` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/fast_stack.uc:99-101` | Clear the startup snapshot after an explicit reload, including mapped-file checks. |
+| `nativeMapped` | function | `(expectedHash)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fast_stack.uc:104-106` | After require(), confirm the native file actually mapped at the expected path. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc`
 
@@ -235,11 +235,11 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc:178-186` | The digest module a probe injects, since the pinned check build has none. |
-| `caBundlePresent` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc:200-202` | Can this router verify an HTTPS certificate at all? |
-| `downloader` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc:207-214` | _see header_ |
-| `download` | function | `(url, dest, ms)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc:224-256` | `<tool> -q -O <dest> <url>`, bounded by `ms`. |
-| `sha256File` | function | `(path)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc:335-357` | The SHA-256 of a file on disk, lowercase hex - or a REFUSAL for a path this layer will not take, or `null` for a digest that did not answer. |
+| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc:179-187` | The digest module a probe injects, since the pinned check build has none. |
+| `caBundlePresent` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc:201-203` | Can this router verify an HTTPS certificate at all? |
+| `downloader` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc:208-215` | _see header_ |
+| `download` | function | `(url, dest, ms)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc:225-257` | `<tool> -q -O <dest> <url>`, bounded by `ms`. |
+| `sha256File` | function | `(path)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc:336-358` | The SHA-256 of a file on disk, lowercase hex - or a REFUSAL for a path this layer will not take, or `null` for a digest that did not answer. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc`
 
@@ -247,15 +247,15 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `zones` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:375-393` | Every `config zone`, in file order, as fw4 reads them. |
-| `zoneOf` | function | `(iface, list)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:417-467` | Which zone is this interface in? |
-| `lanZone` | function | `(list)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:498-515` | The zone LAN clients sit in: the first zone holding the `lan` network, or `null`, or a refusal - `zoneOf`'s three answers, for the same reasons. |
-| `state` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:533-542` | _see header_ |
-| `ensureZone` | function | `(name, shape)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:601-616` | The zone exists and carries this shape. |
-| `setZoneList` | function | `(name, option, values)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:664-680` | One of a zone's two list options, whole. |
-| `removeZone` | function | `(name, owned)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:725-751` | Delete a zone, unless somebody else is in it. |
-| `loaded` | function | `(opts)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:805-818` | Is fw4's table on the router right now? |
-| `commit` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:854` | `/etc/config/firewall`, saved deltas and all, into the file. |
+| `zones` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:376-394` | Every `config zone`, in file order, as fw4 reads them. |
+| `zoneOf` | function | `(iface, list)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:418-468` | Which zone is this interface in? |
+| `lanZone` | function | `(list)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:499-516` | The zone LAN clients sit in: the first zone holding the `lan` network, or `null`, or a refusal - `zoneOf`'s three answers, for the same reasons. |
+| `state` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:534-543` | _see header_ |
+| `ensureZone` | function | `(name, shape)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:602-617` | The zone exists and carries this shape. |
+| `setZoneList` | function | `(name, option, values)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:665-681` | One of a zone's two list options, whole. |
+| `removeZone` | function | `(name, owned)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:726-752` | Delete a zone, unless somebody else is in it. |
+| `loaded` | function | `(opts)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:806-819` | Is fw4's table on the router right now? |
+| `commit` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall.uc:855` | `/etc/config/firewall`, saved deltas and all, into the file. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_forwardings.uc`
 
@@ -278,12 +278,12 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `fw4Bool` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:52-61` | _see header_ |
-| `fw4Family` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:75-88` | _see header_ |
-| `fw4List` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:105-113` | _see header_ |
-| `fw4Invert` | function | `(entry)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:133-140` | _see header_ |
-| `fw4Device` | function | `(entry)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:154-179` | _see header_ |
-| `fw4Matches` | function | `(one, device)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:198-206` | Does this pattern claim this device? |
+| `fw4Bool` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:53-62` | _see header_ |
+| `fw4Family` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:76-89` | _see header_ |
+| `fw4List` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:106-114` | _see header_ |
+| `fw4Invert` | function | `(entry)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:134-141` | _see header_ |
+| `fw4Device` | function | `(entry)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:155-180` | _see header_ |
+| `fw4Matches` | function | `(one, device)` | `packages/bm-agent/files/usr/share/ucode/bm/api/firewall_fw4.uc:199-207` | Does this pattern claim this device? |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/fs.uc`
 
@@ -319,10 +319,10 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc:91-96` | The seam a probe injects the fake through; `api/fs.attach` forwards here. |
-| `mkdtemp` | function | `(prefix)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc:110-148` | A directory nobody else could have prepared - or a refusal, or null, and which of the two says what a caller should do next. |
-| `rmdirTree` | function | `(path, maxDepth)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc:217-247` | A tree of ours, removed - `true`; a refusal for a root this package may not touch; `false` for a tree that was not there or one that would not go. |
-| `takePayload` | function | `(path)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc:283-325` | Read a spec out of a 0600 root-owned file in `/tmp`, and delete the file. |
+| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc:92-97` | The seam a probe injects the fake through; `api/fs.attach` forwards here. |
+| `mkdtemp` | function | `(prefix)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc:111-149` | A directory nobody else could have prepared - or a refusal, or null, and which of the two says what a caller should do next. |
+| `rmdirTree` | function | `(path, maxDepth)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc:218-248` | A tree of ours, removed - `true`; a refusal for a root this package may not touch; `false` for a tree that was not there or one that would not go. |
+| `takePayload` | function | `(path)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc:284-326` | Read a spec out of a 0600 root-owned file in `/tmp`, and delete the file. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc`
 
@@ -330,14 +330,14 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:87-92` | The seam a probe injects the fake through; `api/fs.attach` forwards here. |
-| `mkdirp` | function | `(path, mode)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:106-124` | Every missing component, created at `mode` (0700 by default). |
-| `unlink` | function | `(path)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:159-207` | `true` when the file is gone because this call removed it; `false` when it was not there or would not go; a refusal for a path that is not a string. |
-| `chmod` | function | `(path, mode)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:216-274` | The mode of a path that is already where it belongs. |
-| `writeAtomic` | function | `(path, text, mode)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:299-338` | A temporary file that replaces its target, or a refusal saying why. |
-| `rename` | function | `(from, to)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:383-437` | Move a path to another path on the SAME filesystem. |
-| `writeJson` | function | `(path, value, mode)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:475-477` | The same, rendered. |
-| `copy` | function | `(src, dst, mode)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:482-508` | `cp` retired: read the whole file, write it back atomically at `mode`. |
+| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:88-93` | The seam a probe injects the fake through; `api/fs.attach` forwards here. |
+| `mkdirp` | function | `(path, mode)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:107-125` | Every missing component, created at `mode` (0700 by default). |
+| `unlink` | function | `(path)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:160-208` | `true` when the file is gone because this call removed it; `false` when it was not there or would not go; a refusal for a path that is not a string. |
+| `chmod` | function | `(path, mode)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:217-275` | The mode of a path that is already where it belongs. |
+| `writeAtomic` | function | `(path, text, mode)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:300-339` | A temporary file that replaces its target, or a refusal saying why. |
+| `rename` | function | `(from, to)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:384-438` | Move a path to another path on the SAME filesystem. |
+| `writeJson` | function | `(path, value, mode)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:476-478` | The same, rendered. |
+| `copy` | function | `(src, dst, mode)` | `packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc:483-509` | `cp` retired: read the whole file, write it back atomically at `mode`. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/guard.uc`
 
@@ -353,7 +353,7 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `tail` | function | `(count, pattern)` | `packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc:220-271` | The last `count` lines of the router's log, oldest first: a `string[]`, a REFUSAL, or `null`. |
+| `tail` | function | `(count, pattern)` | `packages/bm-agent/files/usr/share/ucode/bm/api/logread.uc:221-272` | The last `count` lines of the router's log, oldest first: a `string[]`, a REFUSAL, or `null`. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/loop.uc`
 
@@ -380,22 +380,22 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `busUsable` | function | `(candidate)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:327` | Whether this could be the bus. |
-| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:359-360` | §4's fourth convention. |
-| `dumpMax` | function | `(override)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:376-399` | The operational ceiling, in three sources tried in this order: the number the CALLER handed over, then `bm_agent.main.dump_max`, then the code default. |
-| `normalise` | function | `(entry, name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:566-581` | The field list at the top of this file, as one flat object. |
-| `dump` | function | `(opts)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:703-704` | The capped, normalized aggregate interface inventory. |
-| `dumpAsync` | function | `(opts, cb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:713-715` | The identical capped dump/normalisation, leaving ubus/uloop dispatch alive. |
-| `status` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:728-753` | One interface, off its own object - and THE READ-BACK AFTER `reload()`. |
-| `up` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:810-845` | _see header_ |
-| `down` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:848-880` | _see header_ |
-| `reload` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:883-885` | _see header_ |
-| `reloadAsync` | function | `(cb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:898-902` | _see header_ |
-| `subscribe` | function | `(cb, onRemove)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:913-937` | The only netifd event source. |
-| `devices` | function | `(names)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:1016-1018` | With names, read only those devices: no aggregate reply at any router size. |
-| `audit` | function | `(names, budget)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:1075-1127` | The sweep. |
-| `stats` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:1255` | What this file has done, for `selftest` and for a probe. |
-| `resetStats` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:1260` | Between blocks of a probe. |
+| `busUsable` | function | `(candidate)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:328` | Whether this could be the bus. |
+| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:360-361` | §4's fourth convention. |
+| `dumpMax` | function | `(override)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:377-400` | The operational ceiling, in three sources tried in this order: the number the CALLER handed over, then `bm_agent.main.dump_max`, then the code default. |
+| `normalise` | function | `(entry, name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:567-582` | The field list at the top of this file, as one flat object. |
+| `dump` | function | `(opts)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:704-705` | The capped, normalized aggregate interface inventory. |
+| `dumpAsync` | function | `(opts, cb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:714-716` | The identical capped dump/normalisation, leaving ubus/uloop dispatch alive. |
+| `status` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:729-754` | One interface, off its own object - and THE READ-BACK AFTER `reload()`. |
+| `up` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:811-846` | _see header_ |
+| `down` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:849-881` | _see header_ |
+| `reload` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:884-886` | _see header_ |
+| `reloadAsync` | function | `(cb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:899-903` | _see header_ |
+| `subscribe` | function | `(cb, onRemove)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:914-938` | The only netifd event source. |
+| `devices` | function | `(names)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:1017-1019` | With names, read only those devices: no aggregate reply at any router size. |
+| `audit` | function | `(names, budget)` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:1076-1128` | The sweep. |
+| `stats` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:1256` | What this file has done, for `selftest` and for a probe. |
+| `resetStats` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc:1261` | Between blocks of a probe. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc`
 
@@ -403,18 +403,18 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `meminfo` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:325-338` | `{totalKb, freeKb, availableKb, swapKb, estimated}` or null. |
-| `cpuinfo` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:385-402` | `{count, model}` or null - `/proc/cpuinfo` read once for both. |
-| `cpusOnline` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:414-419` | How many CPUs are online, or null - `/sys/devices/system/cpu/online` is a comma-separated range list (`0-3`, `0`, `0,2-3`) and says exactly what is running, which a `processor` count does not. |
-| `cpus` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:447-466` | _see header_ |
-| `loadavg` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:478-488` | `{load1, load5, load15}` or null. |
-| `osrelease` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:507-508` | _see header_ |
-| `modulesLoaded` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:520-547` | `{name: true}` for every loadable module currently loaded, or null. |
-| `netdev` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:566-605` | `{iface: {rx, tx, rxPackets, txPackets}}` or null - `/proc/net/dev` in ONE read, whatever the number of interfaces. |
-| `links` | function | `(handle)` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:650-668` | `LinkSet {count(), get(name), sumByPrefix(prefixes), names(offset, limit)}` over `/proc/net/dev`, or null when that file could not be read. |
-| `uid` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:681-693` | The uid this process runs as, from `/proc/self/status`, or null. |
-| `selfRss` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:705-718` | This process's resident set size in kilobytes, or null. |
-| `processRunning` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:730-774` | Whether a process of this name is running: `true`, `false`, a REFUSAL, or `null`. |
+| `meminfo` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:326-339` | `{totalKb, freeKb, availableKb, swapKb, estimated}` or null. |
+| `cpuinfo` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:386-403` | `{count, model}` or null - `/proc/cpuinfo` read once for both. |
+| `cpusOnline` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:415-420` | How many CPUs are online, or null - `/sys/devices/system/cpu/online` is a comma-separated range list (`0-3`, `0`, `0,2-3`) and says exactly what is running, which a `processor` count does not. |
+| `cpus` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:448-467` | _see header_ |
+| `loadavg` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:479-489` | `{load1, load5, load15}` or null. |
+| `osrelease` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:508-509` | _see header_ |
+| `modulesLoaded` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:521-548` | `{name: true}` for every loadable module currently loaded, or null. |
+| `netdev` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:567-606` | `{iface: {rx, tx, rxPackets, txPackets}}` or null - `/proc/net/dev` in ONE read, whatever the number of interfaces. |
+| `links` | function | `(handle)` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:651-669` | `LinkSet {count(), get(name), sumByPrefix(prefixes), names(offset, limit)}` over `/proc/net/dev`, or null when that file could not be read. |
+| `uid` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:682-694` | The uid this process runs as, from `/proc/self/status`, or null. |
+| `selfRss` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:706-719` | This process's resident set size in kilobytes, or null. |
+| `processRunning` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc:731-775` | Whether a process of this name is running: `true`, `false`, a REFUSAL, or `null`. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/proc_links.uc`
 
@@ -431,15 +431,15 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `busUsable` | function | `(candidate)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:207-208` | Whether this could be the bus: `api/ubus`'s `call` and `subscribe`. |
-| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:217-228` | §4 convention 4. |
-| `service` | function | `(name, verb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:273-280` | `/etc/init.d/<name> <verb>`, for a pair the table above allows. |
-| `serviceAsync` | function | `(name, verb, cb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:310-317` | The same one external call, without blocking the daemon's ubus/uloop. |
-| `running` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:375-408` | Is any instance of this service running? |
-| `coalescer` | function | `(fn, delayMs)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:453-486` | Fold a burst of requests into one run, on `api/loop`'s timers. |
-| `deferRestart` | function | `(service, sec)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:572-599` | _see header_ |
-| `onServiceEvent` | function | `(cb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:713-723` | Tell me when procd stops, respawns or gives up on an instance, or when somebody announces a config change - `cb(type, data)`. |
-| `forgetHandlers` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:755-758` | Forget every handler - what a probe needs between blocks. |
+| `busUsable` | function | `(candidate)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:208-209` | Whether this could be the bus: `api/ubus`'s `call` and `subscribe`. |
+| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:218-229` | §4 convention 4. |
+| `service` | function | `(name, verb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:274-281` | `/etc/init.d/<name> <verb>`, for a pair the table above allows. |
+| `serviceAsync` | function | `(name, verb, cb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:311-318` | The same one external call, without blocking the daemon's ubus/uloop. |
+| `running` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:376-409` | Is any instance of this service running? |
+| `coalescer` | function | `(fn, delayMs)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:454-487` | Fold a burst of requests into one run, on `api/loop`'s timers. |
+| `deferRestart` | function | `(service, sec)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:573-600` | _see header_ |
+| `onServiceEvent` | function | `(cb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:714-724` | Tell me when procd stops, respawns or gives up on an instance, or when somebody announces a config change - `cb(type, data)`. |
+| `forgetHandlers` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/procd.uc:756-759` | Forget every handler - what a probe needs between blocks. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/rtnl.uc`
 
@@ -540,24 +540,24 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `builderName` | function | `(argv)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:144-153` | The builder that made this argv: its name; `''` when it made it and the argv has been edited since; null when no builder here made it at all. |
-| `commandV` | function | `(binary)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:163-179` | `command -v <binary>`, one operand, output discarded - only the status is read, by `api/shell.available`, which is the only caller there will be. |
-| `initd` | function | `(service, verb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:190-196` | _see header_ |
-| `uciExport` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:211-212` | _see header_ |
-| `uciImport` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:222-224` | _see header_ |
-| `apk` | function | `(args)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:260` | _see header_ |
-| `fetch` | function | `(tool, url, dest)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:266-268` | _see header_ |
-| `usignVerify` | function | `(msg, key, sig)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:290-293` | _see header_ |
-| `df` | function | `(mount)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:307` | _see header_ |
-| `nftTablesInet` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:317-318` | _see header_ |
-| `capacityFacts` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:323-331` | _see header_ |
-| `logTail` | function | `(lines, pattern)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:340-348` | `logread -l <lines> [-e <pattern>]` (§4.18). |
-| `idU` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:367` | `id -u`, the fallback `api/board.uid` uses when the bus is silent (§4.17). |
-| `apkListInstalled` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:372-373` | `apk list --installed <name>` (§4.19), whose answer is verified on the router because apk 3.0.5 keeps a binary ADB database. |
-| `apkArchitecture` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:383` | The apk architecture identifier used in compiled package metadata. |
-| `bmctl` | function | `(args)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:388-389` | _see header_ |
-| `bmwan` | function | `(args)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:394-396` | _see header_ |
-| `deferredRestart` | function | `(service, sec)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:401-412` | _see header_ |
+| `builderName` | function | `(argv)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:145-154` | The builder that made this argv: its name; `''` when it made it and the argv has been edited since; null when no builder here made it at all. |
+| `commandV` | function | `(binary)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:164-180` | `command -v <binary>`, one operand, output discarded - only the status is read, by `api/shell.available`, which is the only caller there will be. |
+| `initd` | function | `(service, verb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:191-197` | _see header_ |
+| `uciExport` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:212-213` | _see header_ |
+| `uciImport` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:223-225` | _see header_ |
+| `apk` | function | `(args)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:261` | _see header_ |
+| `fetch` | function | `(tool, url, dest)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:267-269` | _see header_ |
+| `usignVerify` | function | `(msg, key, sig)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:291-294` | _see header_ |
+| `df` | function | `(mount)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:308` | _see header_ |
+| `nftTablesInet` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:318-319` | _see header_ |
+| `capacityFacts` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:324-332` | _see header_ |
+| `logTail` | function | `(lines, pattern)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:341-349` | `logread -l <lines> [-e <pattern>]` (§4.18). |
+| `idU` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:368` | `id -u`, the fallback `api/board.uid` uses when the bus is silent (§4.17). |
+| `apkListInstalled` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:373-374` | `apk list --installed <name>` (§4.19), whose answer is verified on the router because apk 3.0.5 keeps a binary ADB database. |
+| `apkArchitecture` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:384` | The apk architecture identifier used in compiled package metadata. |
+| `bmctl` | function | `(args)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:389-390` | _see header_ |
+| `bmwan` | function | `(args)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:395-397` | _see header_ |
+| `deferredRestart` | function | `(service, sec)` | `packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc:402-413` | _see header_ |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc`
 
@@ -574,13 +574,13 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `ROOT` | const | = `'/etc/bm'` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:59-93` | Everything this agent decides about itself, under one directory - the header above is why that directory is `/etc/bm` and why it is 0700. |
-| `DIR` | const | = `ROOT + '/state'` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:96-135` | _see header_ |
-| `ensure` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:143-149` | Both directories, at 0700. |
-| `read` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:177-178` | The value; a refusal for a name this module will not take; null for "this router has no usable one" - see the header. |
-| `write` | function | `(name, value)` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:185-208` | The value, written where a power cut cannot leave half of it. |
-| `remove` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:234-244` | `true` when the record is gone because this call removed it, `false` when it was not there or would not go, and a refusal for a name this module will not take - the one answer that is NOT "there was nothing to remove". |
-| `list` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:251-273` | Every state name on this router, sorted - or `null` for a directory that would not list. |
+| `ROOT` | const | = `'/etc/bm'` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:60-94` | Everything this agent decides about itself, under one directory - the header above is why that directory is `/etc/bm` and why it is 0700. |
+| `DIR` | const | = `ROOT + '/state'` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:97-136` | _see header_ |
+| `ensure` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:144-150` | Both directories, at 0700. |
+| `read` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:178-179` | The value; a refusal for a name this module will not take; null for "this router has no usable one" - see the header. |
+| `write` | function | `(name, value)` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:186-209` | The value, written where a power cut cannot leave half of it. |
+| `remove` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:235-245` | `true` when the record is gone because this call removed it, `false` when it was not there or would not go, and a refusal for a name this module will not take - the one answer that is NOT "there was nothing to remove". |
+| `list` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/state.uc:252-274` | Every state name on this router, sorted - or `null` for a directory that would not list. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc`
 
@@ -588,12 +588,12 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `PERSIST_FILE` | const | = `'/etc/sysctl.d/60-bm-scale.conf'` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:110-119` | Where the drop-in lives, for the one controller allowed to write it. |
-| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:226-236` | The seam a probe injects `packages/ci/fakes/fs.uc` through, for the WRITE only - the reads in this file go through `bm.api.fs`, which a probe attaches the same fake to with its own `attach({fs})`. |
-| `tunables` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:271-281` | The allowlist as data, copied. |
-| `get` | function | `(key)` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:294-313` | One allowlisted value as an int, a REFUSAL for a key this file does not know, or null for a file that would not answer. |
-| `set` | function | `(key, value)` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:355-366` | Write one allowlisted value and read it back through this file's own reader. |
-| `conntrack` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:421-437` | `{max, count}` - the conntrack table's ceiling and how full it is, each an int or null. |
+| `PERSIST_FILE` | const | = `'/etc/sysctl.d/60-bm-scale.conf'` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:111-120` | Where the drop-in lives, for the one controller allowed to write it. |
+| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:227-237` | The seam a probe injects `packages/ci/fakes/fs.uc` through, for the WRITE only - the reads in this file go through `bm.api.fs`, which a probe attaches the same fake to with its own `attach({fs})`. |
+| `tunables` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:272-282` | The allowlist as data, copied. |
+| `get` | function | `(key)` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:295-314` | One allowlisted value as an int, a REFUSAL for a key this file does not know, or null for a file that would not answer. |
+| `set` | function | `(key, value)` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:356-367` | Write one allowlisted value and read it back through this file's own reader. |
+| `conntrack` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc:422-438` | `{max, count}` - the conntrack table's ceiling and how full it is, each an int or null. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/sysfs.uc`
 
@@ -601,8 +601,8 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `netDevices` | function | `(wanted)` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysfs.uc:152-183` | `[{name, device, operstate, address, speed, switchId}]`, or `null` when `/sys/class/net` would not list at all, or `{ok:false, reason:'too-large', known, max}` when it holds more devices than `DEVICE_MAX`. |
-| `moduleLoaded` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysfs.uc:229-267` | Whether a kernel module is loaded: `true`, `false`, a REFUSAL for a name this door will not join onto a path, or `null` for "could not tell". |
+| `netDevices` | function | `(wanted)` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysfs.uc:153-184` | `[{name, device, operstate, address, speed, switchId}]`, or `null` when `/sys/class/net` would not list at all, or `{ok:false, reason:'too-large', known, max}` when it holds more devices than `DEVICE_MAX`. |
+| `moduleLoaded` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/api/sysfs.uc:230-268` | Whether a kernel module is loaded: `true`, `false`, a REFUSAL for a name this door will not join onto a path, or `null` for "could not tell". |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc`
 
@@ -673,9 +673,9 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `commit` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_commit.uc:154-180` | Turn the delta records into a file. |
-| `revert` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_commit.uc:247-256` | Throw this package's delta records away. |
-| `changes` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_commit.uc:289-312` | _see header_ |
+| `commit` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_commit.uc:155-181` | Turn the delta records into a file. |
+| `revert` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_commit.uc:248-257` | Throw this package's delta records away. |
+| `changes` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_commit.uc:290-313` | _see header_ |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc`
 
@@ -683,21 +683,21 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `CONFIG_DIR` | const | = `'/etc/config'` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:77-79` | _see header_ |
-| `OVERRIDE_DIR` | const | = `'/var/run/uci'` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:82-95` | AND THE SECOND DIRECTORY THE CACHE DOES NOT WATCH. |
-| `usable` | function | `(candidate)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:125-128` | Whether this could be the uci module: an object with a `cursor()`. |
-| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:133-135` | The uci module, or the fake. |
-| `nameOk` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:148` | Whether this names a package this file will build a path or a call out of. |
-| `pathOf` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:153-161` | The file the cache watches, or null for a name that may not have one. |
-| `open` | function | `(opts)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:166-186` | A cursor, or `null` - and `null` here is always an ERROR, never an absence, so every road to it is logged. |
-| `readSection` | function | `(pkg, sec)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:211-222` | One section, whole, through a cursor nothing else has touched - §4's third convention spells this "a read-back uses a fresh cursor, never a cached one". |
-| `readOption` | function | `(pkg, sec, opt)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:253-261` | One option. |
-| `readPackage` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:279-290` | _see header_ |
-| `walk` | function | `(pkg, kind, cb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:314-340` | Every section of ONE type, converted and nothing else [K3]. |
-| `sectionOf` | function | `(name, raw, fallbackIndex)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:370-374` | One section record out of what uci handed back: the four bookkeeping keys lifted off `.`, everything else as `options`. |
-| `byIndex` | function | `(a, b)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:392-393` | File order, ascending, with a contested number going to whichever section was reached first - which is what returning 0 for a tie means. |
-| `sectionsOf` | function | `(pkg, kind)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:398-410` | The names of one type's sections, in file order - `[]` when the package loaded and holds none of them, a REFUSAL for an argument `walk` will not take, `null` when uci did not answer. |
-| `sectionsOfType` | function | `(pkg, kind)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:422-440` | One type's sections, converted and NOTHING ELSE [K3] - the read `ctl/status` uses. |
+| `CONFIG_DIR` | const | = `'/etc/config'` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:78-80` | _see header_ |
+| `OVERRIDE_DIR` | const | = `'/var/run/uci'` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:83-96` | AND THE SECOND DIRECTORY THE CACHE DOES NOT WATCH. |
+| `usable` | function | `(candidate)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:126-129` | Whether this could be the uci module: an object with a `cursor()`. |
+| `attach` | function | `(deps)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:134-136` | The uci module, or the fake. |
+| `nameOk` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:149` | Whether this names a package this file will build a path or a call out of. |
+| `pathOf` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:154-162` | The file the cache watches, or null for a name that may not have one. |
+| `open` | function | `(opts)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:167-187` | A cursor, or `null` - and `null` here is always an ERROR, never an absence, so every road to it is logged. |
+| `readSection` | function | `(pkg, sec)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:212-223` | One section, whole, through a cursor nothing else has touched - §4's third convention spells this "a read-back uses a fresh cursor, never a cached one". |
+| `readOption` | function | `(pkg, sec, opt)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:254-262` | One option. |
+| `readPackage` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:280-291` | _see header_ |
+| `walk` | function | `(pkg, kind, cb)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:315-341` | Every section of ONE type, converted and nothing else [K3]. |
+| `sectionOf` | function | `(name, raw, fallbackIndex)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:371-375` | One section record out of what uci handed back: the four bookkeeping keys lifted off `.`, everything else as `options`. |
+| `byIndex` | function | `(a, b)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:393-394` | File order, ascending, with a contested number going to whichever section was reached first - which is what returning 0 for a tie means. |
+| `sectionsOf` | function | `(pkg, kind)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:399-411` | The names of one type's sections, in file order - `[]` when the package loaded and holds none of them, a REFUSAL for an argument `walk` will not take, `null` when uci did not answer. |
+| `sectionsOfType` | function | `(pkg, kind)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc:423-441` | One type's sections, converted and NOTHING ELSE [K3] - the read `ctl/status` uses. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/uci_edit.uc`
 
@@ -770,10 +770,10 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `known` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc:274-283` | Whether this names a package this project reads or writes. |
-| `packages` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc:288-296` | The six names, as a COPY the caller may do anything to. |
-| `exportPackage` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc:436-468` | One package as `uci export` text, a REFUSAL, or null. |
-| `importPackage` | function | `(pkg, text)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc:508-583` | Put one package back, wholesale. |
+| `known` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc:275-284` | Whether this names a package this project reads or writes. |
+| `packages` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc:289-297` | The six names, as a COPY the caller may do anything to. |
+| `exportPackage` | function | `(pkg)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc:437-469` | One package as `uci export` text, a REFUSAL, or null. |
+| `importPackage` | function | `(pkg, text)` | `packages/bm-agent/files/usr/share/ucode/bm/api/uci_text.uc:509-584` | Put one package back, wholesale. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/api/usign.uc`
 
@@ -820,16 +820,16 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `validIp` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:39` | Whether this is an IPv4 address. |
-| `ipToInt` | function | `(addr)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:53` | An IPv4 address as a number, or null. |
-| `intToIp` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:74-76` | And back - `''` for anything that is not one, which is what `rangeCidrs` prints. |
-| `network` | function | `(addr, mask)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:85-88` | `10.0.0.7` + 24 -> `10.0.0.0/24`, or null. |
-| `contains` | function | `(cidr, ip)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:102` | Whether `ip` is inside `cidr`. |
-| `rangeCidrs` | function | `(from, to)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:112-123` | The smallest set of CIDR blocks that covers exactly `from`-`to`. |
-| `inRange` | function | `(from, to, ip)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:163` | Whether `ip` is between `from` and `to`, ends included. |
-| `hostAddress` | function | `(cidr)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:175-178` | The address out of a single-host rule, or null. |
-| `prefixOf` | function | `(cidr)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:185` | The prefix length off `10.0.0.0/24`, or -1. |
-| `bindableIp` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:192-195` | One host's address: an address, and not the two that name nobody. |
+| `validIp` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:40` | Whether this is an IPv4 address. |
+| `ipToInt` | function | `(addr)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:54` | An IPv4 address as a number, or null. |
+| `intToIp` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:75-77` | And back - `''` for anything that is not one, which is what `rangeCidrs` prints. |
+| `network` | function | `(addr, mask)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:86-89` | `10.0.0.7` + 24 -> `10.0.0.0/24`, or null. |
+| `contains` | function | `(cidr, ip)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:103` | Whether `ip` is inside `cidr`. |
+| `rangeCidrs` | function | `(from, to)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:113-124` | The smallest set of CIDR blocks that covers exactly `from`-`to`. |
+| `inRange` | function | `(from, to, ip)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:164` | Whether `ip` is between `from` and `to`, ends included. |
+| `hostAddress` | function | `(cidr)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:176-179` | The address out of a single-host rule, or null. |
+| `prefixOf` | function | `(cidr)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:186` | The prefix length off `10.0.0.0/24`, or -1. |
+| `bindableIp` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc:193-196` | One host's address: an address, and not the two that name nobody. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc`
 
@@ -837,15 +837,15 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `prefix` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:74-81` | Whose lines these are. |
-| `notice` | function | `(message)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:89-130` | The ordinary level - a line any operator is meant to be able to read, written whatever the environment holds. |
-| `err` | function | `(message)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:135-161` | The line for a failure that could not be papered over - the sentence that says why an answer is missing. |
-| `debug` | function | `(message)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:174-198` | The same line as `notice`, on the same stream and with the same prefix, written only when `BM_DEBUG` is set. |
-| `capture` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:204` | Start collecting. |
-| `captured` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:210-214` | Every line collected, in the order it was written. |
-| `find` | function | `(pattern)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:224-231` | The first line matching - the first, not the last - or null, which `says()` reports as a failure. |
-| `count` | function | `(pattern)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:241` | How many lines match. |
-| `release` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:253-254` | Stop collecting and let go of what was collected. |
+| `prefix` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:76-83` | Whose lines these are. |
+| `notice` | function | `(message)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:91-132` | The ordinary level - a line any operator is meant to be able to read, written whatever the environment holds. |
+| `err` | function | `(message)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:137-163` | The line for a failure that could not be papered over - the sentence that says why an answer is missing. |
+| `debug` | function | `(message)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:176-200` | The same line as `notice`, on the same stream and with the same prefix, written only when `BM_DEBUG` is set. |
+| `capture` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:206` | Start collecting. |
+| `captured` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:212-216` | Every line collected, in the order it was written. |
+| `find` | function | `(pattern)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:226-233` | The first line matching - the first, not the last - or null, which `says()` reports as a failure. |
+| `count` | function | `(pattern)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:243` | How many lines match. |
+| `release` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc:255-256` | Stop collecting and let go of what was collected. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc`
 
@@ -853,9 +853,9 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `fnv1a` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc:23-34` | FNV-1a, 32-bit, spelled out because ucode has no crypto and needs none here: this is a spreading function, not a secret. |
-| `normalizeMac` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc:47-63` | The lower-case colon spelling, or '' for anything that is not a MAC. |
-| `bindableMac` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc:73-87` | A device this router may bind: six hex pairs, and not the two that name nobody. |
+| `fnv1a` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc:25-36` | FNV-1a, 32-bit, spelled out because ucode has no crypto and needs none here: this is a spreading function, not a secret. |
+| `normalizeMac` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc:49-65` | The lower-case colon spelling, or '' for anything that is not a MAC. |
+| `bindableMac` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc:75-89` | A device this router may bind: six hex pairs, and not the two that name nobody. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc`
 
@@ -863,10 +863,10 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `releaseOf` | function | `(text)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc:6` | Parse the four release identifiers without executing the release file. |
-| `mappedCurrent` | function | `(maps, path, stat)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc:23-27` | Whether every mapping for a path still identifies the current file. null means the mapping was not observed; deleted/replaced files are false. |
-| `firmwareMatches` | function | `(actual, expected)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc:41` | True only when all firmware identifiers are present and equal. |
-| `assess` | function | `(identity, catalogue, abi)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc:49-52` | Inspect a process identity against an explicit compatibility catalogue. |
+| `releaseOf` | function | `(text)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc:8` | Parse the four release identifiers without executing the release file. |
+| `mappedCurrent` | function | `(maps, path, stat)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc:25-29` | Whether every mapping for a path still identifies the current file. null means the mapping was not observed; deleted/replaced files are false. |
+| `firmwareMatches` | function | `(actual, expected)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc:43` | True only when all firmware identifiers are present and equal. |
+| `assess` | function | `(identity, catalogue, abi)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc:51-54` | Inspect a process identity against an explicit compatibility catalogue. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/lib/pass_totals.uc`
 
@@ -878,6 +878,17 @@ tests it: a text scan cannot tell what a file touches.
 | `create` | function | `(generation)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/pass_totals.uc:7` | Empty bounded counters for one process-local generation. |
 | `record` | function | `(state, started, ended, outcome)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/pass_totals.uc:16` | Account for one attempt with monotonic readings and ok/unread/error outcome. |
 | `snapshot` | function | `(state)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/pass_totals.uc:43` | Copy counters without exposing the live histogram to readers. |
+
+### `packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc`
+
+4 export(s), 4 with a header.
+
+| export | kind | takes / is | header | summary |
+| --- | --- | --- | --- | --- |
+| `force` | function | `(on)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc:40-46` | Switch the correction on or off, or hand in null to ask the engine again. |
+| `matchText` | function | `(text, re)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc:96` | `match(text, re)`, with the pattern read against the whole text. |
+| `replaceText` | function | `(text, re, by, limit)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc:103-109` | `replace(text, re, by, limit)`, likewise. |
+| `splitText` | function | `(text, sep, limit)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc:116` | `split(text, sep, limit)`, likewise. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/lib/selftest_list.uc`
 
@@ -893,7 +904,7 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `quote` | function | `(word)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/shell_quote.uc:21-40` | A single-quoted string in POSIX sh has no escapes at all, so the only thing that can end it is a `'`: the quote is closed, an escaped quote is appended outside it, and a new one is opened. |
+| `quote` | function | `(word)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/shell_quote.uc:23-42` | A single-quoted string in POSIX sh has no escapes at all, so the only thing that can end it is a `'`: the quote is closed, an escaped quote is appended outside it, and a new one is opened. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/lib/size.uc`
 
@@ -919,16 +930,16 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `text` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:34-45` | A string, trimmed, or ''. |
-| `number` | function | `(value, fallback)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:50-62` | A whole number out of whatever arrived, and `fallback` for anything else. |
-| `intOr` | function | `(value, fallback)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:83-92` | An integer that was already an integer, and `fallback` for everything else. |
-| `objectOr` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:97-98` | An object, or an empty one, so a reader never tests before indexing. |
-| `arrayOr` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:103-104` | An array, or an empty one, for the same reason. |
-| `listOf` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:109-134` | A UCI list read back: absent, one string, or an array. |
-| `wordsOf` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:154-169` | A whitespace-split UCI `option` read back: absent, one string, or an array. |
-| `flag` | function | `(value, fallback)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:179-205` | A flag out of whatever arrived, with a real default behind it. |
-| `uciBoolean` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:221-241` | The positive reading: is this option switched **on**. |
-| `uciName` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:251-260` | Whether this names a UCI section the way a section may be named. |
+| `text` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:36-47` | A string, trimmed, or ''. |
+| `number` | function | `(value, fallback)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:52-64` | A whole number out of whatever arrived, and `fallback` for anything else. |
+| `intOr` | function | `(value, fallback)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:85-94` | An integer that was already an integer, and `fallback` for everything else. |
+| `objectOr` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:99-100` | An object, or an empty one, so a reader never tests before indexing. |
+| `arrayOr` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:105-106` | An array, or an empty one, for the same reason. |
+| `listOf` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:111-136` | A UCI list read back: absent, one string, or an array. |
+| `wordsOf` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:156-171` | A whitespace-split UCI `option` read back: absent, one string, or an array. |
+| `flag` | function | `(value, fallback)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:181-207` | A flag out of whatever arrived, with a real default behind it. |
+| `uciBoolean` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:223-243` | The positive reading: is this option switched **on**. |
+| `uciName` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc:253-262` | Whether this names a UCI section the way a section may be named. |
 
 ## `bm.model`
 
@@ -999,19 +1010,19 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `macFor` | function | `(carrierMac, poolId, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:50-61` | The MAC a member dials with when the pool says `mac_mode auto`. |
-| `sectionFor` | function | `(prefix, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:71-72` | Pool prefix + VLAN -> the interface section: `fpt` + 101 -> `fpt101`. |
-| `netdevFor` | function | `(prefix, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:77-78` | The kernel device pppd creates for that section. |
-| `deviceSection` | function | `(poolId, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:83-84` | The `config device` section for a tagged member. |
-| `deviceFor` | function | `(carrier, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:89-90` | What the member dials over: `eth4.101`, or the bare carrier for VLAN 0. |
-| `directDeviceFor` | function | `(carrier, slot)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:95-96` | The macvlan a direct-mode member rides when the pool derives MACs. |
-| `memberDeviceFor` | function | `(one, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:101-109` | What a member dials over, whichever carrier mode the pool runs. |
-| `hostUniqFor` | function | `(base, poolId, slot)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:117-125` | The Host-Uniq a direct-mode member dials with: hex, unique per slot. |
-| `memberSection` | function | `(poolId, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:141-142` | The member record section in bm_pppoe: `<pool>_<vlan>`. |
-| `tableFor` | function | `(tableBase, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:147-148` | Routing table and metric, one per member: base + VLAN. |
-| `vlanOfSection` | function | `(prefix, name)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:153-162` | The VLAN a section name encodes for this prefix, or null when the name is not one of ours. |
-| `memberOf` | function | `(pools, name)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:185-198` | Which pool an interface section belongs to, or null. |
-| `carrierMatches` | function | `(device, carrier)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:225-236` | `eth1` matches `eth1` and every VLAN of it - and every macvlan slot on it. |
+| `macFor` | function | `(carrierMac, poolId, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:51-62` | The MAC a member dials with when the pool says `mac_mode auto`. |
+| `sectionFor` | function | `(prefix, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:72-73` | Pool prefix + VLAN -> the interface section: `fpt` + 101 -> `fpt101`. |
+| `netdevFor` | function | `(prefix, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:78-79` | The kernel device pppd creates for that section. |
+| `deviceSection` | function | `(poolId, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:84-85` | The `config device` section for a tagged member. |
+| `deviceFor` | function | `(carrier, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:90-91` | What the member dials over: `eth4.101`, or the bare carrier for VLAN 0. |
+| `directDeviceFor` | function | `(carrier, slot)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:96-97` | The macvlan a direct-mode member rides when the pool derives MACs. |
+| `memberDeviceFor` | function | `(one, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:102-110` | What a member dials over, whichever carrier mode the pool runs. |
+| `hostUniqFor` | function | `(base, poolId, slot)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:118-126` | The Host-Uniq a direct-mode member dials with: hex, unique per slot. |
+| `memberSection` | function | `(poolId, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:142-143` | The member record section in bm_pppoe: `<pool>_<vlan>`. |
+| `tableFor` | function | `(tableBase, vlan)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:148-149` | Routing table and metric, one per member: base + VLAN. |
+| `vlanOfSection` | function | `(prefix, name)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:154-163` | The VLAN a section name encodes for this prefix, or null when the name is not one of ours. |
+| `memberOf` | function | `(pools, name)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:186-199` | Which pool an interface section belongs to, or null. |
+| `carrierMatches` | function | `(device, carrier)` | `packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc:226-237` | `eth1` matches `eth1` and every VLAN of it - and every macvlan slot on it. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc`
 
@@ -1019,11 +1030,11 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `WAN_LIMIT` | const | = `500` | `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc:7` | Router-wide logical WAN qualification target; warnings only. |
-| `LAN_IP_LIMIT` | const | = `1000` | `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc:9` | Router-wide distinct LAN client IPv4 qualification target; warnings only. |
-| `report` | function | `(input)` | `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc:80-83` | Counts distinct logical WAN names and client IPv4 addresses. |
-| `project` | function | `(input, changes)` | `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc:177` | Replaces complete sections, preserving untouched input objects. |
-| `findings` | function | `(input, changes)` | `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc:193` | The same configured forecast drives every write check. |
+| `WAN_LIMIT` | const | = `500` | `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc:8` | Router-wide logical WAN qualification target; warnings only. |
+| `LAN_IP_LIMIT` | const | = `1000` | `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc:10` | Router-wide distinct LAN client IPv4 qualification target; warnings only. |
+| `report` | function | `(input)` | `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc:81-84` | Counts distinct logical WAN names and client IPv4 addresses. |
+| `project` | function | `(input, changes)` | `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc:178` | Replaces complete sections, preserving untouched input objects. |
+| `findings` | function | `(input, changes)` | `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc:194` | The same configured forecast drives every write check. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc`
 
@@ -1109,21 +1120,21 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `MAX_PUSH_IFACES` | const | = `64` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:34-41` | The most interface rows one payload carries. |
-| `MAX_OVERVIEW_BYTES` | const | = `10240` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:44-56` | The per-tick byte budget the row list is trimmed down to. |
-| `SERIES_MAX` | const | = `60` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:59` | How many points the series ring holds: five minutes at a five-second tick. |
-| `uptimeLabel` | function | `(secondsRaw)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:62` | Seconds as the shortest label that still says what a person needs. |
-| `memPercent` | function | `(total, free)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:97-103` | Whole percent of RAM in use; 0 on a router that reported no total. |
-| `startedAtFrom` | function | `(sampleT, uptimeSec)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:126-134` | When a thing that has been up for `uptimeSec` started, on the caller's clock. |
-| `stateOf` | function | `(iface)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:141` | One of `up`, `dialing`, `error`, `stopped` for one interface. |
-| `isPoolIface` | function | `(pools, iface)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:157-167` | Whether this interface is a session one of `pools` dialled. |
-| `rateOf` | function | `(rates, iface)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:182` | The counters for one interface, by whichever of its three names has them. |
-| `overviewIface` | function | `(iface, rate, sampleT)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:195` | One row of the interface table. |
-| `aggregatePools` | function | `(reply, ifaces, rates)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:226-239` | The pool, as one row, from whichever of the two witnesses answered. |
-| `bindingTotals` | function | `(reply)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:315-332` | What WAN Binding is achieving, or null when it did not answer. |
-| `overview` | function | `(sample, pools, binding)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:361-368` | The whole payload for one tick. |
-| `seriesPoint` | function | `(view)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:444-450` | One point of the series ring. |
-| `pppoeLogErrors` | function | `(lines)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:541-564` | `{interface: code}` for every session the log says something bad about, and nothing for the ones it does not. |
+| `MAX_PUSH_IFACES` | const | = `64` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:35-42` | The most interface rows one payload carries. |
+| `MAX_OVERVIEW_BYTES` | const | = `10240` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:45-57` | The per-tick byte budget the row list is trimmed down to. |
+| `SERIES_MAX` | const | = `60` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:60` | How many points the series ring holds: five minutes at a five-second tick. |
+| `uptimeLabel` | function | `(secondsRaw)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:63` | Seconds as the shortest label that still says what a person needs. |
+| `memPercent` | function | `(total, free)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:98-104` | Whole percent of RAM in use; 0 on a router that reported no total. |
+| `startedAtFrom` | function | `(sampleT, uptimeSec)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:127-135` | When a thing that has been up for `uptimeSec` started, on the caller's clock. |
+| `stateOf` | function | `(iface)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:142` | One of `up`, `dialing`, `error`, `stopped` for one interface. |
+| `isPoolIface` | function | `(pools, iface)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:158-168` | Whether this interface is a session one of `pools` dialled. |
+| `rateOf` | function | `(rates, iface)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:183` | The counters for one interface, by whichever of its three names has them. |
+| `overviewIface` | function | `(iface, rate, sampleT)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:196` | One row of the interface table. |
+| `aggregatePools` | function | `(reply, ifaces, rates)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:227-240` | The pool, as one row, from whichever of the two witnesses answered. |
+| `bindingTotals` | function | `(reply)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:316-333` | What WAN Binding is achieving, or null when it did not answer. |
+| `overview` | function | `(sample, pools, binding)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:362-369` | The whole payload for one tick. |
+| `seriesPoint` | function | `(view)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:445-451` | One point of the series ring. |
+| `pppoeLogErrors` | function | `(lines)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:542-565` | `{interface: code}` for every session the log says something bad about, and nothing for the ones it does not. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/agent/model/install_plan.uc`
 
@@ -1146,12 +1157,12 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `SAFE_FILE` | const | = `/^[A-Za-z0-9][A-Za-z0-9._+-]*\.apk$/` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:71-87` | The only shape a manifest may name a package file with. |
-| `rollbackRemovals` | function | `(current, previous)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:90-92` | Packages introduced by the recorded current set, absent from its rollback set. |
-| `highestSchema` | function | `(packages)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:103-128` | The highest `configSchema` any package in the release declares, or null. |
-| `parse` | function | `(text)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:148-170` | A manifest out of text that has already been verified. |
-| `files` | function | `(manifest, arch, options)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:221-238` | The package entries this router should download, in manifest order. |
-| `blockers` | function | `(found)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:269-300` | Why this router must not take that release, or null. |
+| `SAFE_FILE` | const | = `/^[A-Za-z0-9][A-Za-z0-9._+-]*\.apk$/` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:72-88` | The only shape a manifest may name a package file with. |
+| `rollbackRemovals` | function | `(current, previous)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:91-93` | Packages introduced by the recorded current set, absent from its rollback set. |
+| `highestSchema` | function | `(packages)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:104-129` | The highest `configSchema` any package in the release declares, or null. |
+| `parse` | function | `(text)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:149-171` | A manifest out of text that has already been verified. |
+| `files` | function | `(manifest, arch, options)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:222-239` | The package entries this router should download, in manifest order. |
+| `blockers` | function | `(found)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc:270-301` | Why this router must not take that release, or null. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc`
 
@@ -1159,11 +1170,11 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `FILENAME` | const | = `/^[0-9]{3}-[a-z0-9-]+\.uc$/` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:53-59` | `001-name.uc`, and nothing else in the directory is a migration. |
-| `isMigrationFile` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:62-69` | Whether a directory entry is one of these at all. |
-| `validate` | function | `(step, name)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:74-102` | Whether a loaded descriptor is a migration, and the step itself if it is. |
-| `order` | function | `(steps)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:127-141` | The steps in the order they would run, lowest `from` first. |
-| `chain` | function | `(from, to, steps)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:156-193` | Every step needed to carry a router from the schema it is at to the schema this build wants, or the exact hop that is missing. |
+| `FILENAME` | const | = `/^[0-9]{3}-[a-z0-9-]+\.uc$/` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:54-60` | `001-name.uc`, and nothing else in the directory is a migration. |
+| `isMigrationFile` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:63-70` | Whether a directory entry is one of these at all. |
+| `validate` | function | `(step, name)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:75-103` | Whether a loaded descriptor is a migration, and the step itself if it is. |
+| `order` | function | `(steps)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:128-142` | The steps in the order they would run, lowest `from` first. |
+| `chain` | function | `(from, to, steps)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc:157-194` | Every step needed to carry a router from the schema it is at to the schema this build wants, or the exact hop that is missing. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc`
 
@@ -1171,20 +1182,20 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `CORE_TOOLS` | const | = `[ 'ubus', 'uci', 'ip', 'netifd' ]` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:51` | Blocking requirements, in the order they are reported. |
-| `MIN_RELEASE_MAJOR` | const | = `25` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:54` | The first release that ships apk. |
-| `MIN_RELEASE_MINOR` | const | = `12` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:56-59` | The minor half of the first release this build is tested on: 25.12. |
-| `SPACE_BAD_KB` | const | = `512` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:62-69` | Free kilobytes below which an install is refused outright / warned about. |
-| `SPACE_WARN_KB` | const | = `2048` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:71-75` | Free kilobytes below which `spaceRow()`'s row reads `warn`, "enough for a small package, but only just", instead of `ok`. |
-| `APK_REQUIRED` | const | _(value withheld)_ | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:78` | The one sentence for a router with no apk database. |
-| `NOT_OPENWRT` | const | _(value withheld)_ | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:82-90` | The one sentence for a router that did not identify itself as OpenWrt. |
-| `FW4_MISSING` | const | _(value withheld)_ | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:94-99` | The one sentence for a router with no fw4/nftables, prefixed with "Not found. |
-| `CARDS` | const | = `[` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:103-107` | The six groups a surface draws rows under. |
-| `releaseNumber` | function | `(release)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:120-128` | `24.10.2` as a comparable pair, or null for anything that is not a release number at all - a snapshot build calls itself `SNAPSHOT` or `r28417`. |
-| `oldRelease` | function | `(release)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:135` | Whether `release` is older than the first release this build is tested on. |
-| `missingGroups` | function | `(facts)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:337-345` | Which installable groups are still worth offering. |
-| `worst` | function | `(rows)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:388` | The worst status among `rows`, which is what a card shows. |
-| `verdict` | function | `(facts)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:400-406` | The whole verdict. |
+| `CORE_TOOLS` | const | = `[ 'ubus', 'uci', 'ip', 'netifd' ]` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:52` | Blocking requirements, in the order they are reported. |
+| `MIN_RELEASE_MAJOR` | const | = `25` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:55` | The first release that ships apk. |
+| `MIN_RELEASE_MINOR` | const | = `12` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:57-60` | The minor half of the first release this build is tested on: 25.12. |
+| `SPACE_BAD_KB` | const | = `512` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:63-70` | Free kilobytes below which an install is refused outright / warned about. |
+| `SPACE_WARN_KB` | const | = `2048` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:72-76` | Free kilobytes below which `spaceRow()`'s row reads `warn`, "enough for a small package, but only just", instead of `ok`. |
+| `APK_REQUIRED` | const | _(value withheld)_ | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:79` | The one sentence for a router with no apk database. |
+| `NOT_OPENWRT` | const | _(value withheld)_ | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:83-91` | The one sentence for a router that did not identify itself as OpenWrt. |
+| `FW4_MISSING` | const | _(value withheld)_ | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:95-100` | The one sentence for a router with no fw4/nftables, prefixed with "Not found. |
+| `CARDS` | const | = `[` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:104-108` | The six groups a surface draws rows under. |
+| `releaseNumber` | function | `(release)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:121-129` | `24.10.2` as a comparable pair, or null for anything that is not a release number at all - a snapshot build calls itself `SNAPSHOT` or `r28417`. |
+| `oldRelease` | function | `(release)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:136` | Whether `release` is older than the first release this build is tested on. |
+| `missingGroups` | function | `(facts)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:338-346` | Which installable groups are still worth offering. |
+| `worst` | function | `(rows)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:389` | The worst status among `rows`, which is what a card shows. |
+| `verdict` | function | `(facts)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:401-407` | The whole verdict. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/agent/model/rtnl_text.uc`
 
@@ -1192,8 +1203,8 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `rulesText` | function | `(rules)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/rtnl_text.uc:359-366` | `rules.txt`. |
-| `routesText` | function | `(routes)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/rtnl_text.uc:518-522` | `routes.txt`. |
+| `rulesText` | function | `(rules)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/rtnl_text.uc:360-367` | `rules.txt`. |
+| `routesText` | function | `(routes)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/rtnl_text.uc:519-523` | `routes.txt`. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc`
 
@@ -1201,23 +1212,23 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `PACKAGES` | const | = `[ ...sixPackages() ]` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:85-92` | The six names, as a COPY built once at load. |
-| `packages` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:95-99` | _see header_ |
-| `known` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:104-105` | Whether `name` is a UCI package this project will read or write. |
-| `BASELINE` | const | = `'baseline'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:110-111` | The one snapshot that is never pruned and never deleted, whatever else happens. |
-| `KEEP` | const | = `10` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:114-120` | How many ordinary snapshots the router keeps. |
-| `KEEP_GUARD` | const | = `3` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:123-132` | How many guard snapshots the router keeps, in their own class. |
-| `BUDGET_BYTES` | const | = `2 * 1024 * 1024` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:135-142` | How much flash the whole snapshot directory may hold. |
-| `WHY_KEEP` | const | = `'over-keep'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:149-150` | Removal reason: `prunePlan()` below strikes the oldest ordinary snapshot with this slug each time there are more than `KEEP` of them. |
-| `WHY_KEEP_GUARD` | const | = `'over-keep-guard'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:152-154` | Removal reason: `prunePlan()` below strikes the oldest guard snapshot with this slug each time there are more than `KEEP_GUARD` of them - its own count, kept apart from the ordinary one `WHY_KEEP` above prunes. |
-| `WHY_BUDGET` | const | = `'over-budget'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:156-160` | _see header_ |
-| `validId` | function | `(id)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:163-184` | A snapshot id, checked before it is joined onto a path. |
-| `slug` | function | `(reason)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:194-201` | A reason as the second half of a directory name. |
-| `ID_ATTEMPTS` | const | = `9` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:209-215` | How many names one second and one reason can produce before the controller gives up. |
-| `idFor` | function | `(reason, at, attempt)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:218-245` | The directory name a snapshot gets: `<epoch>-<slug>`, and `<epoch>-<slug>-N` for the Nth attempt at the same second and reason. |
-| `isGuard` | function | `(id)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:263-282` | Whether this id names an automatically-armed guard snapshot. |
-| `sortForList` | function | `(entries)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:368-380` | _see header_ |
-| `prunePlan` | function | `(entries, total)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:396-433` | Which snapshots the router should stop keeping, and why each one. |
+| `PACKAGES` | const | = `[ ...sixPackages() ]` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:86-93` | The six names, as a COPY built once at load. |
+| `packages` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:96-100` | _see header_ |
+| `known` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:105-106` | Whether `name` is a UCI package this project will read or write. |
+| `BASELINE` | const | = `'baseline'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:111-112` | The one snapshot that is never pruned and never deleted, whatever else happens. |
+| `KEEP` | const | = `10` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:115-121` | How many ordinary snapshots the router keeps. |
+| `KEEP_GUARD` | const | = `3` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:124-133` | How many guard snapshots the router keeps, in their own class. |
+| `BUDGET_BYTES` | const | = `2 * 1024 * 1024` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:136-143` | How much flash the whole snapshot directory may hold. |
+| `WHY_KEEP` | const | = `'over-keep'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:150-151` | Removal reason: `prunePlan()` below strikes the oldest ordinary snapshot with this slug each time there are more than `KEEP` of them. |
+| `WHY_KEEP_GUARD` | const | = `'over-keep-guard'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:153-155` | Removal reason: `prunePlan()` below strikes the oldest guard snapshot with this slug each time there are more than `KEEP_GUARD` of them - its own count, kept apart from the ordinary one `WHY_KEEP` above prunes. |
+| `WHY_BUDGET` | const | = `'over-budget'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:157-161` | _see header_ |
+| `validId` | function | `(id)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:164-185` | A snapshot id, checked before it is joined onto a path. |
+| `slug` | function | `(reason)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:195-202` | A reason as the second half of a directory name. |
+| `ID_ATTEMPTS` | const | = `9` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:210-216` | How many names one second and one reason can produce before the controller gives up. |
+| `idFor` | function | `(reason, at, attempt)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:219-246` | The directory name a snapshot gets: `<epoch>-<slug>`, and `<epoch>-<slug>-N` for the Nth attempt at the same second and reason. |
+| `isGuard` | function | `(id)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:264-283` | Whether this id names an automatically-armed guard snapshot. |
+| `sortForList` | function | `(entries)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:369-381` | _see header_ |
+| `prunePlan` | function | `(entries, total)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc:397-434` | Which snapshots the router should stop keeping, and why each one. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc`
 
@@ -1241,33 +1252,33 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `STATE_INSTALLING` | const | = `'installing'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:83-87` | A job that has staged its archives and started `apk add`, but has not yet been confirmed done or failed. |
-| `STATE_DONE` | const | = `'done'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:90-93` | A job whose post-apk steps all completed: migration ran, the router's own `bmctl version --json` was read back, and the staged set was promoted to current. |
-| `STATE_FAILED` | const | = `'failed'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:96-99` | A job that stopped before reaching `done` - a downloaded archive that did not hash-match, an `apk add` that exited non-zero, anything the controller gave up on. |
-| `STEP_BLOCKERS` | const | = `'blockers'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:109` | Step 1 of 11 [N3]: the state before this job's own network calls begin; the manifest blockers this label names are actually evaluated later, once `check()`'s fetch has returned. |
-| `STEP_FETCH` | const | = `'fetch'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:111` | Step 2 of 11 [N3]: fetching the release manifest and its `.sig`. |
-| `STEP_VERIFY` | const | = `'verify'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:113` | Step 3 of 11 [N3]: `usign` verifying the fetched manifest. |
-| `STEP_DOWNLOAD` | const | = `'download'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:115` | Step 4 of 11 [N3]: downloading each `.apk` the manifest names. |
-| `STEP_SHA256` | const | = `'sha256'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:117-118` | Step 5 of 11 [N3]: sha256-checking each download against the hash the SIGNED manifest gives it. |
-| `STEP_GUARD` | const | = `'guard'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:120` | Step 6 of 11 [N3]: arming the guard, before anything lands on disk. |
-| `STEP_STAGE` | const | = `'stage'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:122-126` | _see header_ |
-| `STEP_APK` | const | = `'apk'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:128-131` | _see header_ |
-| `STEP_MIGRATE` | const | = `'migrate'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:133-134` | Step 9 of 11 [N3]: running `bmctl migrate` in a new process - the step `resume()` (the sibling ctl file) re-enters this job AT, on restart. |
-| `STEP_VERSION` | const | = `'version'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:136-137` | Step 10 of 11 [N3]: reading back this router's own `bmctl version --json` to confirm what the migrate step above actually left running. |
-| `STEP_PROMOTE` | const | = `'promote'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:139-140` | Step 11 of 11 [N3]: promoting staged to current, rotating current to previous, and writing `update.json{state:'done'}`. |
-| `STEPS` | const | = `[ ...ORDER ]` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:162-165` | The eleven names, as a COPY built once at load - for a caller that wants to print the order or count it. |
-| `steps` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:168-171` | The same, freshly copied per call, for a caller that walks the list - `api/uci_text.packages` and `snapshot_meta.packages` settled on this shape for the same reason. |
-| `POST_APK_STEPS` | const | = `[ ...POST_APK_ORDER ]` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:201` | The three names, as a copy - private array, same reasoning as `STEPS`. |
-| `postApkSteps` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:204` | The three, freshly copied per call. |
-| `stepKnown` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:209-210` | Whether `name` is one of the eleven steps above. |
-| `postApkStep` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:215-216` | Whether `name` is one of the three a resumed daemon re-runs. |
-| `jobId` | function | `(at, to)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:330-349` | A stable id for the update from `from` (today's release) to `to` (the manifest's), given the controller's own clock reading. |
-| `starting` | function | `(fields)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:357-384` | The record for a job that has just staged its archives and is about to run `apk add`. |
-| `finished` | function | `(entry, extra)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:402-420` | The record for a job whose post-apk steps all finished: migrated, read back, promoted. |
-| `failed` | function | `(entry, slug, extra)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:432-451` | The record for a job that stopped before `done`. |
-| `pending` | function | `(entry)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:466-481` | Whether `entry` names an update that started but has not been confirmed done or failed - the question `runtime/daemon.uc` (T43) asks at start. |
-| `readRecord` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:486-536` | A value read back from `/etc/bm/state/update.json`, turned into a record this file's other functions can use - or `null` when nothing here can say what it means. |
-| `statusOf` | function | `(entry, live)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:602-633` | The `update_status` reply: the persisted record folded with a live job's `{state, step}`, when one is running. |
+| `STATE_INSTALLING` | const | = `'installing'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:84-88` | A job that has staged its archives and started `apk add`, but has not yet been confirmed done or failed. |
+| `STATE_DONE` | const | = `'done'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:91-94` | A job whose post-apk steps all completed: migration ran, the router's own `bmctl version --json` was read back, and the staged set was promoted to current. |
+| `STATE_FAILED` | const | = `'failed'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:97-100` | A job that stopped before reaching `done` - a downloaded archive that did not hash-match, an `apk add` that exited non-zero, anything the controller gave up on. |
+| `STEP_BLOCKERS` | const | = `'blockers'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:110` | Step 1 of 11 [N3]: the state before this job's own network calls begin; the manifest blockers this label names are actually evaluated later, once `check()`'s fetch has returned. |
+| `STEP_FETCH` | const | = `'fetch'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:112` | Step 2 of 11 [N3]: fetching the release manifest and its `.sig`. |
+| `STEP_VERIFY` | const | = `'verify'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:114` | Step 3 of 11 [N3]: `usign` verifying the fetched manifest. |
+| `STEP_DOWNLOAD` | const | = `'download'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:116` | Step 4 of 11 [N3]: downloading each `.apk` the manifest names. |
+| `STEP_SHA256` | const | = `'sha256'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:118-119` | Step 5 of 11 [N3]: sha256-checking each download against the hash the SIGNED manifest gives it. |
+| `STEP_GUARD` | const | = `'guard'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:121` | Step 6 of 11 [N3]: arming the guard, before anything lands on disk. |
+| `STEP_STAGE` | const | = `'stage'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:123-127` | _see header_ |
+| `STEP_APK` | const | = `'apk'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:129-132` | _see header_ |
+| `STEP_MIGRATE` | const | = `'migrate'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:134-135` | Step 9 of 11 [N3]: running `bmctl migrate` in a new process - the step `resume()` (the sibling ctl file) re-enters this job AT, on restart. |
+| `STEP_VERSION` | const | = `'version'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:137-138` | Step 10 of 11 [N3]: reading back this router's own `bmctl version --json` to confirm what the migrate step above actually left running. |
+| `STEP_PROMOTE` | const | = `'promote'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:140-141` | Step 11 of 11 [N3]: promoting staged to current, rotating current to previous, and writing `update.json{state:'done'}`. |
+| `STEPS` | const | = `[ ...ORDER ]` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:163-166` | The eleven names, as a COPY built once at load - for a caller that wants to print the order or count it. |
+| `steps` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:169-172` | The same, freshly copied per call, for a caller that walks the list - `api/uci_text.packages` and `snapshot_meta.packages` settled on this shape for the same reason. |
+| `POST_APK_STEPS` | const | = `[ ...POST_APK_ORDER ]` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:202` | The three names, as a copy - private array, same reasoning as `STEPS`. |
+| `postApkSteps` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:205` | The three, freshly copied per call. |
+| `stepKnown` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:210-211` | Whether `name` is one of the eleven steps above. |
+| `postApkStep` | function | `(name)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:216-217` | Whether `name` is one of the three a resumed daemon re-runs. |
+| `jobId` | function | `(at, to)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:331-350` | A stable id for the update from `from` (today's release) to `to` (the manifest's), given the controller's own clock reading. |
+| `starting` | function | `(fields)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:358-385` | The record for a job that has just staged its archives and is about to run `apk add`. |
+| `finished` | function | `(entry, extra)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:403-421` | The record for a job whose post-apk steps all finished: migrated, read back, promoted. |
+| `failed` | function | `(entry, slug, extra)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:433-452` | The record for a job that stopped before `done`. |
+| `pending` | function | `(entry)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:467-482` | Whether `entry` names an update that started but has not been confirmed done or failed - the question `runtime/daemon.uc` (T43) asks at start. |
+| `readRecord` | function | `(value)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:487-537` | A value read back from `/etc/bm/state/update.json`, turned into a record this file's other functions can use - or `null` when nothing here can say what it means. |
+| `statusOf` | function | `(entry, live)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/model/update_job.uc:603-634` | The `update_status` reply: the persisted record folded with a live job's `{state, step}`, when one is running. |
 
 ## `bm.ctl`
 
@@ -1361,10 +1372,10 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `MACVLAN_FAN_OUT_MAX` | const | = `64` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc:24-27` | How many members a pool of macvlans may have before the fan-out is the problem rather than the dialling. |
-| `carrierRefusal` | function | `(name)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc:35-39` | Why this device may not carry a pool, or null. |
-| `macsOf` | function | `(one, carrierMac)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc:67` | Every MAC a record's members would be assigned, when that is knowable. |
-| `check` | function | `(one, previous, facts, findings)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc:186` | The carrier, the macvlans and the MACs, and then the standing note. |
+| `MACVLAN_FAN_OUT_MAX` | const | = `64` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc:25-28` | How many members a pool of macvlans may have before the fan-out is the problem rather than the dialling. |
+| `carrierRefusal` | function | `(name)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc:36-40` | Why this device may not carry a pool, or null. |
+| `macsOf` | function | `(one, carrierMac)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc:68` | Every MAC a record's members would be assigned, when that is knowable. |
+| `check` | function | `(one, previous, facts, findings)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc:187` | The carrier, the macvlans and the MACs, and then the standing note. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc`
 
@@ -1372,7 +1383,7 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `check` | function | `(one, previous, facts, findings)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc:498-505` | The record, the other pools and /etc/config/network, in 2.5.0's order. |
+| `check` | function | `(one, previous, facts, findings)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc:504-511` | The record, the other pools and /etc/config/network, in 2.5.0's order. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_tables.uc`
 
@@ -1386,20 +1397,21 @@ tests it: a text scan cannot tell what a file touches.
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc`
 
-10 export(s), 10 with a header.
+11 export(s), 11 with a header.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `IFNAMSIZ` | const | = `15` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:35` | What Linux allows a network device to be called, in visible characters. |
-| `listOf` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:38-46` | A UCI list read back: absent, one string, or an array. |
-| `safeValue` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:51-60` | Whether a credential is safe to write into a config file. |
-| `startsWith` | function | `(name, head)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:77` | Whether `name` begins with `head`. |
-| `validPrefix` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:82-86` | _see header_ |
-| `validPoolId` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:91-93` | Whether `value` is a legal pool id: lowercase, starting with a letter, 1-31 characters, letters/digits/underscore after the first - the `POOL_ID` pattern above. |
-| `validZone` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:98-102` | _see header_ |
-| `validDns` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:117-125` | Whether this is an address a resolver could be reached at. |
-| `validMac` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:130-140` | Whether this is a MAC address, spelled the one way pppd takes it. |
-| `bit` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:146` | The option written for a boolean. |
+| `IFNAMSIZ` | const | = `15` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:36` | What Linux allows a network device to be called, in visible characters. |
+| `listOf` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:39-47` | A UCI list read back: absent, one string, or an array. |
+| `safeValue` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:52-61` | Whether a credential is safe to write into a config file. |
+| `startsWith` | function | `(name, head)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:78` | Whether `name` begins with `head`. |
+| `validPrefix` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:83-87` | _see header_ |
+| `validPoolId` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:92-94` | Whether `value` is a legal pool id: lowercase, starting with a letter, 1-31 characters, letters/digits/underscore after the first - the `POOL_ID` pattern above. |
+| `validZone` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:99-103` | _see header_ |
+| `fw4Zone` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:108-112` | Whether fw4 reads a zone name `validZone` takes as a name: it refuses one that starts with a digit (`ZONE_NAME` in `api/firewall.uc`), which is the one thing `ZONE` lets through and fw4 does not. |
+| `validDns` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:127-135` | Whether this is an address a resolver could be reached at. |
+| `validMac` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:140-150` | Whether this is a MAC address, spelled the one way pppd takes it. |
+| `bit` | function | `(value)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc:156` | The option written for a boolean. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc`
 
@@ -1453,15 +1465,15 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `SECTION_NAME` | const | = `/^[A-Za-z0-9_]{1,32}$/` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:51-66` | The names a `config direct` section may have: UCI's own rule for a section name, capped at thirty-two - which is what 2.5.0 took. |
-| `INSTANCE_NAME` | const | = `/^[A-Za-z0-9_]{1,32}$/` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:69-80` | The names a `config instance` section may be created with. |
-| `hasError` | function | `(findings)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:114` | Whether any finding refuses. |
-| `firstError` | function | `(findings)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:124` | The first refusal's sentence, which is what a write reports as its reason. |
-| `freePref` | function | `(band, list, claimed)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:134-149` | The lowest ip rule priority in the band that nothing has claimed. |
-| `chooseWanTable` | function | `(taken, base, windows, shared)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:169-182` | A routing table for a WAN that has none. |
-| `knownTable` | function | `(args, standing, live, wan)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:200-215` | The routing table this binding already has, without asking the router for anything it is not already holding. |
-| `sectionFor` | function | `(spec)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:237-247` | The `config direct` section a write would leave behind, as UCI would hold it. |
-| `plan` | function | `(args, ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:311-330` | The whole decision. |
+| `SECTION_NAME` | const | = `/^[A-Za-z0-9_]{1,32}$/` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:52-67` | The names a `config direct` section may have: UCI's own rule for a section name, capped at thirty-two - which is what 2.5.0 took. |
+| `INSTANCE_NAME` | const | = `/^[A-Za-z0-9_]{1,32}$/` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:70-81` | The names a `config instance` section may be created with. |
+| `hasError` | function | `(findings)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:115` | Whether any finding refuses. |
+| `firstError` | function | `(findings)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:125` | The first refusal's sentence, which is what a write reports as its reason. |
+| `freePref` | function | `(band, list, claimed)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:135-150` | The lowest ip rule priority in the band that nothing has claimed. |
+| `chooseWanTable` | function | `(taken, base, windows, shared)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:170-183` | A routing table for a WAN that has none. |
+| `knownTable` | function | `(args, standing, live, wan)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:201-216` | The routing table this binding already has, without asking the router for anything it is not already holding. |
+| `sectionFor` | function | `(spec)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:238-248` | The `config direct` section a write would leave behind, as UCI would hold it. |
+| `plan` | function | `(args, ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:312-331` | The whole decision. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc`
 
@@ -1577,26 +1589,26 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `FORWARD_PREFIX` | const | = `'bmd_'` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:70-75` | The firewall section a one-to-one binding's forwarding lives in. |
-| `PAIR_PREFIX` | const | = `'bmz_'` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:78-87` | And the one a *pair of zones* lives in, which is what a forwarding actually is. |
-| `INSTANCE_PREFIX` | const | = `'bmw_'` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:90-101` | And the one an instance's forwardings live in, numbered per destination zone. |
-| `SAFE_ID` | const | = `/^[A-Za-z0-9_]{1,48}$/` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:104-111` | What may be pasted into a UCI section name. |
-| `LEGACY_SECTION` | const | = `/^bm[fd][0-9]{1,4}_[0-9]{1,2}$/` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:114-126` | The firewall sections a Bored Manager module older than 3.4.0 wrote over SSH. |
-| `MAX_INSTANCE_ZONES` | const | = `32` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:129` | How many distinct destination zones one instance may forward to. |
-| `pairName` | function | `(n)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:132` | The section a numbered zone pair lives in. |
-| `pairIndex` | function | `(name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:137` | The slot number behind one of them, or -1. |
-| `pairKey` | function | `(src, dest)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:153` | How a pair of zones is keyed everywhere in this feature. |
-| `forwardingId` | function | `(name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:158` | The binding id behind one of our firewall sections, or ''. |
-| `instanceForwardingName` | function | `(id, n)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:168` | The firewall section one instance's nth forwarding lives in, or ''. |
-| `instanceForwardingId` | function | `(name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:178` | The instance id behind one of our instance sections, or ''. |
-| `owns` | function | `(name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:201-209` | Whose section this is: `pair`, `binding`, `instance`, `legacy` or `foreign`. |
-| `classify` | function | `(name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:223-234` | The same verdict in the three words `api/firewall_forwardings.forwardings` takes as its `classify` callback. |
-| `covered` | function | `(list)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:244-263` | The router's forwardings read as cover: `{pairs, rows, foreign, legacy, next}`. |
-| `coverFor` | function | `(store, src, dest)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:359` | The entry covering this pair, or null. |
-| `claim` | function | `(store, src, dest)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:367-380` | Take the next slot for this pair and answer the section name to write. |
-| `usableRefusal` | function | `(one)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:397-407` | Why there is nothing to prepare for this item, BEFORE its table is written. |
-| `lanRoleRefusal` | function | `(one, verdicts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:418-426` | And the one that comes between the budget and the table: the WAN is one of this router's own LANs. |
-| `zonePair` | function | `(one, verdicts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:440-453` | The pair of zones one binding needs forwarded: `{ok, same, src, dest, reason}`. |
+| `FORWARD_PREFIX` | const | = `'bmd_'` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:71-76` | The firewall section a one-to-one binding's forwarding lives in. |
+| `PAIR_PREFIX` | const | = `'bmz_'` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:79-88` | And the one a *pair of zones* lives in, which is what a forwarding actually is. |
+| `INSTANCE_PREFIX` | const | = `'bmw_'` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:91-102` | And the one an instance's forwardings live in, numbered per destination zone. |
+| `SAFE_ID` | const | = `/^[A-Za-z0-9_]{1,48}$/` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:105-112` | What may be pasted into a UCI section name. |
+| `LEGACY_SECTION` | const | = `/^bm[fd][0-9]{1,4}_[0-9]{1,2}$/` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:115-127` | The firewall sections a Bored Manager module older than 3.4.0 wrote over SSH. |
+| `MAX_INSTANCE_ZONES` | const | = `32` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:130` | How many distinct destination zones one instance may forward to. |
+| `pairName` | function | `(n)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:133` | The section a numbered zone pair lives in. |
+| `pairIndex` | function | `(name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:138` | The slot number behind one of them, or -1. |
+| `pairKey` | function | `(src, dest)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:154` | How a pair of zones is keyed everywhere in this feature. |
+| `forwardingId` | function | `(name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:159` | The binding id behind one of our firewall sections, or ''. |
+| `instanceForwardingName` | function | `(id, n)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:169` | The firewall section one instance's nth forwarding lives in, or ''. |
+| `instanceForwardingId` | function | `(name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:179` | The instance id behind one of our instance sections, or ''. |
+| `owns` | function | `(name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:202-210` | Whose section this is: `pair`, `binding`, `instance`, `legacy` or `foreign`. |
+| `classify` | function | `(name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:224-235` | The same verdict in the three words `api/firewall_forwardings.forwardings` takes as its `classify` callback. |
+| `covered` | function | `(list)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:245-264` | The router's forwardings read as cover: `{pairs, rows, foreign, legacy, next}`. |
+| `coverFor` | function | `(store, src, dest)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:360` | The entry covering this pair, or null. |
+| `claim` | function | `(store, src, dest)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:368-381` | Take the next slot for this pair and answer the section name to write. |
+| `usableRefusal` | function | `(one)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:398-408` | Why there is nothing to prepare for this item, BEFORE its table is written. |
+| `lanRoleRefusal` | function | `(one, verdicts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:419-427` | And the one that comes between the budget and the table: the WAN is one of this router's own LANs. |
+| `zonePair` | function | `(one, verdicts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc:441-454` | The pair of zones one binding needs forwarded: `{ok, same, src, dest, reason}`. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc`
 
@@ -1604,13 +1616,13 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `deviceMatches` | function | `(entry, device)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:114-127` | Whether a zone's `list device` entry claims this netdev. |
-| `devicesOf` | function | `(iface)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:142` | The netdevs an interface answers to, in the order a zone is likely to name them. |
-| `zoneFor` | function | `(said, name, devices)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:154-163` | The firewall zone an interface sits in, by the name that zone answers to. |
-| `zonePhrase` | function | `(zone)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:182` | A zone named the way a sentence can quote it, or described instead. |
-| `stated` | function | `(raw)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:187-193` | One reading of the router, with every field the shape `weigh` expects. |
-| `weigh` | function | `(iface, said)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:343` | One interface uses the original direct zone reader. |
-| `classify` | function | `(ifaces, said)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:348-354` | Weigh every interface in one sample against one reading of the router. |
+| `deviceMatches` | function | `(entry, device)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:115-128` | Whether a zone's `list device` entry claims this netdev. |
+| `devicesOf` | function | `(iface)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:143` | The netdevs an interface answers to, in the order a zone is likely to name them. |
+| `zoneFor` | function | `(said, name, devices)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:155-164` | The firewall zone an interface sits in, by the name that zone answers to. |
+| `zonePhrase` | function | `(zone)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:183` | A zone named the way a sentence can quote it, or described instead. |
+| `stated` | function | `(raw)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:188-194` | One reading of the router, with every field the shape `weigh` expects. |
+| `weigh` | function | `(iface, said)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:344` | One interface uses the original direct zone reader. |
+| `classify` | function | `(ifaces, said)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:349-355` | Weigh every interface in one sample against one reading of the router. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout_lan.uc`
 
@@ -1627,9 +1639,9 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `normalizeMac` | function | `(value)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/leases.uc:37-49` | Lower case, or '' for anything that is not a MAC address. |
-| `validIp` | const | = `ipv4.validIp` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/leases.uc:65` |  |
-| `fromEvent` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/leases.uc:67-87` | One lease event from the hook, normalised, or null if it is not usable. |
+| `normalizeMac` | function | `(value)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/leases.uc:38-50` | Lower case, or '' for anything that is not a MAC address. |
+| `validIp` | const | = `ipv4.validIp` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/leases.uc:66` |  |
+| `fromEvent` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/leases.uc:68-88` | One lease event from the hook, normalised, or null if it is not usable. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc`
 
@@ -1706,7 +1718,7 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `poolsFrom` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/pool_config.uc:33-40` | Every pool the router has configured. |
+| `poolsFrom` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/pool_config.uc:35-42` | Every pool the router has configured. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/rules_plan.uc`
 
@@ -1726,25 +1738,25 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `normalise` | function | `(entry, name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:131-137` | One netifd interface entry, as everything in this package reads it. |
-| `carrierMatches` | function | `(device, carrier)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:161-175` | `eth1` matches `eth1` and every VLAN of it - and every macvlan slot on it. |
-| `poolMember` | function | `(one, instance, excluded)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:180` | Membership of one current WAN, shared by a pass and a named lease choice. |
-| `pool` | function | `(list, instance, excluded)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:191-204` | The WANs one instance owns, in netifd's order. |
-| `tableOf` | function | `(wan)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:221-240` | THE ROUTING TABLE OF ONE WAN, AS EITHER SHAPE SPELLS IT - `null` when it has none. |
-| `errorOf` | function | `(wan)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:250-258` | THE ERROR CODE OF ONE WAN, AS EITHER SHAPE SPELLS IT - '' when there is none. |
-| `state` | function | `(wan, warnUptime)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:263-274` | What a surface should call this WAN. |
-| `usable` | function | `(wan, warnUptime, facts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:285-300` | Whether this WAN may be handed to a client. |
-| `store` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:308-319` | A fresh facts store: what netifd has said, and how completely it has said it. |
-| `setList` | function | `(st, list, source)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:331-338` | The interfaces of the last read, and which read produced them. |
-| `entry` | function | `(st, name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:349` | One current interface; absence is meaningful only when complete is true. |
-| `setComplete` | function | `(st, yes)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:354-360` | Whether this store has been read whole - one `dump` that answered for every interface, or one audit sweep that finished. |
-| `setAuditing` | function | `(st, progress)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:365-367` | _see header_ |
-| `setBlind` | function | `(st, blind)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:372-374` | What the controller last saw of netifd's silence, or null while it is answering. |
-| `readState` | function | `(st)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:379-385` | The read, as a caller has to see it. |
-| `foldInto` | function | `(list, one)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:396-417` | One interface's facts, put back into a list that already holds the rest. |
-| `fold` | function | `(st, one)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:438` | Fold the controller's one-interface read into both views of its store. |
-| `wireError` | function | `(row)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:448-464` | THE WIRE SPELLING OF A WAN'S ERROR - 2.5.0's `errorCode(entry)` answer, off today's store row rather than off netifd's raw entry. |
-| `wireAddress` | function | `(row)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:480-489` | THE WIRE SPELLING OF A WAN'S ADDRESS - 2.5.0's `address(entry)` answer: `{addr, mask}` or null, no `ptp`. |
+| `normalise` | function | `(entry, name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:132-138` | One netifd interface entry, as everything in this package reads it. |
+| `carrierMatches` | function | `(device, carrier)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:162-176` | `eth1` matches `eth1` and every VLAN of it - and every macvlan slot on it. |
+| `poolMember` | function | `(one, instance, excluded)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:181` | Membership of one current WAN, shared by a pass and a named lease choice. |
+| `pool` | function | `(list, instance, excluded)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:192-205` | The WANs one instance owns, in netifd's order. |
+| `tableOf` | function | `(wan)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:222-241` | THE ROUTING TABLE OF ONE WAN, AS EITHER SHAPE SPELLS IT - `null` when it has none. |
+| `errorOf` | function | `(wan)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:251-259` | THE ERROR CODE OF ONE WAN, AS EITHER SHAPE SPELLS IT - '' when there is none. |
+| `state` | function | `(wan, warnUptime)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:264-275` | What a surface should call this WAN. |
+| `usable` | function | `(wan, warnUptime, facts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:286-301` | Whether this WAN may be handed to a client. |
+| `store` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:309-320` | A fresh facts store: what netifd has said, and how completely it has said it. |
+| `setList` | function | `(st, list, source)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:332-339` | The interfaces of the last read, and which read produced them. |
+| `entry` | function | `(st, name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:350` | One current interface; absence is meaningful only when complete is true. |
+| `setComplete` | function | `(st, yes)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:355-361` | Whether this store has been read whole - one `dump` that answered for every interface, or one audit sweep that finished. |
+| `setAuditing` | function | `(st, progress)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:366-368` | _see header_ |
+| `setBlind` | function | `(st, blind)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:373-375` | What the controller last saw of netifd's silence, or null while it is answering. |
+| `readState` | function | `(st)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:380-386` | The read, as a caller has to see it. |
+| `foldInto` | function | `(list, one)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:397-418` | One interface's facts, put back into a list that already holds the rest. |
+| `fold` | function | `(st, one)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:439` | Fold the controller's one-interface read into both views of its store. |
+| `wireError` | function | `(row)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:449-465` | THE WIRE SPELLING OF A WAN'S ERROR - 2.5.0's `errorCode(entry)` answer, off today's store row rather than off netifd's raw entry. |
+| `wireAddress` | function | `(row)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:481-490` | THE WIRE SPELLING OF A WAN'S ADDRESS - 2.5.0's `address(entry)` answer: `{addr, mask}` or null, no `ptp`. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc`
 
@@ -1752,16 +1764,16 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `network` | function | `(addr, mask)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:35-38` | `network(addr, mask)`: `addr` narrowed to its network address under `mask`, as `a.b.c.d/mask`. |
-| `ipToInt` | function | `(addr)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:78-81` | _see header_ |
-| `intToIp` | const | = `libIpv4.intToIp` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:103` |  |
-| `rangeCidrs` | function | `(from, to)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:134-138` | `rangeCidrs(from, to)`: the smallest list of CIDR blocks that covers exactly `from` through `to`, both ends included - see the paragraph above for why "exactly" matters. |
-| `inRange` | function | `(from, to, ip)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:180-182` | `inRange(from, to, ip)`: whether `ip` falls between `from` and `to`, both ends included. |
-| `lanCidr` | function | `(list, name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:198-202` | `lanCidr(list, name)`: the network address of the LAN interface named `name` in `list` (a normalised interface list, `network()`'s shape above), as `a.b.c.d/mask`. |
-| `lanDevice` | function | `(list, name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:231-235` | `lanDevice(list, name)`: the `l3Device` (falling back to `device`) of the LAN interface named `name` in `list`. |
-| `contains` | function | `(cidr, ip)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:256-259` | `contains(cidr, ip)`: whether `ip` is inside `cidr`. |
-| `subnetReader` | function | `(cidr)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:268-270` | Prepare one subnet for a batch of raw addresses. |
-| `hostAddress` | function | `(cidr)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:304-307` | _see header_ |
+| `network` | function | `(addr, mask)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:36-39` | `network(addr, mask)`: `addr` narrowed to its network address under `mask`, as `a.b.c.d/mask`. |
+| `ipToInt` | function | `(addr)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:79-82` | _see header_ |
+| `intToIp` | const | = `libIpv4.intToIp` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:104` |  |
+| `rangeCidrs` | function | `(from, to)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:135-139` | `rangeCidrs(from, to)`: the smallest list of CIDR blocks that covers exactly `from` through `to`, both ends included - see the paragraph above for why "exactly" matters. |
+| `inRange` | function | `(from, to, ip)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:181-183` | `inRange(from, to, ip)`: whether `ip` falls between `from` and `to`, both ends included. |
+| `lanCidr` | function | `(list, name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:199-203` | `lanCidr(list, name)`: the network address of the LAN interface named `name` in `list` (a normalised interface list, `network()`'s shape above), as `a.b.c.d/mask`. |
+| `lanDevice` | function | `(list, name)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:232-236` | `lanDevice(list, name)`: the `l3Device` (falling back to `device`) of the LAN interface named `name` in `list`. |
+| `contains` | function | `(cidr, ip)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:257-260` | `contains(cidr, ip)`: whether `ip` is inside `cidr`. |
+| `subnetReader` | function | `(cidr)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:269-271` | Prepare one subnet for a batch of raw addresses. |
+| `hostAddress` | function | `(cidr)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc:305-308` | _see header_ |
 
 ## `bm.agent.ctl`
 
@@ -1825,22 +1837,22 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `cpus` | const | = `proc.cpus` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:89-91` | How many CPUs this router has, or null - `bm.api.proc.cpus()`, unchanged: the online range first, the `processor` count second, null when neither answers. |
-| `cpuModel` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:94-103` | What the CPU calls itself, or ''. |
-| `memory` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:110-118` | Total and available memory in kilobytes, or every field null. |
-| `board` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:125-132` | What this router calls itself, or ''. |
-| `release` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:139-148` | The OpenWrt release, its architecture and its target - every field folded from null to '', same as facts.uc always answered. |
-| `kernel` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:162-166` | The kernel this router is running, which is also its module directory, or ''. |
-| `loadavg` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:173-175` | One, five and fifteen minute load averages, or every field null. |
-| `nics` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:182-196` | The network ports this router physically has, and how many. |
-| `pppoeDevices` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:241-243` | How many `pppoe-*` devices exist, whoever dialled them - counted separately from `nics()` because "how many ports does this router have" and "how many sessions are dialled on them" are different questions. |
-| `shellFacts` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:260-272` | The one shell this file runs, and only for what nothing else can answer. |
-| `flash` | function | `(shell)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:289-297` | Free and total space on the overlay, from a `df` this file already ran. |
-| `fw4` | function | `(shell)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:327-338` | Whether fw4 is installed, and whether its ruleset is actually loaded. |
-| `flowOffloadKernel` | function | `(osrelease)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:353-362` | Whether this kernel can do software flow offload at all. |
-| `hwOffloadCapable` | function | `(target)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:388-391` | Whether this target can offload flows in hardware, as far as this knows. |
-| `leaseCount` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:403-409` | How many leases dnsmasq is holding, or null. |
-| `hardware` | function | `(shell)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:415-418` | _see header_ |
+| `cpus` | const | = `proc.cpus` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:90-92` | How many CPUs this router has, or null - `bm.api.proc.cpus()`, unchanged: the online range first, the `processor` count second, null when neither answers. |
+| `cpuModel` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:95-104` | What the CPU calls itself, or ''. |
+| `memory` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:111-119` | Total and available memory in kilobytes, or every field null. |
+| `board` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:126-133` | What this router calls itself, or ''. |
+| `release` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:140-149` | The OpenWrt release, its architecture and its target - every field folded from null to '', same as facts.uc always answered. |
+| `kernel` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:163-167` | The kernel this router is running, which is also its module directory, or ''. |
+| `loadavg` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:174-176` | One, five and fifteen minute load averages, or every field null. |
+| `nics` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:183-197` | The network ports this router physically has, and how many. |
+| `pppoeDevices` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:242-244` | How many `pppoe-*` devices exist, whoever dialled them - counted separately from `nics()` because "how many ports does this router have" and "how many sessions are dialled on them" are different questions. |
+| `shellFacts` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:261-273` | The one shell this file runs, and only for what nothing else can answer. |
+| `flash` | function | `(shell)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:290-298` | Free and total space on the overlay, from a `df` this file already ran. |
+| `fw4` | function | `(shell)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:328-339` | Whether fw4 is installed, and whether its ruleset is actually loaded. |
+| `flowOffloadKernel` | function | `(osrelease)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:354-363` | Whether this kernel can do software flow offload at all. |
+| `hwOffloadCapable` | function | `(target)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:389-392` | Whether this target can offload flows in hardware, as far as this knows. |
+| `leaseCount` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:404-410` | How many leases dnsmasq is holding, or null. |
+| `hardware` | function | `(shell)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc:416-419` | _see header_ |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc`
 
@@ -1978,8 +1990,8 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `keep` | function | `(files)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc:165-197` | Keep a set of `.apk` archives, preserving the older rollback point for an identical reinstall and rotating for a changed set. |
-| `fromDir` | function | `(dir)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc:486-523` | The same rotation, entered from a directory a person or the app named: `{ok:true, packages, previous, ...}` or a refusal. |
+| `keep` | function | `(files)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc:166-198` | Keep a set of `.apk` archives, preserving the older rollback point for an identical reinstall and rotating for a changed set. |
+| `fromDir` | function | `(dir)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc:487-524` | The same rotation, entered from a directory a person or the app named: `{ok:true, packages, previous, ...}` or a refusal. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/status.uc`
 
@@ -1997,11 +2009,11 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `current` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc:205-212` | What the kernel holds right now, what the drop-in pins across reboots, how full the conntrack table is, and fw4's flow-offload flag. |
-| `load` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc:227-237` | What this router is carrying: DHCP leases handed out, and PPPoE members in the pool configuration. |
-| `advice` | function | `(carrying)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc:251-261` | What this router's tables should be sized at for the load it is carrying - the arithmetic is `bm.agent.model.tune_math`, the two reads are `load()` and `/proc/meminfo`, and this is where they meet. |
-| `apply` | function | `(wanted, guardArg)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc:605-624` | Apply an allowlisted subset and pin it across reboots. |
-| `hardwareOffload` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc:634-637` | _see header_ |
+| `current` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc:206-213` | What the kernel holds right now, what the drop-in pins across reboots, how full the conntrack table is, and fw4's flow-offload flag. |
+| `load` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc:228-238` | What this router is carrying: DHCP leases handed out, and PPPoE members in the pool configuration. |
+| `advice` | function | `(carrying)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc:252-262` | What this router's tables should be sized at for the load it is carrying - the arithmetic is `bm.agent.model.tune_math`, the two reads are `load()` and `/proc/meminfo`, and this is where they meet. |
+| `apply` | function | `(wanted, guardArg)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc:606-625` | Apply an allowlisted subset and pin it across reboots. |
+| `hardwareOffload` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc:635-638` | _see header_ |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc`
 
@@ -2009,13 +2021,13 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `RECORD` | const | = `'update'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:202` | The `bm.api.state` name the durable job record is kept under. |
-| `check` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:620-631` | Fetch and verify the manifest. |
-| `last` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:728-733` | What the last update did, for a surface to show. |
-| `status` | function | `(given)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:738-764` | §5.2's `update_status`: the persisted record, plus `{state, step}` from a job running right now, when one is. |
-| `resume` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:995-1027` | Finish a pending record - the callable `runtime/daemon.uc` (T43, not this task) calls once at start. |
-| `apply` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:1099-1119` | Take the update. |
-| `rollback` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:1432-1468` | Put the previous package set back. |
+| `RECORD` | const | = `'update'` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:203` | The `bm.api.state` name the durable job record is kept under. |
+| `check` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:621-632` | Fetch and verify the manifest. |
+| `last` | function | `()` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:729-734` | What the last update did, for a surface to show. |
+| `status` | function | `(given)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:739-765` | §5.2's `update_status`: the persisted record, plus `{state, step}` from a job running right now, when one is. |
+| `resume` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:996-1028` | Finish a pending record - the callable `runtime/daemon.uc` (T43, not this task) calls once at start. |
+| `apply` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:1100-1120` | Take the update. |
+| `rollback` | function | `(options)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc:1433-1469` | Put the previous package set back. |
 
 ## `bm.agent.view`
 
@@ -2031,7 +2043,7 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `main` | function | `(argv, io)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli.uc:129-131` | The whole command line: options may appear anywhere and in either spelling (`--x N` or `--x=N`), unchanged from 2.5.0's own parser, widened for the flags §6c adds. |
+| `main` | function | `(argv, io)` | `packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli.uc:130-132` | The whole command line: options may appear anywhere and in either spelling (`--x N` or `--x=N`), unchanged from 2.5.0's own parser, widened for the flags §6c adds. |
 
 ### `packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli_config.uc`
 
@@ -2137,7 +2149,7 @@ tests it: a text scan cannot tell what a file touches.
 
 ## `bm.pppoe.ctl`
 
-the half that touches OpenWrt - what a pool verb does, and in what order: record first, network sections next, firewall after, reloads last and coalesced.
+the half that touches OpenWrt - what a pool verb does, and in what order: record first, network sections next, firewall after, reloads last and coalesced - and for a delete the other way round.
 
 That sentence is a paraphrase of `packages/docs/architecture.md`,
 which is where the claim is made and can be checked. Nothing in this generator
@@ -2166,8 +2178,8 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `read` | function | `(pools)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/counters.uc:48-57` | Read and total. |
-| `rate` | function | `(previous, current, seconds)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/counters.uc:102-111` | Bytes per second between two `read()` results, pool by pool and device by device. |
+| `read` | function | `(pools)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/counters.uc:49-58` | Read and total. |
+| `rate` | function | `(previous, current, seconds)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/counters.uc:103-112` | Bytes per second between two `read()` results, pool by pool and device by device. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/daemon.uc`
 
@@ -2185,16 +2197,16 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `baseOf` | function | `(device)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:71-86` | `eth1.835` and `eth1m3` -> `eth1`: the device under whatever rides on it. |
-| `instanceUsing` | function | `(carrier)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:98-102` | The enabled bm-wanbind instance whose carrier overlaps this one, or null. |
-| `bindingsOn` | function | `(sections)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:117-127` | The one-to-one bindings that leave by these interfaces. |
-| `binderPresent` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:150-164` | Whether bm-wanbind is configured on this router at all. |
-| `forced` | function | `(args)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:192-194` | What `force` means on the wire. |
-| `instanceRefusal` | function | `(binder, carrier)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:202` | The sentence an instance on this carrier is refused with. |
-| `editRefusal` | function | `(bound)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:208-209` | The sentence an edit that drops members is refused with: the sessions are going and the bindings on them are not. |
-| `deleteRefusal` | function | `(bound, id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:215` | The same, for a whole pool going away. |
-| `editForcedNotice` | function | `(id, bound)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:221` | What `logread` says when an edit went through on `force` anyway. |
-| `deleteForcedNotice` | function | `(id, bound)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:227-229` | And when a delete did. |
+| `baseOf` | function | `(device)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:72-87` | `eth1.835` and `eth1m3` -> `eth1`: the device under whatever rides on it. |
+| `instanceUsing` | function | `(carrier)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:99-103` | The enabled bm-wanbind instance whose carrier overlaps this one, or null. |
+| `bindingsOn` | function | `(sections)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:118-128` | The one-to-one bindings that leave by these interfaces. |
+| `binderPresent` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:151-165` | Whether bm-wanbind is configured on this router at all. |
+| `forced` | function | `(args)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:193-195` | What `force` means on the wire. |
+| `instanceRefusal` | function | `(binder, carrier)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:203` | The sentence an instance on this carrier is refused with. |
+| `editRefusal` | function | `(bound)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:209-210` | The sentence an edit that drops members is refused with: the sessions are going and the bindings on them are not. |
+| `deleteRefusal` | function | `(bound, id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:216` | The same, for a whole pool going away. |
+| `editForcedNotice` | function | `(id, bound)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:222` | What `logread` says when an edit went through on `force` anyway. |
+| `deleteForcedNotice` | function | `(id, bound)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/gates.uc:228-230` | And when a delete did. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/legacy.uc`
 
@@ -2212,30 +2224,30 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `AUDIT_BUDGET` | const | = `50` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:157-162` | Names the audit reads per tick, and the timer is one second - so this is names per second. |
-| `PRIORITY_BUDGET` | const | = `25` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:165-167` | Names the kernel put at the front of the queue, read per tick. |
-| `fold` | function | `(event)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:372-383` | One notify, folded in. |
-| `tick` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:569-579` | One second of reading: the kernel's queue first, then the sweep. |
-| `fill` | function | `(opts)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:635-655` | One dump, folded into every table. |
-| `dumpAudit` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:698-706` | The 60 s dump audit, below the ceiling only. |
-| `begin` | function | `(onLost)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:749-759` | Subscribe, then fill - in that order, which is §7's bootstrap rule and not a preference [N4]: a fill that ran first would miss every change made while it was running, and there is no second chance at those. |
-| `lost` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:790-800` | netifd went away - the aggregate object was dropped, or the connection was lost. |
-| `load` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:826-837` | Read the pool records and build one session table per pool. |
-| `pass` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1039` | Account for every attempt, including a fault between two stats reads. |
-| `start` | function | `(onRemove)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1071-1080` | Subscribe, fill, and arm the three timers: the counter pass, the 1 s audit and the 60 s dump audit. |
-| `stopLoops` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1105-1107` | Stop the loops. |
-| `settings` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1121` | The settings record, for `settings_get`. |
-| `applySettings` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1126-1136` | Settings changed: re-read them and apply the two that are loops rather than numbers - the pass interval, and whether this daemon watches at all. |
-| `poolState` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1159` | One pool's live table, by id, or null. |
-| `tables` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1166` | Every table, in declaration order - for the readers that walk them all. |
-| `ownerOf` | function | `(name)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1171` | Which pool owns a section, or null - one lookup, never a walk. |
-| `rates` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1178` | The per-device and per-pool rates the last counter reading produced. |
-| `rescanWritten` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1183-1184` | Re-read `/etc/config/network` into every table, now rather than at the next pass - what a verb that just wrote `option auto` calls. |
-| `upOf` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1194-1201` | Sections of this pool that are up right now, for the high-risk warnings. |
-| `readState` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1217-1225` | The read, as a door has to say it [F16]: `read` is `complete` under the §6a envelope's name, `auditing` is `{done,total}` while a sweep is under way, and `blind` is what netifd's silence last looked like. |
-| `blindState` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1241` | What netifd's silence last looked like, or null while it is answering. |
-| `stats` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1246` | What this file has done, for `stats`, for `selftest` and for a probe. |
-| `reset` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1282-1288` | Everything forgotten: tables, completeness, auditor, counters - for a probe that wants a second router in the same process. |
+| `AUDIT_BUDGET` | const | = `50` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:158-163` | Names the audit reads per tick, and the timer is one second - so this is names per second. |
+| `PRIORITY_BUDGET` | const | = `25` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:166-168` | Names the kernel put at the front of the queue, read per tick. |
+| `fold` | function | `(event)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:373-384` | One notify, folded in. |
+| `tick` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:570-580` | One second of reading: the kernel's queue first, then the sweep. |
+| `fill` | function | `(opts)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:636-656` | One dump, folded into every table. |
+| `dumpAudit` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:699-707` | The 60 s dump audit, below the ceiling only. |
+| `begin` | function | `(onLost)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:750-760` | Subscribe, then fill - in that order, which is §7's bootstrap rule and not a preference [N4]: a fill that ran first would miss every change made while it was running, and there is no second chance at those. |
+| `lost` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:791-801` | netifd went away - the aggregate object was dropped, or the connection was lost. |
+| `load` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:827-838` | Read the pool records and build one session table per pool. |
+| `pass` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1040` | Account for every attempt, including a fault between two stats reads. |
+| `start` | function | `(onRemove)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1072-1081` | Subscribe, fill, and arm the three timers: the counter pass, the 1 s audit and the 60 s dump audit. |
+| `stopLoops` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1106-1108` | Stop the loops. |
+| `settings` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1122` | The settings record, for `settings_get`. |
+| `applySettings` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1127-1137` | Settings changed: re-read them and apply the two that are loops rather than numbers - the pass interval, and whether this daemon watches at all. |
+| `poolState` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1160` | One pool's live table, by id, or null. |
+| `tables` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1167` | Every table, in declaration order - for the readers that walk them all. |
+| `ownerOf` | function | `(name)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1172` | Which pool owns a section, or null - one lookup, never a walk. |
+| `rates` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1179` | The per-device and per-pool rates the last counter reading produced. |
+| `rescanWritten` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1184-1185` | Re-read `/etc/config/network` into every table, now rather than at the next pass - what a verb that just wrote `option auto` calls. |
+| `upOf` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1195-1202` | Sections of this pool that are up right now, for the high-risk warnings. |
+| `readState` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1218-1226` | The read, as a door has to say it [F16]: `read` is `complete` under the §6a envelope's name, `auditing` is `{done,total}` while a sweep is under way, and `blind` is what netifd's silence last looked like. |
+| `blindState` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1242` | What netifd's silence last looked like, or null while it is answering. |
+| `stats` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1247` | What this file has done, for `stats`, for `selftest` and for a probe. |
+| `reset` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc:1283-1289` | Everything forgotten: tables, completeness, auditor, counters - for a probe that wants a second router in the same process. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc`
 
@@ -2243,12 +2255,12 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `desired` | function | `(one, carrierMac)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:282-293` | Everything one pool should have in /etc/config/network. |
-| `reconcile` | function | `(one, previous, carrierMac)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:298-309` | Make the router match the record. |
-| `removeAll` | function | `(one)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:401-408` | Take every section a pool's record derives off the router. |
-| `readState` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:461-463` | One interface reading for a synchronous batch of pools. |
-| `stateOf` | function | `(one, reading)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:468-478` | What of a pool is actually written right now, and what merely looks like it. |
-| `setAutostart` | function | `(names, enabled)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:506` | Set or clear `option auto '0'` - how Disable and Enable are spelled. |
+| `desired` | function | `(one, carrierMac)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:283-294` | Everything one pool should have in /etc/config/network. |
+| `reconcile` | function | `(one, previous, carrierMac)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:299-310` | Make the router match the record. |
+| `removeAll` | function | `(one)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:402-409` | Take every section a pool's record derives off the router. |
+| `readState` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:462-464` | One interface reading for a synchronous batch of pools. |
+| `stateOf` | function | `(one, reading)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:469-479` | What of a pool is actually written right now, and what merely looks like it. |
+| `setAutostart` | function | `(names, enabled)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:507` | Set or clear `option auto '0'` - how Disable and Enable are spelled. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc`
 
@@ -2256,21 +2268,21 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `reloadSoon` | function | `(removed)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:96-97` | A network reload is owed. |
-| `firewallSoon` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:102` | A firewall reload is owed. |
-| `attachLive` | function | `(deps)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:122-123` | Wire the two live hooks. |
-| `deviceInfo` | function | `(wanted)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:140-149` | `{ name: { up, macaddr } }` from netifd, or sysfs when it does not answer. |
-| `carrierMacOf` | function | `(name, devices)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:208` | The carrier's MAC, lowercased, or '' when it cannot be known right now. |
-| `macvlanReady` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:223-231` | Whether the macvlan kernel module is loaded. |
-| `networkSectionNames` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:238` | Every interface section name in /etc/config/network, or null. |
-| `routerFacts` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:253-261` | What this router can carry, as far as this daemon can tell. |
-| `gate` | function | `(one, creating, previous)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:392-398` | The whole gate: `{ok, findings}`, ok meaning no finding is an error. |
-| `reconcile` | function | `(pools, retiring)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:596-606` | Make the firewall match the records. |
-| `check` | function | `(args)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1291` | `pool_check`: the same gate every mutation runs, and nothing is written. |
-| `create` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1296-1297` | Create from a 0600 file - the path for callers that reach ubus by running `ubus call`, where an inline password would sit in a command line. |
-| `add` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1322-1323` | Create from inline args - the path for LuCI, which reaches this daemon over the ubus socket where nothing is ever a command line. |
-| `set` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1333-1336` | _see header_ |
-| `remove` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1346-1348` | `pool_delete`: refuse early (O102's `deleteRefusalEarly` above) when the pool is not there or something still names it, then delete for real inside the guard - `force` is the only way past either refusal. |
+| `reloadSoon` | function | `(removed)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:97-98` | A network reload is owed. |
+| `firewallSoon` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:103` | A firewall reload is owed. |
+| `attachLive` | function | `(deps)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:123-124` | Wire the two live hooks. |
+| `deviceInfo` | function | `(wanted)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:141-150` | `{ name: { up, macaddr } }` from netifd, or sysfs when it does not answer. |
+| `carrierMacOf` | function | `(name, devices)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:209` | The carrier's MAC, lowercased, or '' when it cannot be known right now. |
+| `macvlanReady` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:224-232` | Whether the macvlan kernel module is loaded. |
+| `networkSectionNames` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:239` | Every interface section name in /etc/config/network, or null. |
+| `routerFacts` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:254-262` | What this router can carry, as far as this daemon can tell. |
+| `gate` | function | `(one, creating, previous)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:393-399` | The whole gate: `{ok, findings}`, ok meaning no finding is an error. |
+| `reconcile` | function | `(pools, retiring)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:647-657` | Make the firewall match the records. |
+| `check` | function | `(args)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1350` | `pool_check`: the same gate every mutation runs, and nothing is written. |
+| `create` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1355-1356` | Create from a 0600 file - the path for callers that reach ubus by running `ubus call`, where an inline password would sit in a command line. |
+| `add` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1381-1382` | Create from inline args - the path for LuCI, which reaches this daemon over the ubus socket where nothing is ever a command line. |
+| `set` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1392-1395` | _see header_ |
+| `remove` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1405-1407` | `pool_delete`: refuse early (O102's `deleteRefusalEarly` above) when the pool is not there or something still names it, then delete for real inside the guard - `force` is the only way past either refusal. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc`
 
@@ -2321,15 +2333,15 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `RELEASE` | const | = `'3.0.0'` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:55-57` | The package release, and the ubus contract version, which move apart: see `pppoe/service.uc`, which re-exports both for `pppoed.uc`'s banner. |
-| `API_VERSION` | const | = `6` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:60-69` | 4 since 2.4.0: `sessions` pages and says how many rows there are, `action` takes a pool by name, `info` and `sessions` say whether netifd is answering, and `pool_check` says what the router can do. |
-| `PAGE` | const | = `{` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:86-100` | The paging block of `packages/contract/bm.pppoe.json`'s `sessions`, carried here because a controller cannot read the contract at run time. |
-| `served` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:125` | One more call answered, counted where `stats` can read it. |
-| `rows` | function | `(args)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:178-197` | A page of session rows. |
-| `info` | function | `(members)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:304-311` | `bm.pppoe info`: what every pool is and how it is doing, one row per pool off `live.tables()` plus the legacy pools `ctl/legacy.uc` can still remove. |
-| `stats` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:387-393` | _see header_ |
-| `pass` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:452` | `reconcile`: one counter pass, run now instead of at the next tick. |
-| `reload` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:459-472` | `reload`: re-read `/etc/config/bm_pppoe` and apply it, without a restart. |
+| `RELEASE` | const | = `'3.0.0'` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:56-58` | The package release, and the ubus contract version, which move apart: see `pppoe/service.uc`, which re-exports both for `pppoed.uc`'s banner. |
+| `API_VERSION` | const | = `6` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:61-70` | 4 since 2.4.0: `sessions` pages and says how many rows there are, `action` takes a pool by name, `info` and `sessions` say whether netifd is answering, and `pool_check` says what the router can do. |
+| `PAGE` | const | = `{` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:87-101` | The paging block of `packages/contract/bm.pppoe.json`'s `sessions`, carried here because a controller cannot read the contract at run time. |
+| `served` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:126` | One more call answered, counted where `stats` can read it. |
+| `rows` | function | `(args)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:179-198` | A page of session rows. |
+| `info` | function | `(members)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:305-312` | `bm.pppoe info`: what every pool is and how it is doing, one row per pool off `live.tables()` plus the legacy pools `ctl/legacy.uc` can still remove. |
+| `stats` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:388-394` | _see header_ |
+| `pass` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:453` | `reconcile`: one counter pass, run now instead of at the next tick. |
+| `reload` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/sessions.uc:460-473` | `reload`: re-read `/etc/config/bm_pppoe` and apply it, without a restart. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/settings.uc`
 
@@ -2363,7 +2375,7 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `main` | function | `(argv, io)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc:111-117` | `bmpppoe`'s whole dispatch: parse `argv`, ask the running daemon over the bus for whichever verb was named, hand the answer to `cli_print.uc`. |
+| `main` | function | `(argv, io)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc:112-118` | `bmpppoe`'s whole dispatch: parse `argv`, ask the running daemon over the bus for whichever verb was named, hand the answer to `cli_print.uc`. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli_print.uc`
 
@@ -2439,24 +2451,24 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `BINDINGS_MAINTAINED` | const | = `true` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:64-78` | The one-to-one bindings are kept in force whether or not the instance half is switched on. |
-| `guardFor` | function | `(sent, arms)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:140-149` | What `withGuardAsync` is handed, once `wouldArm` has already been asked. |
-| `configuredBinding` | function | `(id, snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:162` | The binding by that name as the file has it, refused ones included. |
-| `rawSection` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:210-219` | One section exactly as UCI holds it, for putting back after a refused write. |
-| `putBack` | function | `(uci, id, previous)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:230-256` | Put the section back the way it was, after a write the config reader refused. |
-| `restore` | function | `(id, previous, kind)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:300-318` | `putBack`, committed, for one section - a binding's, an instance's or the main section's. |
-| `routedTables` | function | `(list, snap, given)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:341-359` | Every routing table number something on this router is already routing through. |
-| `wanTablesTaken` | function | `(list, snap, given)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:399-410` | The same, for choosing a table to give a WAN that has none. |
-| `bandOnPool` | function | `(snap, given)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:424-433` | Why this router can hand out no WAN routing table at all, or null. |
-| `context` | function | `(args, ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:522-537` | Everything one binding call has to read off the router, read once. |
-| `bindPlan` | function | `(args, ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:608-620` | Everything `bind` decides before it writes anything, decided once. |
-| `writeBindSection` | function | `(uci, spec)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:650` | One binding's fields into the cursor. |
-| `refusalsOf` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:689-701` | Which sections the reader refuses, before a write, as id -> reason or ''. |
-| `collateral` | function | `(before, snap, mine)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:711-717` | The bystanders a write broke: refused now, clean before, and not its own. |
-| `bind` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:886-893` | `bind`, under the guard. |
-| `unbind` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:964-965` | `unbind`, under the guard. |
-| `PAGE` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:1008-1016` | _see header_ |
-| `bindings` | function | `(id, source, opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:1133-1155` | Every binding in the file, with what the router is doing about it. |
+| `BINDINGS_MAINTAINED` | const | = `true` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:65-79` | The one-to-one bindings are kept in force whether or not the instance half is switched on. |
+| `guardFor` | function | `(sent, arms)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:141-150` | What `withGuardAsync` is handed, once `wouldArm` has already been asked. |
+| `configuredBinding` | function | `(id, snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:163` | The binding by that name as the file has it, refused ones included. |
+| `rawSection` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:211-220` | One section exactly as UCI holds it, for putting back after a refused write. |
+| `putBack` | function | `(uci, id, previous)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:231-257` | Put the section back the way it was, after a write the config reader refused. |
+| `restore` | function | `(id, previous, kind)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:301-319` | `putBack`, committed, for one section - a binding's, an instance's or the main section's. |
+| `routedTables` | function | `(list, snap, given)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:342-360` | Every routing table number something on this router is already routing through. |
+| `wanTablesTaken` | function | `(list, snap, given)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:400-411` | The same, for choosing a table to give a WAN that has none. |
+| `bandOnPool` | function | `(snap, given)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:425-434` | Why this router can hand out no WAN routing table at all, or null. |
+| `context` | function | `(args, ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:523-538` | Everything one binding call has to read off the router, read once. |
+| `bindPlan` | function | `(args, ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:609-621` | Everything `bind` decides before it writes anything, decided once. |
+| `writeBindSection` | function | `(uci, spec)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:651` | One binding's fields into the cursor. |
+| `refusalsOf` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:690-702` | Which sections the reader refuses, before a write, as id -> reason or ''. |
+| `collateral` | function | `(before, snap, mine)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:712-718` | The bystanders a write broke: refused now, clean before, and not its own. |
+| `bind` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:887-894` | `bind`, under the guard. |
+| `unbind` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:965-966` | `unbind`, under the guard. |
+| `PAGE` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:1009-1017` | _see header_ |
+| `bindings` | function | `(id, source, opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:1134-1156` | Every binding in the file, with what the router is doing about it. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_check.uc`
 
@@ -2472,8 +2484,8 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `bindMany` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_many.uc:442` | `bind_many`, under the guard. |
-| `unbindMany` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_many.uc:458` | `unbind_many`, under the guard. |
+| `bindMany` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_many.uc:443` | `bind_many`, under the guard. |
+| `unbindMany` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_many.uc:459` | `unbind_many`, under the guard. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/config.uc`
 
@@ -2568,13 +2580,13 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `tableStillFenced` | function | `(snap, instance, going)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:66-83` | Is another instance still going to be fencing with this one's table? |
-| `claimedPrefs` | function | `(instance, list, present, siblings)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:122-142` | The rule priorities another instance can be shown to own. |
-| `scope` | function | `(instance, st, list, present, siblings)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:167-186` | What to scope a flush by, or the sentence saying why it must not happen. |
-| `strand` | function | `(id, instance, lanCidr)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:262` | Remember an instance whose rules could not come off before it was dropped. |
-| `unstrand` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:267` | And forget it once they have. |
-| `stranded` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:272` | The ids owed a flush, sorted. |
-| `flush` | function | `(args, opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:688-695` | Take this package's rules off the router: one instance's, or every one. |
+| `tableStillFenced` | function | `(snap, instance, going)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:67-84` | Is another instance still going to be fencing with this one's table? |
+| `claimedPrefs` | function | `(instance, list, present, siblings)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:123-143` | The rule priorities another instance can be shown to own. |
+| `scope` | function | `(instance, st, list, present, siblings)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:168-187` | What to scope a flush by, or the sentence saying why it must not happen. |
+| `strand` | function | `(id, instance, lanCidr)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:263` | Remember an instance whose rules could not come off before it was dropped. |
+| `unstrand` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:268` | And forget it once they have. |
+| `stranded` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:273` | The ids owed a flush, sorted. |
+| `flush` | function | `(args, opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/flush.uc:689-696` | Take this package's rules off the router: one instance's, or every one. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc`
 
@@ -2582,17 +2594,17 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `RELEASE` | const | = `'3.0.0'` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:44-46` | This package's own version, independent of `API_VERSION` below - see the file header for why both live here rather than in `runtime/daemon.uc` or `ctl/settings.uc`. |
-| `API_VERSION` | const | = `4` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:49-70` | The ubus contract version, separate from the release. |
-| `served` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:131` | One more call answered. |
-| `summary` | function | `(st)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:138-145` | _see header_ |
-| `info` | function | `(opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:241-242` | Everything the module needs to decide whether to drive this router here - the one-line docblock `service.uc` had stacked above `netlinkCounters`'s. |
-| `stats` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:320-327` | _see header_ |
-| `settingsGet` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:430` | `settings_get`. |
-| `PAGE_INTERFACES` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:435-447` | The paging block of `packages/contract/bm.wanbind.json`'s `layout`, carried here because a controller cannot read the contract at run time. |
-| `interfaces` | function | `(opts, internalAll)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:462-481` | What this router thinks each of its interfaces is, and why. |
-| `PAGE_WANLIST` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:556-566` | The paging block of `packages/contract/bm.wanbind.json`'s `wans`, carried here because a controller cannot read the contract at run time. |
-| `wanList` | function | `(opts, internalAll)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:581-606` | Every interface this router could bind through, and the devices they sit on. |
+| `RELEASE` | const | = `'3.0.0'` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:45-47` | This package's own version, independent of `API_VERSION` below - see the file header for why both live here rather than in `runtime/daemon.uc` or `ctl/settings.uc`. |
+| `API_VERSION` | const | = `4` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:50-71` | The ubus contract version, separate from the release. |
+| `served` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:132` | One more call answered. |
+| `summary` | function | `(st)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:139-146` | _see header_ |
+| `info` | function | `(opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:242-243` | Everything the module needs to decide whether to drive this router here - the one-line docblock `service.uc` had stacked above `netlinkCounters`'s. |
+| `stats` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:321-328` | _see header_ |
+| `settingsGet` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:431` | `settings_get`. |
+| `PAGE_INTERFACES` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:436-448` | The paging block of `packages/contract/bm.wanbind.json`'s `layout`, carried here because a controller cannot read the contract at run time. |
+| `interfaces` | function | `(opts, internalAll)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:463-482` | What this router thinks each of its interfaces is, and why. |
+| `PAGE_WANLIST` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:557-567` | The paging block of `packages/contract/bm.wanbind.json`'s `wans`, carried here because a controller cannot read the contract at run time. |
+| `wanList` | function | `(opts, internalAll)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:582-607` | Every interface this router could bind through, and the devices they sit on. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc`
 
@@ -2600,17 +2612,17 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `liveList` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:182-186` | netifd's interfaces as the instance verbs have always asked for them: null when no bus is attached, which is what `service.attach(null)` means and what every "netifd did not answer" sentence below is written against. |
-| `dhcpCeilings` | function | `(lan)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:191-202` | What dnsmasq will hand out on this LAN, and where the two numbers live. |
-| `seatsFor` | function | `(spec, pool, cidrs)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:240-252` | How many clients this instance could ever seat. |
-| `configuredInstance` | function | `(id, snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:274` | The instance by that name as the file has it, refused ones included. |
-| `refuseInstanceId` | function | `(id, snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:284-292` | Why this name cannot be an instance, or null. |
-| `allocateInstance` | function | `(id, settings, configured, list)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:312-333` | The numbers a create is given when the caller named none. |
-| `mergeInstance` | function | `(id, args, live)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:384-397` | One spec out of what the caller sent and what the section already says. |
-| `instanceFindings` | function | `(spec, previous, live)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:446-460` | Everything wrong with this spec, weighed against this router. |
-| `instanceMoves` | function | `(spec, previous)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:882-894` | What the rules already on the router were written against and is now moving. |
-| `context` | function | `(args, snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:921-933` | EVERYTHING ONE INSTANCE CALL READS OFF THE ROUTER, READ ONCE. |
-| `instanceCheck` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:990-997` | What would happen, without anything happening. |
+| `liveList` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:183-187` | netifd's interfaces as the instance verbs have always asked for them: null when no bus is attached, which is what `service.attach(null)` means and what every "netifd did not answer" sentence below is written against. |
+| `dhcpCeilings` | function | `(lan)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:192-203` | What dnsmasq will hand out on this LAN, and where the two numbers live. |
+| `seatsFor` | function | `(spec, pool, cidrs)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:241-253` | How many clients this instance could ever seat. |
+| `configuredInstance` | function | `(id, snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:275` | The instance by that name as the file has it, refused ones included. |
+| `refuseInstanceId` | function | `(id, snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:285-293` | Why this name cannot be an instance, or null. |
+| `allocateInstance` | function | `(id, settings, configured, list)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:313-334` | The numbers a create is given when the caller named none. |
+| `mergeInstance` | function | `(id, args, live)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:385-398` | One spec out of what the caller sent and what the section already says. |
+| `instanceFindings` | function | `(spec, previous, live)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:447-461` | Everything wrong with this spec, weighed against this router. |
+| `instanceMoves` | function | `(spec, previous)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:883-895` | What the rules already on the router were written against and is now moving. |
+| `context` | function | `(args, snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:922-934` | EVERYTHING ONE INSTANCE CALL READS OFF THE ROUTER, READ ONCE. |
+| `instanceCheck` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:991-998` | What would happen, without anything happening. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc`
 
@@ -2618,9 +2630,9 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `raiseDhcpCeilings` | function | `(lan, wanted)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc:114-132` | Raise dnsmasq's two lease ceilings to what this pool can seat, and restart it. |
-| `instanceSet` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc:666-673` | `instance_set`, under the guard. |
-| `instanceDelete` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc:699-700` | `instance_delete`, under the guard. |
+| `raiseDhcpCeilings` | function | `(lan, wanted)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc:115-133` | Raise dnsmasq's two lease ceilings to what this pool can seat, and restart it. |
+| `instanceSet` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc:667-674` | `instance_set`, under the guard. |
+| `instanceDelete` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc:700-701` | `instance_delete`, under the guard. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc`
 
@@ -2628,18 +2640,18 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `attachBus` | function | `(bus)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:124-126` | The bus, forwarded to the facts store. |
-| `defaultRouteDevices` | function | `(set)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:131-150` | The netdevs the router's main table currently sends everything else out of. |
-| `statements` | function | `(routeDevices, captured)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:285-307` | Everything /etc/config and the kernel state about direction, read once. |
-| `clauses` | function | `(parts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:419-420` | "a", "a and b", "a, b and c" - evidence read as one sentence. |
-| `classify` | function | `(ifaces, said)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:425-430` | Weigh every interface in one sample against one reading of the router. |
-| `lanFor` | function | `(view, ip)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:435-438` | Which of this router's own LANs an address sits on, and how sure that is. |
-| `read` | function | `(opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:443-455` | The whole answer: what netifd has, weighed against what the router says. |
-| `routerView` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:466-474` | The classified router, read once and shared with whatever else this call does. |
-| `leaseMap` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:490-502` | Every lease on the router, keyed by MAC - the shape this package indexes. |
-| `leaseFor` | function | `(mac, current)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:517` | The lease a MAC holds right now, normalised, or nothing. |
-| `lanNames` | function | `(list)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:532-533` | `name (cidr)` for each verdict, for a sentence that names what was looked in. |
-| `lanChoice` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:550-567` | The LAN a binding forwards from: the one named, checked, or the one the address sits on, worked out. |
+| `attachBus` | function | `(bus)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:125-127` | The bus, forwarded to the facts store. |
+| `defaultRouteDevices` | function | `(set)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:132-151` | The netdevs the router's main table currently sends everything else out of. |
+| `statements` | function | `(routeDevices, captured)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:286-308` | Everything /etc/config and the kernel state about direction, read once. |
+| `clauses` | function | `(parts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:420-421` | "a", "a and b", "a, b and c" - evidence read as one sentence. |
+| `classify` | function | `(ifaces, said)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:426-431` | Weigh every interface in one sample against one reading of the router. |
+| `lanFor` | function | `(view, ip)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:436-439` | Which of this router's own LANs an address sits on, and how sure that is. |
+| `read` | function | `(opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:444-456` | The whole answer: what netifd has, weighed against what the router says. |
+| `routerView` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:467-475` | The classified router, read once and shared with whatever else this call does. |
+| `leaseMap` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:491-503` | Every lease on the router, keyed by MAC - the shape this package indexes. |
+| `leaseFor` | function | `(mac, current)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:518` | The lease a MAC holds right now, normalised, or nothing. |
+| `lanNames` | function | `(list)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:533-534` | `name (cidr)` for each verdict, for a sentence that names what was looked in. |
+| `lanChoice` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:551-568` | The LAN a binding forwards from: the one named, checked, or the one the address sits on, worked out. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lease_events.uc`
 
@@ -2660,11 +2672,11 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `PAGE` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/monitor.uc:69-82` | _see header_ |
-| `report` | function | `(input)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/monitor.uc:138` | Every rule on the router, whose it is, and what its table does. |
-| `explain` | function | `(input)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/monitor.uc:143-149` | One rule, and why it is there. |
-| `ruleExplain` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/monitor.uc:154-167` | The router's whole ip rule table, and the routes behind it. |
-| `rulesReport` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/monitor.uc:185-201` | `rules`: every rule on the router, classified, collapsed, and - since T64 - filtered and sorted for a caller who asked to page. |
+| `PAGE` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/monitor.uc:70-83` | _see header_ |
+| `report` | function | `(input)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/monitor.uc:139` | Every rule on the router, whose it is, and what its table does. |
+| `explain` | function | `(input)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/monitor.uc:144-150` | One rule, and why it is there. |
+| `ruleExplain` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/monitor.uc:155-168` | The router's whole ip rule table, and the routes behind it. |
+| `rulesReport` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/monitor.uc:186-202` | `rules`: every rule on the router, classified, collapsed, and - since T64 - filtered and sorted for a caller who asked to page. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/offline.uc`
 
@@ -2683,8 +2695,8 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `PAGE` | const | = `{ rows: 'options', default: 50, max: 500,` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/options.uc:6` | Search and sort the eligible choices before returning a bounded window. |
-| `choices` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/options.uc:21` | Project WAN/LAN/carrier labels with the source's read/audit state preserved. |
+| `PAGE` | const | = `{ rows: 'options', default: 50, max: 500,` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/options.uc:7` | Search and sort the eligible choices before returning a bounded window. |
+| `choices` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/options.uc:22` | Project WAN/LAN/carrier labels with the source's read/audit state preserved. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc`
 
@@ -2692,21 +2704,21 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `attach` | function | `(given)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:178` | The daemon hands over the two things a pass cannot work out for itself. |
-| `tableBaseOf` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:192-198` | The band this router allocates WAN routing tables from. |
-| `reservedWans` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:232-244` | The WANs a one-to-one binding has named, which an instance may not seat on. |
-| `reservedAddresses` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:261-276` | The addresses a hand-placed binding already decides, as mac -> ip. |
-| `localEscapes` | function | `(snap, view, dests)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:341-353` | The LAN-local escape rules: one per LAN, consulted before every binding. |
-| `context` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:419-439` | EVERYTHING ONE PASS READS, READ ONCE - and the reason this is a function rather than twenty lines inside `pass()`. |
-| `pass` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:614` | Record unread and exceptional attempts as well as completed passes. |
-| `run` | function | `(kind)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:629-636` | The one place a pass is run from, so that every pass is accounted for. |
-| `soon` | function | `(reason)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:649-655` | Ask for a pass shortly, and fold this request into any already asked for. |
-| `schedule` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:686-698` | The reconcile timer: one object, re-armed from inside its own callback. |
-| `netifdState` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:720` | Whether netifd is answering, as every surface reads it. |
-| `report` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:730-731` | How many passes have run, when the last one was, and where it spent its time. |
-| `pending` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:745` | Whether a pass is already due, and when. |
-| `reset` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:750` | Between blocks of a probe: the counters and the timers, not the deps. |
-| `reconcileNow` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:923` | Count synchronous UI/CLI passes; scheduling a nudge is not a pass. |
+| `attach` | function | `(given)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:179` | The daemon hands over the two things a pass cannot work out for itself. |
+| `tableBaseOf` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:193-199` | The band this router allocates WAN routing tables from. |
+| `reservedWans` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:233-245` | The WANs a one-to-one binding has named, which an instance may not seat on. |
+| `reservedAddresses` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:262-277` | The addresses a hand-placed binding already decides, as mac -> ip. |
+| `localEscapes` | function | `(snap, view, dests)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:342-354` | The LAN-local escape rules: one per LAN, consulted before every binding. |
+| `context` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:420-440` | EVERYTHING ONE PASS READS, READ ONCE - and the reason this is a function rather than twenty lines inside `pass()`. |
+| `pass` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:615` | Record unread and exceptional attempts as well as completed passes. |
+| `run` | function | `(kind)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:630-637` | The one place a pass is run from, so that every pass is accounted for. |
+| `soon` | function | `(reason)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:650-656` | Ask for a pass shortly, and fold this request into any already asked for. |
+| `schedule` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:687-699` | The reconcile timer: one object, re-armed from inside its own callback. |
+| `netifdState` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:721` | Whether netifd is answering, as every surface reads it. |
+| `report` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:731-732` | How many passes have run, when the last one was, and where it spent its time. |
+| `pending` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:746` | Whether a pass is already due, and when. |
+| `reset` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:751` | Between blocks of a probe: the counters and the timers, not the deps. |
+| `reconcileNow` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc:924` | Count synchronous UI/CLI passes; scheduling a nudge is not a pass. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pools.uc`
 
@@ -2742,9 +2754,9 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `instanceForwardings` | function | `(rows)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare_instance.uc:28-39` | The forwardings this package wrote for instances: id -> list of `{section, src, dest, render}`. |
-| `prepareInstance` | function | `(instance, pool, view, ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare_instance.uc:67-71` | Everything one instance needs written. |
-| `withdrawInstance` | function | `(id, ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare_instance.uc:234` | Take an instance's numbered set of forwardings off the router. |
+| `instanceForwardings` | function | `(rows)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare_instance.uc:29-40` | The forwardings this package wrote for instances: id -> list of `{section, src, dest, render}`. |
+| `prepareInstance` | function | `(instance, pool, view, ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare_instance.uc:68-72` | Everything one instance needs written. |
+| `withdrawInstance` | function | `(id, ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/prepare_instance.uc:235` | Take an instance's numbered set of forwardings off the router. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile.uc`
 
@@ -2761,11 +2773,11 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `tableIdentity` | function | `(st, present, pool, proof)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc:67-75` | Identify existing scoped client rules, without changing state or the router. |
-| `expire` | function | `(st, current, now)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc:161-169` | Forget clients whose lease has been gone longer than the grace. |
-| `adopt` | function | `(st, present, pool, current, now, proof)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc:193-201` | Rebuild who holds what from the rules on the router. |
-| `errorTimers` | function | `(st, pool, now)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc:331-345` | How long each WAN has been failing, and who should be moved off it. |
-| `remap` | function | `(st, pool, now)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc:360-369` | Move every client off a WAN that has been failing longer than the grace. |
+| `tableIdentity` | function | `(st, present, pool, proof)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc:68-76` | Identify existing scoped client rules, without changing state or the router. |
+| `expire` | function | `(st, current, now)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc:162-170` | Forget clients whose lease has been gone longer than the grace. |
+| `adopt` | function | `(st, present, pool, current, now, proof)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc:194-202` | Rebuild who holds what from the rules on the router. |
+| `errorTimers` | function | `(st, pool, now)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc:332-346` | How long each WAN has been failing, and who should be moved off it. |
+| `remap` | function | `(st, pool, now)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile_adopt.uc:361-370` | Move every client off a WAN that has been failing longer than the grace. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reload.uc`
 
@@ -2814,26 +2826,26 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `PAGE_ASSIGNMENTS` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:45-57` | _see header_ |
-| `PAGE_WAITING` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:72-79` | The same contract paging block, for `waiting` - see `PAGE_ASSIGNMENTS` above for what binds this to the contract and why. |
-| `each` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:101` | Every instance state, in config order. |
-| `instanceFor` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:111-116` | The instance a call means. |
-| `get` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:124` | The state for exactly this id, or null - no "the one" reading. |
-| `all` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:129-130` | Every state, keyed by id. |
-| `ids` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:135` | The ids in config order, as a copy. |
-| `put` | function | `(id, st)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:140-143` | _see header_ |
-| `drop` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:148-150` | Remove one instance's engine state from the registry - on its own when an instance is deleted, or paired with `put` above when `ctl/instance_set.uc` rebuilds one instead of updating it in place. |
-| `replace` | function | `(instances, order)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:155` | Both halves at once, which is what a load and a reload do. |
-| `reorder` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:161-167` | The order re-read from the file, for the ids this process holds. |
-| `main` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:177` | `{enabled, interval}`. |
-| `setMain` | function | `(value)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:182-184` | Replace `{enabled, interval}` wholesale - `main()`'s only writer, called after every read of `config wanbind 'main'` so the registry never answers with the settings a previous file held. |
-| `allAssignments` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:211-222` | Every seat, in WAN order, with no window on it at all. |
-| `assignments` | function | `(id, opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:265-275` | The rows a table shows: who is on which WAN, one page of them. |
-| `waiting` | function | `(id, opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:297` | And who is not, with their place in the queue. |
-| `pin` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:493` | Put this client on that WAN, and keep it there while it is remembered. |
-| `reassign` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:659-666` | Move this client to a different WAN, whichever one is free. |
-| `unassign` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:752` | Take this client off its WAN and keep it off until somebody says otherwise. |
-| `release` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:778` | And let it back in. |
+| `PAGE_ASSIGNMENTS` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:46-58` | _see header_ |
+| `PAGE_WAITING` | const | = `{` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:73-80` | The same contract paging block, for `waiting` - see `PAGE_ASSIGNMENTS` above for what binds this to the contract and why. |
+| `each` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:102` | Every instance state, in config order. |
+| `instanceFor` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:112-117` | The instance a call means. |
+| `get` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:125` | The state for exactly this id, or null - no "the one" reading. |
+| `all` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:130-131` | Every state, keyed by id. |
+| `ids` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:136` | The ids in config order, as a copy. |
+| `put` | function | `(id, st)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:141-144` | _see header_ |
+| `drop` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:149-151` | Remove one instance's engine state from the registry - on its own when an instance is deleted, or paired with `put` above when `ctl/instance_set.uc` rebuilds one instead of updating it in place. |
+| `replace` | function | `(instances, order)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:156` | Both halves at once, which is what a load and a reload do. |
+| `reorder` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:162-168` | The order re-read from the file, for the ids this process holds. |
+| `main` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:178` | `{enabled, interval}`. |
+| `setMain` | function | `(value)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:183-185` | Replace `{enabled, interval}` wholesale - `main()`'s only writer, called after every read of `config wanbind 'main'` so the registry never answers with the settings a previous file held. |
+| `allAssignments` | function | `(id)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:212-223` | Every seat, in WAN order, with no window on it at all. |
+| `assignments` | function | `(id, opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:266-276` | The rows a table shows: who is on which WAN, one page of them. |
+| `waiting` | function | `(id, opts)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:298` | And who is not, with their place in the queue. |
+| `pin` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:494` | Put this client on that WAN, and keep it there while it is remembered. |
+| `reassign` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:660-667` | Move this client to a different WAN, whichever one is free. |
+| `unassign` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:753` | Take this client off its WAN and keep it off until somebody says otherwise. |
+| `release` | function | `(args)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:779` | And let it back in. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc`
 
@@ -2841,25 +2853,25 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `WAN_TABLE_BASE` | const | = `tables.WAN_TABLE_BASE_DEFAULT` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:41-50` | Where a WAN's own routing table is numbered from when this half has to give one. |
-| `WAN_TABLE_SPAN` | const | = `tables.WAN_TABLE_SPAN` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:52` |  |
-| `RULE_PREF_BASE` | const | = `bands.RULE_PREF_BASE` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:54-66` | What an instance is stamped with when whoever created it named no number. |
-| `CATCH_ALL_PREF_BASE` | const | = `bands.CATCH_ALL_PREF_BASE` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:68` |  |
-| `CATCH_ALL_TABLE` | const | = `bands.TABLE_DEFAULT` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:70-77` | _see header_ |
-| `WAN_WARN_UPTIME` | const | = `5` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:80-84` | The default `wan_warn_uptime` a settings read falls back to when `/etc/config/bm_wanbind` names none. |
-| `WAN_ERROR_GRACE` | const | = `20` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:87-92` | _see header_ |
-| `RELEASE_GRACE` | const | = `120` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:95-98` | The default `release_grace` a settings read falls back to - the same two minutes `bm.wanbind.model.direct_plan.RELEASE_GRACE` defaults the planner to. |
-| `CATCH_ALL_SPAN` | const | = `bands.CATCH_ALL_SPAN` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:101-107` | How far above `catch_all_pref_base` a new instance may be seated. |
-| `MIN_PREF_SPAN` | const | = `bands.MIN_PREF_SPAN` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:114` |  |
-| `MAX_CLIENTS_PER_WAN` | const | = `4096` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:116-120` | The largest `clients_per_wan` this ctl layer will accept - imported by `ctl/instance_findings.uc` as the ceiling a spec is checked against. |
-| `MAX_TABLE` | const | = `bands.MAX_TABLE` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:123` |  |
-| `MAX_PREF` | const | = `bands.MAX_PREF` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:124` |  |
-| `MIN_INTERVAL` | const | = `5` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:126-129` | The lower interval bound `set()` below validates a write against: below this a full pass on a large LAN would overlap the previous one. |
-| `MAX_INTERVAL` | const | = `3600` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:132-133` | The upper interval bound `set()` validates against - see `MIN_INTERVAL` above for the matching, unlinked copy in `bm.wanbind.model.config_main`. |
-| `MAX_GRACE` | const | = `86400` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:136-139` | The longest any of the three per-instance timers may be. |
-| `read` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:163-182` | `config wanbind 'main'` in full, with the shipped defaults filled in. |
-| `set` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:505-514` | `settings_set`: the one T63 verb on §5.2's closed arming list. |
-| `get` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:526` | `settings_get`: the main section with the shipped defaults filled in. |
+| `WAN_TABLE_BASE` | const | = `tables.WAN_TABLE_BASE_DEFAULT` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:42-51` | Where a WAN's own routing table is numbered from when this half has to give one. |
+| `WAN_TABLE_SPAN` | const | = `tables.WAN_TABLE_SPAN` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:53` |  |
+| `RULE_PREF_BASE` | const | = `bands.RULE_PREF_BASE` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:55-67` | What an instance is stamped with when whoever created it named no number. |
+| `CATCH_ALL_PREF_BASE` | const | = `bands.CATCH_ALL_PREF_BASE` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:69` |  |
+| `CATCH_ALL_TABLE` | const | = `bands.TABLE_DEFAULT` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:71-78` | _see header_ |
+| `WAN_WARN_UPTIME` | const | = `5` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:81-85` | The default `wan_warn_uptime` a settings read falls back to when `/etc/config/bm_wanbind` names none. |
+| `WAN_ERROR_GRACE` | const | = `20` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:88-93` | _see header_ |
+| `RELEASE_GRACE` | const | = `120` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:96-99` | The default `release_grace` a settings read falls back to - the same two minutes `bm.wanbind.model.direct_plan.RELEASE_GRACE` defaults the planner to. |
+| `CATCH_ALL_SPAN` | const | = `bands.CATCH_ALL_SPAN` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:102-108` | How far above `catch_all_pref_base` a new instance may be seated. |
+| `MIN_PREF_SPAN` | const | = `bands.MIN_PREF_SPAN` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:115` |  |
+| `MAX_CLIENTS_PER_WAN` | const | = `4096` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:117-121` | The largest `clients_per_wan` this ctl layer will accept - imported by `ctl/instance_findings.uc` as the ceiling a spec is checked against. |
+| `MAX_TABLE` | const | = `bands.MAX_TABLE` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:124` |  |
+| `MAX_PREF` | const | = `bands.MAX_PREF` | _none_, at `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:125` |  |
+| `MIN_INTERVAL` | const | = `5` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:127-130` | The lower interval bound `set()` below validates a write against: below this a full pass on a large LAN would overlap the previous one. |
+| `MAX_INTERVAL` | const | = `3600` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:133-134` | The upper interval bound `set()` validates against - see `MIN_INTERVAL` above for the matching, unlinked copy in `bm.wanbind.model.config_main`. |
+| `MAX_GRACE` | const | = `86400` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:137-140` | The longest any of the three per-instance timers may be. |
+| `read` | function | `(snap)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:164-183` | `config wanbind 'main'` in full, with the shipped defaults filled in. |
+| `set` | function | `(args, done, caller)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:506-515` | `settings_set`: the one T63 verb on §5.2's closed arming list. |
+| `get` | function | `()` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/settings.uc:527` | `settings_get`: the main section with the shipped defaults filled in. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/support.uc`
 
@@ -2954,7 +2966,7 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `main` | function | `(argv, io)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc:582-588` | The whole command line. |
+| `main` | function | `(argv, io)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli.uc:583-589` | The whole command line. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_bind.uc`
 
@@ -2962,9 +2974,9 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `bindings` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_bind.uc:31-42` | Every binding in the file, and what the router is doing about each one. |
-| `bind` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_bind.uc:224-231` | Bind one address, or one device, to one WAN. |
-| `unbind` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_bind.uc:388-400` | Remove a binding: the section, and then the pass that takes its rule off. |
+| `bindings` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_bind.uc:32-43` | Every binding in the file, and what the router is doing about each one. |
+| `bind` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_bind.uc:225-232` | Bind one address, or one device, to one WAN. |
+| `unbind` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_bind.uc:389-401` | Remove a binding: the section, and then the pass that takes its rule off. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc`
 
@@ -2972,11 +2984,11 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `status` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:138` | `status`. |
-| `instances` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:230-238` | Every instance in the file, and what the daemon is making of it. |
-| `stats` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:294-305` | What this process is costing and how much work it has done. |
-| `check` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:331-338` | Read the configuration and report on it, without the daemon. |
-| `instance` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:416-429` | The four instance commands. |
+| `status` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:139` | `status`. |
+| `instances` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:231-239` | Every instance in the file, and what the daemon is making of it. |
+| `stats` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:295-306` | What this process is costing and how much work it has done. |
+| `check` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:332-339` | Read the configuration and report on it, without the daemon. |
+| `instance` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_instance.uc:417-430` | The four instance commands. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_print.uc`
 
@@ -3000,13 +3012,13 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `wans` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:72-75` | `wans` - every uplink this router has, its table, its zone and who is on it, plus the carriers those WANs are dialled or plugged over. |
-| `rules` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:118-122` | `rules` - every ip rule on this router, whose it is, and why - read over netlink by the daemon rather than by parsing `ip rule show` here, and printing the kernel's own baseline rows too. |
-| `verify` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:248-252` | `verify` - the rules that should be on this router, against the ones that are. |
-| `layout` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:312-317` | _see header_ |
-| `settings` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:360-365` | `settings [k=v...]` - the numbers the daemon works to, and the way to change them. |
-| `reconcile` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:449-450` | `reconcile` - run a full pass now and report what it did; `wait: true` because somebody typed this and is looking at the prompt. |
-| `flush` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:496-502` | `flush [--instance NAME]` - remove every rule this package wrote, or one named instance's, with no service needed. |
+| `wans` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:73-76` | `wans` - every uplink this router has, its table, its zone and who is on it, plus the carriers those WANs are dialled or plugged over. |
+| `rules` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:119-123` | `rules` - every ip rule on this router, whose it is, and why - read over netlink by the daemon rather than by parsing `ip rule show` here, and printing the kernel's own baseline rows too. |
+| `verify` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:249-253` | `verify` - the rules that should be on this router, against the ones that are. |
+| `layout` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:313-318` | _see header_ |
+| `settings` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:361-366` | `settings [k=v...]` - the numbers the daemon works to, and the way to change them. |
+| `reconcile` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:450-451` | `reconcile` - run a full pass now and report what it did; `wait: true` because somebody typed this and is looking at the prompt. |
+| `flush` | function | `(ctx)` | `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_rules.uc:497-503` | `flush [--instance NAME]` - remove every rule this package wrote, or one named instance's, with no service needed. |
 
 ### `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/cli_seats.uc`
 

@@ -60,6 +60,7 @@
 import { exists as pathExists, isDir, listDir, readText } from 'bm.api.fs';
 import { refusal } from 'bm.lib.errors';
 import { err } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 const SYS_NET = '/sys/class/net';
 const SYS_MODULE = '/sys/module';

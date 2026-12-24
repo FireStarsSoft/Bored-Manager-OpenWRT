@@ -915,7 +915,7 @@
                                                                         {
                                                                             "type": "note",
                                                                             "lines": [
-                                                                                "A compatible native stack still needs performance acceptance before automatic selection. A known defective rule library pauses rule operations; setup and diagnostics remain available."
+                                                                                "A compatible native stack still needs performance acceptance before automatic selection. Rule operations pause only while the loaded rule library differs from the one on disk, until the affected Bored Manager services are restarted; setup and diagnostics remain available."
                                                                             ]
                                                                         }
                                                                     ]

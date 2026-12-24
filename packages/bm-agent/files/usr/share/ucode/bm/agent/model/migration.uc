@@ -48,6 +48,7 @@
 // without re-parsing the sentence for a fact it already names.
 
 import { refusal } from 'bm.lib.errors';
+import { matchText as match } from 'bm.lib.pattern';
 import { intOr } from 'bm.lib.uci_values';
 
 /**

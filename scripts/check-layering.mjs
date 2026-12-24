@@ -1487,7 +1487,7 @@ function scanRaw(read, relPath, rule, pattern, describe, skip) {
       report(relPath, 'unaccounted', unaccountedFor(read, rule, `'${m[0]}'`, from, account))
       continue
     }
-    if (skip && skip(read.source, from)) continue
+    if (skip && skip(read.source, from, m)) continue
     report(relPath, rule, describe(m, lineOf(read.source, from)))
   }
 }
@@ -2740,6 +2740,84 @@ for (const [relPath] of classified) {
 
   scanRaw(read, relPath, 'loadfile', LOADFILE_RE, (m, line) =>
     `${line}: uses loadfile outside the one file packages/docs/layers.md#table:loadfile names for it (today: ${[...LOADFILE_ALLOWED].join(', ')}) - a loadfile of a path this gate cannot see ahead of time is exactly the risk O20 found, and a one-file allowlist closes it without a path-shape rule to get wrong: move the call into that file, or add a row there and say why`)
+}
+
+// ------------------------------------- rule: a pattern goes through bm.lib.pattern
+//
+// The two ucode builds a 25.12 router can carry read the same regex literal
+// differently on a text with a line break in it: `/^[a-z]+$/` means the whole
+// text on one and any one line of it on the other. `bm/lib/pattern.uc` says how
+// and puts it right, and a file gets that by importing `matchText as match` and
+// its two siblings above the first use. A file that forgets is a check that
+// lets `good\nbad` through on one of the two engines, compiles on both, and
+// passes every probe whose texts are one line long - so it is refused here.
+//
+// Only what ships is read: `packages/ci/` is not on a router.
+//
+// WHAT IS MATCHED is one of the three names standing where the built-in would
+// be reached: called, or handed on as a value (`let m = match;`). A `function
+// replace(` is a declaration, a `split` that is a local array is neither. Two
+// calls need no import: `replace` and `split` given a string literal to look
+// for, because a string is not a pattern. Any other second argument is refused
+// - a constant, a parameter - since this gate reads text and cannot see what
+// it holds.
+//
+// The import has to stand ABOVE the use. ucode binds a name while it compiles
+// the function that mentions it, so a function written above the import goes on
+// calling the built-in and says nothing (seen on the feed's build).
+//
+// WHAT IT CANNOT SEE: a name handed on in any other way (`apply(match, text)`,
+// `[ match ]`, `f || match`, `() => match`), which no file here does; a pattern
+// given to `fs.lsdir`, which takes one too and is given none here; a ucode
+// script without the `.uc` ending; and ucode written inside another language.
+// `openwrt/main/agent/bundle-archive.ts` is that last kind: it runs before the
+// agent is installed, so it cannot import this and tests for the break itself.
+const PATTERN_UC = 'packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc'
+const PATTERN_TAKERS = new Map([['match', 'matchText'], ['replace', 'replaceText'], ['split', 'splitText']])
+// The gap allows a comment between the name and its parenthesis. The name alone
+// is not matched: all three are words this tree's prose is full of.
+const PATTERN_TAKER_RE = new RegExp(
+  String.raw`(?<![.\w$])(match|replace|split)(?=(?:\s|/\*[\s\S]*?\*/|//[^\n]*\n)*(?:\?\.\s*)?\()` +
+    String.raw`|(?<=(?:[=:?]|\breturn)\s*)\b(match|replace|split)(?=\s*[;,:)}\]])`,
+  'g'
+)
+const STRING_LITERAL = /^(?:'(?:[^'\\]|\\[\s\S])*'|"(?:[^"\\]|\\[\s\S])*")$/
+
+/** Whether a hit is a call that cannot be handed a pattern, or no call at all. */
+function takesNoPattern(read, name, from) {
+  if (/\bfunction\s+$/.test(read.source.slice(0, from))) return true
+  if (name === 'match') return false
+  let open = nextCode(read, from + name.length)
+  if (read.source.startsWith('?.', open)) open = nextCode(read, open + 2)
+  if (read.source[open] !== '(') return false
+  const args = braceParts(read, open, ')')
+  return args != null && (args.parts.length < 2 || STRING_LITERAL.test(codeText(read, ...args.parts[1])))
+}
+
+for (const [relPath] of classified) {
+  if (!relPath.endsWith('.uc') || relPath.startsWith('packages/ci/') || relPath === PATTERN_UC) continue
+  const read = readSource(join(ROOT, relPath))
+  if (!read) continue
+
+  // The built-in's name -> the byte its replacement is imported by.
+  const imported = new Map()
+  for (const one of staticImports(read.source)) {
+    if (one.specifier !== 'bm.lib.pattern' || accountFor(read, one.from, one.to).verdict !== 'code') continue
+    for (const m of read.source.slice(one.from, one.to).matchAll(/([\w$]+)\s+as\s+([\w$]+)/g)) {
+      if (PATTERN_TAKERS.get(m[2]) === m[1]) imported.set(m[2], one.to)
+    }
+  }
+
+  scanRaw(
+    read,
+    relPath,
+    'pattern',
+    PATTERN_TAKER_RE,
+    (m, line) =>
+      `${line}: hands a pattern to the built-in ${m[0]}, which reads it line by line on one of the two ucode builds a router can carry - ` +
+      `import { ${PATTERN_TAKERS.get(m[0])} as ${m[0]} } from 'bm.lib.pattern' above it`,
+    (source, from, m) => imported.get(m[0]) <= from || takesNoPattern(read, m[0], from)
+  )
 }
 
 // ------------------------------------------- rule: one api file, one primitive

@@ -54,6 +54,7 @@
 
 import { isOk, isRefusal, reasonOf, refusal } from 'bm.lib.errors';
 import { debug, err } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 import { listDir, mkdirp, readJson, unlink, writeJson } from 'bm.api.fs';
 
 /**

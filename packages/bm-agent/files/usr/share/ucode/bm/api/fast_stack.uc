@@ -12,6 +12,7 @@ import { apkListInstalled } from 'bm.api.shell_argv';
 import { assess, releaseOf, firmwareMatches, mappedCurrent } from 'bm.lib.native_policy';
 import { BMFAST_ABI } from 'bm.version';
 import { err } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 const CATALOGUE = '/usr/share/bm/native-compat.json';
 const RTNL = '/usr/lib/ucode/rtnl.so';

@@ -66,6 +66,7 @@
 import { quote as quoteWord } from 'bm.lib.shell_quote';
 import { refusal } from 'bm.lib.errors';
 import { err } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 const MEMORY = 32;
 

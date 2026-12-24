@@ -40,6 +40,7 @@
 import { arrayOr, asJson, printPage, unverified } from 'bm.wanbind.view.cli_print';
 import { clauses } from 'bm.wanbind.model.layout_lan';
 import * as offlineCtl from 'bm.wanbind.ctl.offline';
+import { matchText as match } from 'bm.lib.pattern';
 
 // Every setting `settings_get` answers with, in the order it is worth
 // reading, and what each one is for - 2.5.0's own list, unchanged. A key

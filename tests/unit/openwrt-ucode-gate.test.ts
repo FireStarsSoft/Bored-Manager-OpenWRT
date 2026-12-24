@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
+import { BUNDLE_VALIDATE_UCODE } from '../../openwrt/main/agent/bundle-archive'
 
 /**
  * Every evasion `scripts/check-layering.mjs` has ever been shown, frozen.
@@ -170,6 +171,12 @@ const SHARED_MODEL = 'bm-t/files/usr/share/ucode/bm/model'
  * is the one this gate still counts the old way, every line, because there is
  * no JavaScript lexer here to tell a comment from a string in it. */
 const VIEW_JS = 'luci-app-bm/htdocs/luci-static/resources/view/bm'
+
+/** What a shipped file that uses a pattern has to start with: without it the
+ * `pattern` rule refuses the shape a case is really about. */
+const PATTERN_IMPORT =
+  "import { matchText as match, replaceText as replace, splitText as split } from 'bm.lib.pattern';\n"
+const UNCORRECTED = (name: string): string => `hands a pattern to the built-in ${name}, which reads it line by line`
 
 const EVASIONS: Case[] = [
   // --------------------------------------------- a C module outside api/
@@ -772,6 +779,56 @@ const EVASIONS: Case[] = [
     name: 'a } that closes no { is refused',
     files: { [`${CTL}/bind.uc`]: 'export const v = 1;\n}\n' },
     fails: [`${CTL}/bind.uc: 2: a } that closes no {`]
+  },
+  // ---------------------------------- a pattern the two ucode builds read apart
+  //
+  // Every one of these compiles on both builds and answers alike on them for a
+  // text of one line, so no other check here or in the probes can see it.
+  {
+    name: 'a pattern handed to each of the three built-ins with no import',
+    files: {
+      [`${CTL}/bind.uc`]:
+        'const WORD = /^[a-z]+$/;\n' +
+        'export function go(s) {\n' +
+        '\tif (!match(s, WORD)) return null;\n' +
+        "\treturn split(replace(s, /-/g, ''), WORD);\n" +
+        '}\n'
+    },
+    fails: [UNCORRECTED('match'), UNCORRECTED('replace'), UNCORRECTED('split')]
+  },
+  {
+    // ucode binds the name while it compiles the function, so `early` keeps
+    // the built-in for good. Seen on the build the package feed serves.
+    name: 'an import that stands below the function using it',
+    files: {
+      [`${LIB}/early.uc`]:
+        'export function early(s) { return match(s, /^a$/); };\n' +
+        PATTERN_IMPORT +
+        'export function late(s) { return match(s, /^a$/); };\n'
+    },
+    fails: [`${LIB}/early.uc: 1: ${UNCORRECTED('match')}`]
+  },
+  {
+    name: 'an import of another of the three under this name',
+    files: {
+      [`${CTL}/bind.uc`]:
+        "import { replaceText as match } from 'bm.lib.pattern';\nexport const go = (s) => match(s, /^a$/);\n"
+    },
+    fails: [UNCORRECTED('match')]
+  },
+  {
+    name: 'an import that is only a comment',
+    files: { [`${CTL}/bind.uc`]: `// ${PATTERN_IMPORT}export const go = (s) => match(s, /^a$/);\n` },
+    fails: [UNCORRECTED('match')]
+  },
+  {
+    name: 'the built-in under another name, and called past a comment or a ?.',
+    files: {
+      [`${CTL}/bind.uc`]:
+        'const m = match;\n' +
+        'export const go = (s) => m(s, /^a$/) || match /* here */ (s, /^b$/) || match?.(s, /^c$/);\n'
+    },
+    fails: [UNCORRECTED('match'), UNCORRECTED('match'), UNCORRECTED('match')]
   }
 ]
 
@@ -868,6 +925,7 @@ const LEGITIMATE: Case[] = [
     name: 'a regex after a statement header with no banned name in it passes',
     files: {
       [`${CTL}/bind.uc`]:
+        PATTERN_IMPORT +
         'export function go(s) {\n' +
         '\tif (s)\n' +
         '\t\treturn match(s, /[a-z0-9_]+/);\n' +
@@ -898,6 +956,7 @@ const LEGITIMATE: Case[] = [
     name: 'a regex containing a quote, a brace and a slash is one token',
     files: {
       [`${CTL}/bind.uc`]:
+        PATTERN_IMPORT +
         "const ODD = /['\"{}\\/]+/;\n" +
         'export function go(s) {\n' +
         "\treturn replace(s, ODD, '');\n" +
@@ -1054,6 +1113,7 @@ const LEGITIMATE: Case[] = [
     name: 'a regex after an if( ) is still a regex',
     files: {
       [`${CTL}/bind.uc`]:
+        PATTERN_IMPORT +
         'export function go(s) {\n' +
         '\tif (length(s))\n' +
         '\t\treturn match(s, /^bm-[a-z]+$/) ? 1 : 0;\n' +
@@ -1065,6 +1125,7 @@ const LEGITIMATE: Case[] = [
     name: 'a regex after while( ), for( ; ; ) and for( in ) is still a regex',
     files: {
       [`${CTL}/bind.uc`]:
+        PATTERN_IMPORT +
         'export function go(rows) {\n' +
         '\tlet n = 0;\n' +
         '\twhile (n < 1) n += match("a", /a/) ? 1 : 1;\n' +
@@ -1109,6 +1170,7 @@ const LEGITIMATE: Case[] = [
     name: 'a real switch statement, with a block per case and a default',
     files: {
       [`${CTL}/bind.uc`]:
+        PATTERN_IMPORT +
         'export function go(a) {\n' +
         '\tswitch (a) {\n' +
         '\tcase 1: { return "one"; }\n' +
@@ -1155,6 +1217,7 @@ const LEGITIMATE: Case[] = [
     name: 'a catch with no parameter still opens a block',
     files: {
       [`${CTL}/bind.uc`]:
+        PATTERN_IMPORT +
         'export function go() {\n' +
         '\ttry {\n' +
         '\t\tdie("x");\n' +
@@ -1176,6 +1239,32 @@ const LEGITIMATE: Case[] = [
         'export default table;\n'
     }
   },
+  {
+    // A string is no pattern, so these two calls answer alike on both builds.
+    name: 'replace and split given a string to look for need no import',
+    files: {
+      [`${CTL}/bind.uc`]:
+        "export const go = (s) => split(replace(s, \"it's\", ','), '\\n', 2);\n"
+    }
+  },
+  {
+    // `ctl/seats.uc` exports a `replace` and `ctl/instance_findings.uc` has a
+    // `split` that is an array.
+    name: 'a function and a variable of the same name are not the built-in',
+    files: {
+      [`${CTL}/seats.uc`]:
+        'export function replace(rows, order) { return rows[order]; };\n' +
+        'export function go(rows) {\n' +
+        '\tlet split = [];\n' +
+        '\tpush(split, { match: rows.match });\n' +
+        "\treturn length(split) ? join(', ', split) : rows.match(1);\n" +
+        '}\n'
+    }
+  },
+  {
+    name: 'a probe is not on a router and may ask the built-in itself',
+    files: { 'ci/probes/lib-one.uc': 'print(match("a\\nb", /^a$/));\n' }
+  }
 ]
 
 describe('the router-side ucode gate refuses every evasion it has been shown', () => {
@@ -1205,6 +1294,15 @@ describe('and passes every shape someone has a reason to write', () => {
     const out = execFileSync(process.execPath, [GATE], { encoding: 'utf8', cwd: REPO })
     expect(out).toContain('ok    ')
     expect(out).not.toContain('FAIL  ')
+  })
+
+  it('the inline ucode the pattern rule cannot see tests for a line break before each pattern', () => {
+    // It runs before the agent is installed, so `bm.lib.pattern` is not there
+    // to import, and an archive name with a break in it would pass on the
+    // feed's build. This reads the text; it does not run it. What is left once
+    // the guarded calls are taken out may hold no pattern.
+    const rest = BUNDLE_VALIDATE_UCODE.replace(/index\((\w+), '\\n'\) >= 0 \|\| !match\(\1, \/.*?\/\)/g, '')
+    expect(rest.match(/.*(?:\b(?:match|regexp)\s*\(|[,=(]\s*\/).*/g)).toBeNull()
   })
 })
 

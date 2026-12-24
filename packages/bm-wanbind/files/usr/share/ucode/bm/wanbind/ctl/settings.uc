@@ -21,6 +21,7 @@ import * as tables from 'bm.model.tables';
 import * as bands from 'bm.model.bands';
 
 import { notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 import { refusedBeforeGuard, withGuardAsync } from 'bm.ctl.guarded';
 

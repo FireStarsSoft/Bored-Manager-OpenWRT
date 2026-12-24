@@ -70,6 +70,7 @@ import { apkListInstalled, apkArchitecture } from 'bm.api.shell_argv';
 import { capture } from 'bm.api.shell';
 import { freeKb as spaceFreeKb } from 'bm.api.apk_space';
 import { debug } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 // The only two options this tree may hand apk, as constants rather than as
 // anything a caller can spell. `--force-reinstall` is OpenWrt's own patch to

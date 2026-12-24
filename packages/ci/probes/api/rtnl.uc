@@ -141,10 +141,10 @@ check('and allRules() still sees it, with the table it did not carry as 0',
 // has three readers rather than one.
 
 // The third one is netifd's shape: no source, no destination, and an `iif`.
-// netifd sends FRA_IFNAME for it (`netifd-src/system-linux.c:3653-3654`) and
-// the module answers that under `iif` (`ucode-src/lib/rtnl.c:1200`), so
-// "selector-less" here means the two SELECTORS and not "nothing readable" -
-// which is what §4.8 and §4.9 say about this rule and is a design defect.
+// netifd sends FRA_IFNAME for it (`netifd-src/system-linux.c:3653-3654`). A
+// correct module answers that under `iif`, as here; the one 25.12 ships drops
+// the name (`ucode-src/lib/rtnl.c:1200`). So "selector-less" here means the two
+// SELECTORS and not "nothing readable".
 kernel.setRules([
 	{ priority: 100, src: '10.0.0.7/32', table: 201 },
 	{ priority: 30000, dst: '203.0.113.0/24', table: 202 },

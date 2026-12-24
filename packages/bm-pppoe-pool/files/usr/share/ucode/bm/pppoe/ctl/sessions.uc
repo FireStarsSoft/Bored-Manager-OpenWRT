@@ -42,6 +42,7 @@
 
 import { procSelfStatus } from 'bm.api.fs';
 import { intOr, text } from 'bm.lib.uci_values';
+import { matchText as match } from 'bm.lib.pattern';
 import * as ceilings from 'bm.model.ceilings';
 import { normalize as pageOf, guard as pageGuard, window as pageWindow } from 'bm.model.paging';
 

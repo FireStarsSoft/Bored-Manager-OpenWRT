@@ -24,6 +24,7 @@
 // from before the last reload.
 
 import { notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 import { normalize as pageOf, guard as pageGuard, window as pageWindow, asked as pagingAsked } from 'bm.model.paging';
 

@@ -1,4 +1,12 @@
-/** Validate a flat ustar bundle before BusyBox tar may write any entry. */
+/**
+ * Validate a flat ustar bundle before BusyBox tar may write any entry.
+ *
+ * Each pattern below has a test for a line break in front of it. The two ucode
+ * builds a 25.12 router can carry read `^...$` differently on a text with a
+ * break in it, and one of them passes a name because one of its lines is good
+ * (`packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc`). That module's
+ * import is not possible here: this runs while the agent may not be installed.
+ */
 export const BUNDLE_VALIDATE_UCODE = String.raw`
 import { readfile } from 'fs';
 function bad(why) { warn('bundle tar refused: ' + why + '\n'); exit(1); }
@@ -6,7 +14,7 @@ function zeros(text) { for (let i = 0; i < length(text); i++) if (ord(text, i) !
 function field(header, offset, size) { return split(substr(header, offset, size), chr(0))[0]; }
 function octal(header, offset, size) {
   let text = trim(field(header, offset, size));
-  if (!match(text, /^[0-7]+$/)) bad('invalid octal header');
+  if (index(text, '\n') >= 0 || !match(text, /^[0-7]+$/)) bad('invalid octal header');
   return int(text, 8);
 }
 let tar = readfile('bundle.tar');
@@ -20,7 +28,7 @@ while (at + 512 <= length(tar)) {
     break;
   }
   let name = field(header, 0, 100);
-  if (name != 'bm-packages.json' && !match(name, /^[A-Za-z0-9][A-Za-z0-9._+-]*\.apk$/)) bad('entry is not a flat package filename');
+  if (name != 'bm-packages.json' && (index(name, '\n') >= 0 || !match(name, /^[A-Za-z0-9][A-Za-z0-9._+-]*\.apk$/))) bad('entry is not a flat package filename');
   if (seen[name]) bad('duplicate entry');
   seen[name] = true;
   let kind = substr(header, 156, 1);

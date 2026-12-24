@@ -33,6 +33,7 @@
 // that can also say what it prints.
 
 import { prefix } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 import { ask, running } from 'bm.pppoe.ctl.daemon';
 import {
 	asJson as printJson, printAction, printCarriers, printCheck, printCreate,

@@ -175,6 +175,7 @@ import {
 	fw4Bool, fw4Device, fw4Family, fw4Invert, fw4List, fw4Matches
 } from 'bm.api.firewall_fw4';
 import { text, uciName } from 'bm.lib.uci_values';
+import { matchText as match } from 'bm.lib.pattern';
 
 const PKG = 'firewall';
 

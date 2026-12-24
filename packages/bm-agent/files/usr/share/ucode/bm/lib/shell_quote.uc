@@ -18,6 +18,8 @@
 // way. It is lib rather than api because it touches nothing outside the
 // process, and `api -> lib` is the allowed direction (§1.2).
 
+import { replaceText as replace } from 'bm.lib.pattern';
+
 /**
  * A single-quoted string in POSIX sh has no escapes at all, so the only thing
  * that can end it is a `'`: the quote is closed, an escaped quote is appended

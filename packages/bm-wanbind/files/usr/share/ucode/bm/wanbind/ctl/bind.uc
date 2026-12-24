@@ -36,6 +36,7 @@
 // read and the batch counters in `probes/wanbind-scale.uc` count every one.
 
 import { err, notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 import { refusedBeforeGuard, withGuardAsync, wouldArm } from 'bm.ctl.guarded';
 

@@ -98,8 +98,8 @@
 	{
 		"label": "check-docs O40 (--code) - a line past the end cited from a .mjs comment is caught (the expect is text the unplanted script already carries: a plant under scripts/ may not author the sentence it is judged by)",
 		"file": "scripts/check-api-coverage.mjs",
-		"find": "`scripts/teeth.mjs:1120` invokes a gate without extra arguments.",
-		"replace": "`scripts/teeth.mjs:991120` invokes a gate without extra arguments.",
+		"find": "`scripts/teeth.mjs:1121` invokes a gate without extra arguments.",
+		"replace": "`scripts/teeth.mjs:991121` invokes a gate without extra arguments.",
 		"probe": "scripts/check-docs.mjs",
 		"expect": "`scripts/teeth.mjs:"
 	},

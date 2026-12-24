@@ -582,9 +582,9 @@ anything else could, and the watchdog is for the ones it has given up on - and
 its patience and batch size are edited on the **Daemon settings** tab, stored
 in `/etc/config/bm_pppoe` where the daemon reads them.
 
-Deleting a pool is the daemon's teardown: sessions down, interface sections and
-tagged devices removed, zone memberships dropped and the zone with them when
-nothing else uses it, record last. This module adds the one gate the daemon
+Deleting a pool is the daemon's teardown: zone memberships dropped and the zone
+with them when nothing else uses it, sessions down, interface sections and
+tagged devices removed, record last. This module adds the one gate the daemon
 cannot see - a delete is refused by instance name while a running WAN Binding
 instance is distributing clients across that pool's carrier, because the pool
 would go while the fail-closed catch-all stayed. Pools created by releases

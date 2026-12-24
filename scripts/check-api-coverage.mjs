@@ -4,7 +4,7 @@
  * gate scripts without arguments, so this wrapper supplies --check and never
  * rewrites a fixture with mutated generator output. Table/census drift fails;
  * unmatched static calls/references remain visible notes, not runtime verdicts.
- * `scripts/teeth.mjs:1120` invokes a gate without extra arguments.
+ * `scripts/teeth.mjs:1121` invokes a gate without extra arguments.
  */
 import { spawnSync } from 'node:child_process'
 import { dirname, join } from 'node:path'

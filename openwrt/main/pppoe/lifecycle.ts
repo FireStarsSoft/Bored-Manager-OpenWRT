@@ -1,8 +1,8 @@
 /**
  * Deleting a pool: the one operation that works on legacy pools too.
  *
- * The daemon does the removal - interfaces down, sections and devices gone,
- * zone memberships dropped and the zone with them when nothing else keeps it,
+ * The daemon does the removal - zone memberships dropped and the zone with them
+ * when nothing else keeps it, interfaces down, sections and devices gone,
  * record last. What this side adds is the binding gate: the daemon refuses
  * over a *configured* bm-wanbind instance, but only this side knows whether a
  * binding instance is actually running and distributing clients across the

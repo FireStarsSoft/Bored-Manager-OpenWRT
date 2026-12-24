@@ -206,5 +206,13 @@
 		"replace": "\treturn { ok: true, findings: findings };",
 		"probe": "packages/ci/probes/pppoe/record_check.uc",
 		"expect": "ok is false when anything is an error"
+	},
+	{
+		"label": "a zone name fw4 does not read accepted by the gate - `5g` passes pool_check and pool_add, the zone is never written, and the pool dials without carrying a client - reds pppoe/record_check",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+		"find": "\telse if (!fw4Zone(one.zone)) {",
+		"replace": "\telse if (false) {",
+		"probe": "packages/ci/probes/pppoe/record_check.uc",
+		"expect": "A ZONE NAME THAT STARTS WITH A DIGIT IS REFUSED"
 	}
 ]

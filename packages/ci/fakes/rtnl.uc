@@ -106,6 +106,8 @@ export { CONSTANTS as 'const' };
 let routes = null;
 let rules = [];
 let rulesReadable = true;
+let ruleNames = true;
+let ruleWrites = [];
 let routesReadable = true;
 let lastError = null;
 let dropAdds = false;
@@ -148,6 +150,31 @@ export function setRules(list) {
  */
 export function setRulesReadable(flag) {
 	rulesReadable = (flag !== false);
+};
+
+/**
+ * Whether a rule dump names the interface a rule selects on.
+ *
+ * `false` is the library OpenWrt 25.12 ships: it reads both names as an
+ * interface INDEX (`ucode-src/lib/rtnl.c:1200-1201`, DT_NETDEV), finds no such
+ * interface, and answers the rule without the key. The kernel's rule is whole,
+ * so the stored one keeps its name and only the dump loses it.
+ */
+export function setRuleNamesReadable(flag) {
+	ruleNames = (flag !== false);
+};
+
+/**
+ * Every rule write asked for since the last reset, in order and whether or not
+ * the kernel took it: `[ 'add' | 'del', payload ]`. `kernelRules()` cannot tell
+ * a delete that missed from one that was never sent; this can.
+ */
+export function ruleWritesAsked() {
+	return [ ...ruleWrites ];
+};
+
+export function resetRuleWrites() {
+	ruleWrites = [];
 };
 
 /**
@@ -419,8 +446,16 @@ export function request(cmd, flags, payload) {
 			return null;
 
 		let out = [];
-		for (let one in rules)
-			push(out, { ...one });
+		for (let one in rules) {
+			let said = { ...one };
+
+			if (!ruleNames) {
+				delete said.iif;
+				delete said.oif;
+			}
+
+			push(out, said);
+		}
 		return out;
 	}
 
@@ -447,11 +482,15 @@ export function request(cmd, flags, payload) {
 		return links.dumpAddrs();
 	}
 
-	if (cmd == CONSTANTS.RTM_NEWRULE)
+	if (cmd == CONSTANTS.RTM_NEWRULE) {
+		push(ruleWrites, [ 'add', { ...args } ]);
 		return addRule(bits, args);
+	}
 
-	if (cmd == CONSTANTS.RTM_DELRULE)
+	if (cmd == CONSTANTS.RTM_DELRULE) {
+		push(ruleWrites, [ 'del', { ...args } ]);
 		return removeRule(args);
+	}
 
 	if (cmd == CONSTANTS.RTM_NEWROUTE)
 		return addRoute(bits, args);

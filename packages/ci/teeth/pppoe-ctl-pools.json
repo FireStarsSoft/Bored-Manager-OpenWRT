@@ -198,5 +198,213 @@
 		"replace": "\tlet id = text(args.id);",
 		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
 		"expect": "AND THE ROUTER WAS READ TWICE, NOT THREE TIMES - the O102 pre-flight stands down where no guard would arm"
+	},
+	{
+		"label": "a refused firewall answered without taking its own edits back - the zone the pool was leaving stays deleted in /tmp/.uci, and the next commit of `firewall` by anybody (bm-wanbind, a CLI `uci commit`) writes that hours after the log said nothing was written: every session of the pool loses its zone - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "{ ok: true, changed: changed } : abandon(staged, refused);",
+		"replace": "{ ok: true, changed: changed } : { ok: false, changed: changed, reason: refused };",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "A REFUSED FIREWALL LEAVES NOTHING FOR SOMEBODY ELSE-S COMMIT"
+	},
+	{
+		"label": "the delta file emptied instead of put back - a refused pool edit also throws away the `uci set firewall...` an operator has staged and not committed yet, and nothing tells them - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "writeAtomic('/tmp/.uci/' + FIREWALL, staged, 0o600)",
+		"replace": "writeAtomic('/tmp/.uci/' + FIREWALL, '', 0o600)",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AN EDIT SOMEBODY ELSE STAGED IS STILL STAGED, byte for byte"
+	},
+	{
+		"label": "edits that were not taken back answered as if they were - they are still in /tmp/.uci for the next commit to write, and the caller is told nothing changed - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "changed: !undone,",
+		"replace": "changed: false,",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "EDITS THAT COULD NOT BE TAKEN BACK ARE NOT REPORTED AS TAKEN BACK"
+	},
+	{
+		"label": "the delta file written back when nothing was staged - with no /tmp/.uci yet the write fails, the log says edits are still staged when there are none, and a delete keeps its record for nothing - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "(readText('/tmp/.uci/' + FIREWALL) ?? '') == staged || ",
+		"replace": "",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND DOES NOT ANSWER THAT SOMETHING IS STILL STAGED"
+	},
+	{
+		"label": "the delta file put back readable by everybody - what an operator has staged on the firewall is open to every process on the router - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "FIREWALL, staged, 0o600)",
+		"replace": "FIREWALL, staged, 0o644)",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "in a file only root can read"
+	},
+	{
+		"label": "a firewall commit that does not land answered without putting the delta file back - `api/uci.commit` has thrown the whole package's records away, so the `uci set firewall...` of somebody else is gone and nothing says so - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\trefused = 'the firewall configuration could not be committed';",
+		"replace": "\t\treturn { ok: false, changed: false, reason: 'the firewall configuration could not be committed' };",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND LEAVES WHAT SOMEBODY ELSE HAD STAGED WHERE IT WAS"
+	},
+	{
+		"label": "a delete that goes on after the firewall refused it - the record goes, nothing recognises `pppoe-<prefix>+` any more, and the entry stays in the zone for good - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tif (!fw.ok && (fw.changed || holdsEntryOf(one)))",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "SO ITS RECORD IS KEPT"
+	},
+	{
+		"label": "a delete that stopped answered as done - the pool is still in the list and the surface has said it is gone - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\treturn { ok: false, id: id, removed: 0, reason: why };",
+		"replace": "\treturn { ok: true, id: id, removed: 0, reason: why };",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "A DELETE THE FIREWALL REFUSED IS NOT ANSWERED AS DONE"
+	},
+	{
+		"label": "every refusal stops the delete, whether or not the firewall holds anything of the pool - two pools in one zone that cannot be written each keep the other, and neither can be deleted - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tif (!fw.ok && (fw.changed || holdsEntryOf(one)))",
+		"replace": "\tif (!fw.ok)",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "A POOL THE FIREWALL HOLDS NOTHING OF CAN BE DELETED DURING A REFUSAL"
+	},
+	{
+		"label": "a delete finished on what a refused pass has left staged - the overlay of those edits is not the firewall, and they may still be thrown away - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "(fw.changed || holdsEntryOf(one))",
+		"replace": "holdsEntryOf(one)",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "a refusal whose own edits are still staged deletes nothing"
+	},
+	{
+		"label": "the sessions taken down before the firewall has been asked - it refuses the delete, the answer says that nothing was changed, and every line of the pool is down - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tlet fw = reconcile(filter(records.pools(), (other) => other.id != id), one);",
+		"replace": "\tfor (let name in memberSections(one))\n\t\tnetifdDown(name);\n\n\tlet fw = reconcile(filter(records.pools(), (other) => other.id != id), one);",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "ITS SESSIONS WERE NOT TAKEN DOWN"
+	},
+	{
+		"label": "the interfaces removed before the firewall has been asked - it refuses, the record stays without them, and `reload_config` then holds back every reload: a pool added after that answers ok and never dials - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tlet fw = reconcile(filter(records.pools(), (other) => other.id != id), one);",
+		"replace": "\tnetwork.removeAll(one);\n\n\tlet fw = reconcile(filter(records.pools(), (other) => other.id != id), one);",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND A POOL ADDED AFTER THE REFUSED DELETE GETS ITS RELOAD"
+	},
+	{
+		"label": "the firewall not brought back when the interfaces would not go - the pool is still there, and its sessions dial and carry no client - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tlet lost = fw.changed ? reconcile(records.pools(), null).reason : null;",
+		"replace": "\t\tlet lost = null;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND HAS TAKEN IT BACK"
+	},
+	{
+		"label": "the firewall brought back for a pool it held nothing of - the refusal of another pool's zone is reported as entries this one has lost - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tlet lost = fw.changed ? reconcile(records.pools(), null).reason : null;",
+		"replace": "\t\tlet lost = reconcile(records.pools(), null).reason;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "A POOL THE FIREWALL HELD NOTHING OF HAS LOST NOTHING THERE"
+	},
+	{
+		"label": "firewall entries that could not be put back passed over in the answer - the pool looks as it did before the delete, and its clients have no way out - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "(lost ? ' and its firewall entries could not be put back: ' + lost : '')",
+		"replace": "''",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND SAYS THAT THEY ARE GONE"
+	},
+	{
+		"label": "the firewall reloaded without the entries that could not be put back - the ruleset that still had them is gone too - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tif (fw.changed && !lost)",
+		"replace": "\t\tif (fw.changed)",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "THE RUNNING FIREWALL STILL HAS THEM, so it is not reloaded"
+	},
+	{
+		"label": "a firewall that was written twice left without a reload - what the first pass settled for another pool on its way is in the file and not in the ruleset - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tif (fw.changed && !lost)",
+		"replace": "\t\tif (false)",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "A FIREWALL WRITTEN TWICE IS RELOADED"
+	},
+	{
+		"label": "a router with no /etc/config/firewall read as one whose firewall may hold an entry - no pool on it can ever be deleted - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\treturn (stat('/etc/config/' + FIREWALL) !== null);",
+		"replace": "\t\treturn true;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "A ROUTER WITH NO FIREWALL CONFIGURATION STILL LETS A POOL GO"
+	},
+	{
+		"label": "a firewall configuration that will not load read as one that holds nothing - the record goes and the entry comes back with the file once somebody repairs it - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\treturn (stat('/etc/config/' + FIREWALL) !== null);",
+		"replace": "\t\treturn false;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "A DELETE THAT COULD NOT READ THE FIREWALL IS NOT ANSWERED AS DONE"
+	},
+	{
+		"label": "the firewall pass asking for the zone of a stored pool that fw4 reads no name in - `ensureZone` refuses it, the whole pass is taken back, and from then on no pool on the router gets a firewall - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\t\tif (fw4Zone(one.zone))\n\t\t\t\tpush(order, one.zone);",
+		"replace": "\t\t\tpush(order, one.zone);",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND GETS ITS ZONE, whatever zone the other pool names"
+	},
+	{
+		"label": "a stored pool whose zone is never written passed over in silence - it dials, carries no client, and nothing on the router says why - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tif (!fw4Zone(one.zone))\n\t\t\terr(",
+		"replace": "\t\tif (false)\n\t\t\terr(",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "THE LOG NAMES THE POOL THAT HAS NONE, and says why"
+	},
+	{
+		"label": "the digit rule put into the pattern stored records are read with - a pool an earlier release stored in a zone called `5g` is gone from the list while its sessions still dial, and nothing can delete it - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_values.uc",
+		"find": "const ZONE = /^[a-zA-Z0-9_]{1,11}$/;",
+		"replace": "const ZONE = /^[a-zA-Z_][a-zA-Z0-9_]{0,10}$/;",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "THE STORED POOL IS STILL LISTED"
+	},
+	{
+		"label": "a zone fw4 never builds passed over because another pool is stored in it too - the deleted pool's entry stays under that name for good - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\t\tif (name in order)\n",
+		"replace": "\t\tif (exists(wanted, name))\n",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND TAKES ITS ENTRY WITH IT"
+	},
+	{
+		"label": "only the pattern entry of a pool recognised, not the per-member ones earlier releases wrote - a refused delete forgets a pool the firewall still names - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "[ ...listOf(row.options.network), ...listOf(row.options.device) ], mine",
+		"replace": "listOf(row.options.device), mine",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AN ENTRY IN THE OLD PER-MEMBER SPELLING KEEPS THE RECORD TOO"
+	},
+	{
+		"label": "a delete that does not ask first whether the network configuration can be read - the firewall is written, the zone made anew without what somebody had set on it, and the pool stays - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tif (network.readState().interfaces === null)",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "AND HAS NOT WRITTEN THE FIREWALL"
+	},
+	{
+		"label": "a finished delete that asks for no reload - the pool is gone from the configuration and its sessions stay on the router - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+		"find": "\tsettle(id, fw, memberSections(one));",
+		"replace": "",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "A DELETED POOL IS TAKEN TO NETIFD"
 	}
 ]

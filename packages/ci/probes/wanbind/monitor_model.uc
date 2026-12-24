@@ -237,6 +237,14 @@ check('a wired uplink\'s destination rule carries the interface mask',
 	classifier.netifdShape(ruleOf({ pref: 20000, dst: '203.0.113.10/24', table: 10000 }), wired), true);
 check('and the rule with no readable selector at all is netifd\'s too',
 	classifier.netifdShape(ruleOf({ pref: 90000, table: 10000 }), wired), true);
+// The same rule out of a library that returns the name, which is `lo` and only
+// ever `lo`: `set_ip_lo_policy` writes no other.
+check('the same rule with its `iif lo` returned is still netifd\'s',
+	classifier.netifdShape(ruleOf({ pref: 90000, table: 10000, iif: 'lo' }), wired), true);
+check('a rule on another interface over that table is not',
+	classifier.netifdShape(ruleOf({ pref: 90000, table: 10000, iif: 'wg0' }), wired), false);
+check('nor is one leaving by an interface',
+	classifier.netifdShape(ruleOf({ pref: 90000, table: 10000, iif: 'lo', oif: 'wg0' }), wired), false);
 
 // The two vectors the corrected reading exists for. `set_ip_source_policy`
 // copies `addr->addr` unmasked and sets `dest_mask = addr->mask`, so the
@@ -275,6 +283,13 @@ check('the fence beneath them is the instance\'s', byOwner['catch-all'], 1);
 check('the LAN-local escape is this daemon\'s own', byOwner.local, 1);
 check('a rule over a parked table is a stranger with a clue', byOwner.hold, 1);
 check('and eight rules belong to nobody here', byOwner.foreign, 8);
+
+let byNamedOwner = owners(ask({
+	rules: map(rules, (one) => (one.pref >= 90000) ? { ...one, iif: 'lo' } : one)
+}));
+
+check('a library that returns `iif lo` still credits netifd with its seven', byNamedOwner.netifd, 7);
+check('and adds no stranger', byNamedOwner.foreign, 8);
 
 check('the network address is read as foreign', rowAt(out, 21000).owner, 'foreign');
 check('so is the address under the wrong mask', rowAt(out, 31500).owner, 'foreign');

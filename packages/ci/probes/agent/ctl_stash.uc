@@ -59,6 +59,7 @@ import { fromDir, keep } from 'bm.agent.ctl.stash';
 import { isOk, isRefusal, reasonOf } from 'bm.lib.errors';
 import { stashDirs } from 'bm.api.bm_tree';
 import { sha256Hex } from 'sha256_bytes';
+import { matchText as match } from 'bm.lib.pattern';
 
 // Read from `api/bm_tree` rather than typed, so a store that moves moves this
 // probe with it - the same reason the controller asks for them.

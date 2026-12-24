@@ -16,7 +16,7 @@
 		"expect": "and so is the right address under the wrong mask"
 	},
 	{
-		"label": "the third of netifd's three refused because the dump carries no `iif` - `ip rule show` prints `iif lo` and netlink answers with nothing - reds wanbind/monitor_model",
+		"label": "the third of netifd's three refused because the dump carries no `iif` - `ip rule show` prints `iif lo` and the library 25.12 ships drops the name - reds wanbind/monitor_model",
 		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
 		"find": "\tif (bare)\n\t\treturn true;",
 		"replace": "\tif (bare && length(one.iif))\n\t\treturn true;",

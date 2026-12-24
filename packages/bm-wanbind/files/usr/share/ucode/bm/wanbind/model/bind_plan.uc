@@ -43,6 +43,7 @@ import * as tables from 'bm.model.tables';
 
 import { bindableIp } from 'bm.lib.ipv4';
 import { bindableMac, normalizeMac } from 'bm.lib.mac';
+import { matchText as match, replaceText as replace } from 'bm.lib.pattern';
 import { number, text, uciName } from 'bm.lib.uci_values';
 
 import * as reader from 'bm.wanbind.model.config_bindings';

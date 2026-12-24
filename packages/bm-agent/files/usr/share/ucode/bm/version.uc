@@ -39,6 +39,8 @@
 // at all, which for the three functions a downgrade check turns on is the one
 // gap in this file worth naming [F32].
 
+import { matchText as match } from 'bm.lib.pattern';
+
 export const RELEASE = '3.0.0';
 
 // 4 is the 3.0.0 cut-over (T84): `requirements` and `install_packages` are

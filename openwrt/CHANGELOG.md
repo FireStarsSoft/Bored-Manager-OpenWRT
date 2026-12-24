@@ -17,6 +17,10 @@ preserve the current query.
 PPPoE summaries show the daemon's reason when network configuration cannot be
 read, retain known pools, and clear the warning after recovery.
 
+The check of an offline package bundle refuses an entry name with a line break,
+and a size or checksum field with one between its digits, on both ucode versions
+OpenWrt 25.12 serves, before anything is unpacked.
+
 **One transport.** Every reading and every change now goes through the router's
 own daemons over `ubus`; the two shell roads this module kept beside them - the
 readiness probe and the collector's fast and slow sweeps - are gone. What is

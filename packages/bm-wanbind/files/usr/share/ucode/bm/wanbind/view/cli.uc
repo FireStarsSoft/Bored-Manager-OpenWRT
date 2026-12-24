@@ -51,6 +51,7 @@
 // by the shim into `ctl/offline.uc` rather than into this file.
 
 import { prefix } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 import { agentAnswers, ask, confirm, running } from 'bm.wanbind.ctl.daemon';
 
 import { check, instance, instances, stats, status } from 'bm.wanbind.view.cli_instance';

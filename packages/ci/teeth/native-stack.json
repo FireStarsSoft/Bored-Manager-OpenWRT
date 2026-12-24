@@ -1,5 +1,37 @@
 [
 	{
+		"label": "a library that drops the interface names of rules stops rule work again",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc",
+		"find": "else if (namesLost)\n\t\tout.ruleReason = ",
+		"replace": "else if (namesLost)\n\t\tout.rulesSafe = false, out.ruleReason = ",
+		"probe": "packages/ci/probes/api/native_selection.uc",
+		"expect": "rules are still read through it"
+	},
+	{
+		"label": "native runs on a library that drops the interface names of rules",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc",
+		"find": "if (namesLost) {",
+		"replace": "if (false) {",
+		"probe": "packages/ci/probes/api/native_stack.uc",
+		"expect": "a listed hash that a profile also names: native is refused"
+	},
+	{
+		"label": "a listed version outweighs the file of a correct backport",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc",
+		"find": "(badVersion && !safeHash)",
+		"replace": "badVersion",
+		"probe": "packages/ci/probes/api/native_stack.uc",
+		"expect": "and is known by its file under any version"
+	},
+	{
+		"label": "the build the feed serves now missing from the catalogue",
+		"file": "packages/bm-agent/files/usr/share/bm/native-compat.json",
+		"find": "\"2026.07.09~b885dd0f-r5\"",
+		"replace": "\"2026.07.09~b885dd0f\"",
+		"probe": "packages/ci/probes/api/native_stack.uc",
+		"expect": "shipped list 2026.07.09~b885dd0f-r5: the reason names the missing interface names"
+	},
+	{
 		"label": "native treats every compatible stack as automatically accepted",
 		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/native_policy.uc",
 		"find": "out.autoQualified = matched.autoQualified === true;",
@@ -93,7 +125,7 @@
 		"find": "if (firmware.version != null) {",
 		"replace": "if (firmware.version != null && files[RTNL].sha256 != null) {",
 		"probe": "packages/ci/probes/api/native_stack.uc",
-		"expect": "known-bad package stays blocked when hashing is unread"
+		"expect": "a listed package whose file could not be hashed: the reason names the missing interface names"
 	},
 	{
 		"label": "native skips qualification on automatic selection",
@@ -120,7 +152,7 @@
 		"expect": "a mismatched native binary is rejected before load"
 	},
 	{
-		"label": "rule reads use the known broken decoder",
+		"label": "rule reads continue on a library replaced under the process",
 		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
 		"find": "function dumpRules() {\n\tlet compatibility = nativeStack();\n\tif (compatibility.rulesSafe === false)",
 		"replace": "function dumpRules() {\n\tlet compatibility = nativeStack();\n\tif (false)",
@@ -128,7 +160,7 @@
 		"expect": "unsafe rule snapshot remains unread"
 	},
 	{
-		"label": "rule writes continue despite known firmware defect",
+		"label": "rule writes continue on a library replaced under the process",
 		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
 		"find": "function writeOnce(label, cmd, flags, message) {\n\tlet compatibility = nativeStack();\n\tif (compatibility.rulesSafe === false)",
 		"replace": "function writeOnce(label, cmd, flags, message) {\n\tlet compatibility = nativeStack();\n\tif (false)",

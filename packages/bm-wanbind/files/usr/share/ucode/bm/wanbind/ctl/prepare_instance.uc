@@ -16,6 +16,7 @@
 // is a different shape of write with a different failure.
 
 import { err, notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 import { arrayOr, objectOr, text } from 'bm.lib.uci_values';
 
 import * as fwd from 'bm.wanbind.model.forwardings';

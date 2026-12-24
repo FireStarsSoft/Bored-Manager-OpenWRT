@@ -110,6 +110,7 @@ import { listDir, procSelfStatus, readText } from 'bm.api.fs';
 import { linkSet, nativeLinkSet } from 'bm.api.proc_links';
 import { refusal } from 'bm.lib.errors';
 import { err } from 'bm.lib.log';
+import { matchText as match, splitText as split } from 'bm.lib.pattern';
 
 const PROC_ROOT = '/proc';
 const PROC_CPUINFO = '/proc/cpuinfo';

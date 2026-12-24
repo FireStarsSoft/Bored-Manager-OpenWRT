@@ -46,6 +46,7 @@
 // reachable from a probe with a literal in it.
 
 import { arrayOr, intOr, objectOr, text } from 'bm.lib.uci_values';
+import { matchText as match } from 'bm.lib.pattern';
 import { GROUPS } from 'bm.agent.model.install_plan';
 
 /** Blocking requirements, in the order they are reported. */

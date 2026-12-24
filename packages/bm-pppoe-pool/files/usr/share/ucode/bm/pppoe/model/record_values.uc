@@ -21,6 +21,7 @@
 
 import { listOf as libListOf, text } from 'bm.lib.uci_values';
 import { validIp } from 'bm.lib.ipv4';
+import { matchText as match } from 'bm.lib.pattern';
 
 // A prefix of 1-4 characters plus at most four VLAN digits keeps the section
 // name inside 8 characters, and `pppoe-` in front of it inside Linux's
@@ -102,6 +103,15 @@ export function validPoolId(value) {
  * not match. */
 export function validZone(value) {
 	return type(value) == 'string' && match(value, ZONE) ? true : false;
+};
+
+/** Whether fw4 reads a zone name `validZone` takes as a name: it refuses one
+ * that starts with a digit (`ZONE_NAME` in `api/firewall.uc`), which is the one
+ * thing `ZONE` lets through and fw4 does not. Not part of `validZone`, because
+ * that one judges STORED records too, and a pool that an earlier release stored
+ * with such a name would then be gone from the list. */
+export function fw4Zone(value) {
+	return !match(value, /^[0-9]/);
 };
 
 function isIp6(value) {

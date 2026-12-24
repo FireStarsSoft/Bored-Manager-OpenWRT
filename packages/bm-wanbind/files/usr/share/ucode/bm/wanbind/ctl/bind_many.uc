@@ -25,6 +25,7 @@
 // a refusal of the call.
 
 import { err, notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 import { refusedBeforeGuard, withGuardAsync, wouldArm } from 'bm.ctl.guarded';
 

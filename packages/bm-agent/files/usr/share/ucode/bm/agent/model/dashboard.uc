@@ -29,6 +29,7 @@
 
 import { bytes } from 'bm.lib.size';
 import { arrayOr, intOr, objectOr, text } from 'bm.lib.uci_values';
+import { matchText as match } from 'bm.lib.pattern';
 import * as naming from 'bm.model.pool_naming';
 
 /**

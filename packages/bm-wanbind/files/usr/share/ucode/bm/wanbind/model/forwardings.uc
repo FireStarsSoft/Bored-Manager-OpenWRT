@@ -64,6 +64,7 @@
 // Pure: no cursor, no netlink, no clock. T58.
 
 import { arrayOr, objectOr, text } from 'bm.lib.uci_values';
+import { matchText as match } from 'bm.lib.pattern';
 
 import { clauses } from 'bm.wanbind.model.layout_lan';
 

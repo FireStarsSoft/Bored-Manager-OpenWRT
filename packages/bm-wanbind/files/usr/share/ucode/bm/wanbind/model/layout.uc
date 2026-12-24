@@ -75,6 +75,7 @@ import { arrayOr, objectOr, text } from 'bm.lib.uci_values';
 // `10.0.0.0/24` now. That is the lib's answer being right about a value nobody
 // meant to have spaces in, and it is asserted rather than left to be noticed.
 import { network } from 'bm.lib.ipv4';
+import { matchText as match } from 'bm.lib.pattern';
 
 // The two protocols that settle an interface on their own.
 const CLIENT_PROTOS = [ 'pppoe', 'dhcp' ];

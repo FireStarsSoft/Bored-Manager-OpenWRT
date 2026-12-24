@@ -91,6 +91,7 @@ import { capture } from 'bm.api.shell';
 import { idU } from 'bm.api.shell_argv';
 import { isRefusal, refusal } from 'bm.lib.errors';
 import { debug, err } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 // procd's object and its two NOARG methods (`procd-src/system.c:845-846`,
 // `:857-859`). Neither takes arguments, so neither is ever passed any.

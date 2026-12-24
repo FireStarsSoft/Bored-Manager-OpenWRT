@@ -21,6 +21,8 @@
 // copy of it did: `numberOr('99999999999999999999', 500)` answers NaN today in
 // both `service.uc:896` and `pppoe/config.uc:83`.
 
+import { matchText as match, splitText as split } from 'bm.lib.pattern';
+
 // A UCI section or interface name, not a device name. `wan`, `wan2` and
 // `lan_guest` are sections in /etc/config/network; `eth1.101`, `br-lan` and
 // `pppoe-wan` are what the kernel calls the things underneath them.

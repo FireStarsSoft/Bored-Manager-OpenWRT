@@ -31,8 +31,8 @@
 //                 `100.70.1.1/32` for a PPPoE peer and `203.0.113.10/24` for
 //                 an Ethernet uplink - NEVER the network address
 //                 `203.0.113.0/24`, which is a stranger's rule
-//   pref 90000+ifindex  bare `iif lo lookup T`, with no selector ucode's rtnl
-//                 can read at all (`netifd-src/interface-ip.c:170-185`;
+//   pref 90000+ifindex  `iif lo lookup T` and no other selector; the library
+//                 25.12 ships drops the name (`netifd-src/interface-ip.c:170-185`;
 //                 the priority constants are `netifd-src/iprule.h:20-23`)
 //
 // Reading the second one as a source rule reported every wired uplink's rule as
@@ -48,7 +48,7 @@
 import * as bands from 'bm.model.bands';
 
 import { contains, hostAddress, inRange, ipToInt, network } from 'bm.lib.ipv4';
-
+import { matchText as match } from 'bm.lib.pattern';
 
 // How many of the rules that outrank this daemon travel with the count.
 //
@@ -392,17 +392,17 @@ export function netifdShape(one, iface) {
 	// The third of the three: locally-generated traffic, written `from all iif
 	// lo lookup <table>`.
 	//
-	// Recognised by having no selector this dump can read rather than by the
-	// `iif`, and that is not a shortcut - **ucode's rtnl does not return
-	// FRA_IFNAME on these at all.** `ip rule show` prints `iif lo`, and the
-	// same rule over netlink comes back carrying nothing but its priority,
-	// action and table. Checked on a router with thirty-two of them.
+	// Read with the name and without it, because both libraries exist. The one
+	// OpenWrt 25.12 ships drops `iif` and `oif`, so the rule comes back with
+	// nothing but its priority, action and table; a corrected one says `lo`.
+	// Any other name is somebody's own rule over this interface's table.
 	//
-	// A rule with no readable selector that looks up an interface's own routing
-	// table is netifd's either way: nothing in this package ever writes a rule
-	// without a source, and the kernel's own three are settled before this is
-	// reached.
-	let bare = !length(one.cidr) && !length(one.dst) && !length(one.iif) &&
+	// Without the name such a rule cannot be told from netifd's and is taken
+	// for it. That is a wrong label and never a write, because the rules of
+	// neither owner are ever removed. The kernel's own three are settled before
+	// this is reached.
+	let bare = !length(one.cidr) && !length(one.dst) &&
+		(!length(one.iif) || one.iif == 'lo') &&
 		!length(one.oif) && !one.fwmark;
 
 	if (bare)

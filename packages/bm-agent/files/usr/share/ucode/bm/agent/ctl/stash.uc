@@ -64,6 +64,7 @@ import { stashDirs } from 'bm.api.bm_tree';
 import { copy, exists, isDir, listDir, mkdirp, readJson, realpath, rename, rmdirTree } from 'bm.api.fs';
 import { isOk, isRefusal, ok, refusal, reasonOf } from 'bm.lib.errors';
 import { debug, err, notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 /**
  * The only directory shape `fromDir` will read a rollback set out of.

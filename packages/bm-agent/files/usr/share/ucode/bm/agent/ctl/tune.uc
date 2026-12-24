@@ -67,6 +67,7 @@ import { service } from 'bm.api.procd';
 import { del as uciDel, sectionsOfType } from 'bm.api.uci';
 import { isRefusal, reasonOf } from 'bm.lib.errors';
 import { debug, err } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 import { recommended } from 'bm.agent.model.tune_math';
 // Only for the `guard` key a caller may now send (apiVersion 4). This verb
 // still arms nothing of its own - see `apply`.

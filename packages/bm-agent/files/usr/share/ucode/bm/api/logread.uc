@@ -121,6 +121,7 @@ import { capture } from 'bm.api.shell';
 import { logTail } from 'bm.api.shell_argv';
 import { isRefusal, refusal } from 'bm.lib.errors';
 import { debug, err } from 'bm.lib.log';
+import { replaceText as replace } from 'bm.lib.pattern';
 
 // §4.18's `tail(lines=300, pattern)`, and `command.ts:127`'s `-l 300`.
 const DEFAULT_LINES = 300;

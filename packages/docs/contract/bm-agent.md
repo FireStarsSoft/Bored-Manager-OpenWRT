@@ -1727,7 +1727,7 @@ built by: `packages/bm-agent/files/usr/share/ucode/bm/model/support.uc:84` repor
 
 ### NativeReport
 
-Process backend selection and exact firmware/library compatibility. Compatibility permits explicit native opt-in; autoQualified requires separate runtime/performance acceptance. rulesSafe=false blocks rule reads and writes on the known defective or stale loaded rtnl library. null and absent fields are unknown on an unqualified/older agent; setup and diagnostics remain available. Library changes require process restart; refresh rechecks the loaded mapping.
+Process backend selection and exact firmware/library compatibility. Compatibility permits explicit native opt-in; autoQualified requires separate runtime/performance acceptance. rulesSafe=false blocks rule reads and writes, and only for a loaded rtnl library that differs from the one on disk. null and absent fields are unknown: an unqualified library, an older agent, or a firmware library known to drop the interface names (iif/oif) of rules, which ruleReason then says while rule work continues. Setup and diagnostics remain available. Library changes require process restart; refresh rechecks the loaded mapping.
 
 built by: `packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc:347` report()
 

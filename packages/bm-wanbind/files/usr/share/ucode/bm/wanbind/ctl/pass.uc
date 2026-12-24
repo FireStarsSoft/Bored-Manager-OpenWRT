@@ -56,6 +56,7 @@
 import { err, notice } from 'bm.lib.log';
 import { millis as clockMillis } from 'bm.lib.clock';
 import * as totals from 'bm.lib.pass_totals';
+import { matchText as match } from 'bm.lib.pattern';
 
 import { timer } from 'bm.api.loop';
 import * as rtnl from 'bm.api.rtnl';

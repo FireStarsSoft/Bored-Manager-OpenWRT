@@ -253,7 +253,7 @@ const LAYERS = [
   {
     name: 'bm.pppoe.ctl',
     dir: ['packages', 'bm-pppoe-pool', 'files', 'usr', 'share', 'ucode', 'bm', 'pppoe', 'ctl'],
-    blurb: 'the half that touches OpenWrt - what a pool verb does, and in what order: record first, network sections next, firewall after, reloads last and coalesced',
+    blurb: 'the half that touches OpenWrt - what a pool verb does, and in what order: record first, network sections next, firewall after, reloads last and coalesced - and for a delete the other way round',
     source: 'packages/docs/architecture.md'
   },
   {
@@ -1174,7 +1174,7 @@ function main() {
   for (const p of problems) console.error(`FAIL  ${p}`)
   // `FAIL  <sentence>`, not `error <sentence>`: every other gate in this tree
   // refuses on a line beginning `FAIL` (check-layering, check-docs,
-  // check-packages), `scripts/teeth.mjs:1148` will only accept a case's
+  // check-packages), `scripts/teeth.mjs:1149` will only accept a case's
   // `expect` when it appears on one, and a gate whose refusals cannot be named
   // by a frozen case is a gate with no teeth. The summary below stays as it
   // was; these are the lines somebody has to work through.

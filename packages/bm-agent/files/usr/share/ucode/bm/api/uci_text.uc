@@ -187,6 +187,7 @@ import { err } from 'bm.lib.log';
 // `packages` under those same names, and shadowing a module import inside one
 // function and not another is a name this dialect resolves at run time.
 import { known as knownPackage, packages as sixPackages } from 'bm.lib.uci_packages';
+import { matchText as match } from 'bm.lib.pattern';
 
 // §4.1's ceiling for a short read. `uci export` is on its list of seven by
 // name; the one this is tight for is a `bm_pppoe` of five thousand sessions

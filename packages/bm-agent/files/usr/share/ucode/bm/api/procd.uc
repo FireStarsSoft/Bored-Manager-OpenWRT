@@ -130,6 +130,7 @@
 
 import { isRefusal, reasonOf } from 'bm.lib.errors';
 import { err, notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 import { initd, deferredRestart } from 'bm.api.shell_argv';
 import { run as shellRun } from 'bm.api.shell';
 import * as loop from 'bm.api.loop';

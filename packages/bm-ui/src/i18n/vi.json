@@ -584,7 +584,7 @@
 	"Rule": "Ưu tiên",
 	"Rule at priority %s": "Rule ở mức ưu tiên %s",
 	"Rule library": "Thư viện rule",
-	"Rule operations are paused until the firmware library is compatible. Setup and diagnostics remain available.": "Thao tác rule tạm dừng đến khi thư viện firmware tương thích. Vẫn có thể thiết lập và chẩn đoán.",
+	"Rule operations are paused until the affected Bored Manager services are restarted. Setup and diagnostics remain available.": "Thao tác rule tạm dừng đến khi các dịch vụ Bored Manager liên quan được khởi động lại. Vẫn có thể thiết lập và chẩn đoán.",
 	"Rule priority": "Ưu tiên rule",
 	"Rules by owner": "Rule theo chủ sở hữu",
 	"Rules netifd, the kernel and other software wrote stay.": "Rule do netifd, kernel và phần mềm khác ghi vẫn được giữ nguyên.",

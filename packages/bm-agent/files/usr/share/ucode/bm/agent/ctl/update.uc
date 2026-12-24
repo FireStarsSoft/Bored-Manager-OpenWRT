@@ -153,6 +153,7 @@
 import { RELEASE, compare } from 'bm.version';
 import { isRefusal, reasonOf, isOk } from 'bm.lib.errors';
 import { err, notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 import { arm as guardArm, status as guardStatus } from 'bm.agent.ctl.guard';
 import { keep as stashKeep } from 'bm.agent.ctl.stash';

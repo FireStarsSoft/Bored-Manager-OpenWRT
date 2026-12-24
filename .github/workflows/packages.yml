@@ -60,8 +60,9 @@ jobs:
   # exist - which is what `packages/ci/stubs/` is for. Read its README before
   # adding to it.
   #
-  # The ucode commit is pinned inside scripts/check-ucode.sh rather than here,
-  # so a developer running that script by hand checks against the same one.
+  # The two ucode commits are pinned inside scripts/check-ucode.sh rather than
+  # here, so a developer running that script by hand checks against the same
+  # ones.
   syntax:
     runs-on: ubuntu-latest
     steps:
@@ -132,6 +133,12 @@ jobs:
 
       - name: Compile every .uc file against the ucode OpenWrt ships
         run: sh scripts/check-ucode.sh
+
+      # The feed of the same release serves a newer ucode than its images ship,
+      # and the two do not read every pattern alike. It is built into a folder
+      # of its own; the steps below and the teeth jobs stay on the first one.
+      - name: Compile and probe the same files against the ucode the feed serves
+        run: UCODE_ENGINE=feed sh scripts/check-ucode.sh
 
       - name: Verify capacity shell commands with controlled system utilities
         run: python3 -m unittest discover -s rig -p test_capacity_command.py -v
@@ -238,19 +245,40 @@ jobs:
           node --import tsx --input-type=module -e 'import fs from "node:fs"; import { BUNDLE_VALIDATE_UCODE } from "./openwrt/main/agent/bundle-archive.ts"; fs.writeFileSync("/tmp/bundle-validator.uc", BUNDLE_VALIDATE_UCODE)'
           UCODE_BIN=/tmp/bm-native-test/runtime/ucode UCODE_FS_DIR=/tmp/bm-native-test/runtime BUNDLE_VALIDATOR=/tmp/bundle-validator.uc python3 rig/test_bundle_archive.py -v
 
-  # The teeth matrix, one job a probe kind. The three kinds are every kind
-  # teeth.mjs knows, so together these jobs run every case; `npm run check`
-  # repeats only the gate cases (`teeth:gates`).
+  # The teeth matrix, each probe kind dealt over as many machines as its cases
+  # need. Together these jobs run every case exactly once, which
+  # tests/unit/teeth-shards.test.ts checks against the case files; `npm run
+  # check` repeats only the gate cases (`teeth:gates`).
   #
-  # It takes hours, so `build` does not wait for it. A release does: `publish`
-  # in packages-release.yml needs every job of this workflow.
+  # The numbers: on one machine each, the ucode cases took 129 minutes, vitest
+  # 187 and gate 25 (run 51343784975). Worked out from that run's case times,
+  # not measured: 5, 6 and 1 shards make a job half an hour on average, setup
+  # included, and under 40 minutes at worst. Changing a number means writing
+  # all rows of that kind again.
+  #
+  # That is still longer than `syntax`, so `build` does not wait for it. A
+  # release does: `publish` in packages-release.yml needs every job of this
+  # workflow.
   teeth:
+    name: teeth (${{ matrix.kind }} ${{ matrix.shard }})
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        kind: [ucode, vitest, gate]
+        include:
+          - { kind: ucode, shard: 1/5 }
+          - { kind: ucode, shard: 2/5 }
+          - { kind: ucode, shard: 3/5 }
+          - { kind: ucode, shard: 4/5 }
+          - { kind: ucode, shard: 5/5 }
+          - { kind: vitest, shard: 1/6 }
+          - { kind: vitest, shard: 2/6 }
+          - { kind: vitest, shard: 3/6 }
+          - { kind: vitest, shard: 4/6 }
+          - { kind: vitest, shard: 5/6 }
+          - { kind: vitest, shard: 6/6 }
+          - { kind: gate, shard: 1/1 }
     steps:
       - uses: actions/checkout@v4
 
@@ -273,8 +301,8 @@ jobs:
         if: matrix.kind == 'ucode'
         run: sh scripts/check-ucode.sh
 
-      - name: Prove every ${{ matrix.kind }} case still reds at its own assertion
-        run: node scripts/teeth.mjs --kinds ${{ matrix.kind }}
+      - name: Prove every ${{ matrix.kind }} case of shard ${{ matrix.shard }} still reds at its own assertion
+        run: node scripts/teeth.mjs --kinds ${{ matrix.kind }} --shard ${{ matrix.shard }}
 
   targets:
     runs-on: ubuntu-latest

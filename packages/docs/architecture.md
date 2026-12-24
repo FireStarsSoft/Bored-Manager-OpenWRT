@@ -15,7 +15,7 @@ procd supervises the services. Runtime modules attach I/O adapters, construct co
 
 | Layer | Responsibility |
 |---|---|
-| lib | Pure helpers: strings, numbers, IP/MAC parsing, error and size shapes |
+| lib | Pure helpers: strings, patterns, numbers, IP/MAC parsing, error and size shapes |
 | api | OpenWrt primitives: filesystem, UCI, ubus, netifd, rtnetlink, counters, leases, package manager and signature verification |
 | model | Pure calculation over data, with no router I/O |
 | ctl | Read inputs, ask models for decisions, execute changes and report results |

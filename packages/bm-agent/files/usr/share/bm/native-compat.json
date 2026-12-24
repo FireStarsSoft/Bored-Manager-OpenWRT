@@ -1,10 +1,16 @@
 {
   "schema": 1,
   "knownBadRtnlHashes": [
-    "df79296c7e3c7adcade77c7cc3c9bec0e0cb919ff0b13f07d0746de1ce6a8a1b"
+    "df79296c7e3c7adcade77c7cc3c9bec0e0cb919ff0b13f07d0746de1ce6a8a1b",
+    "93945cade393133748d3753d6ef75f96a9d3307fda8d0b869606f84c7805e8bc",
+    "780971a8c67f1d8780bd9c983076a84402a0c3e99070910b479fe3ef26275d26",
+    "054cae99d50705d5b5a06287f93b2ca2fa1427336d10f6a53bf7e1a628c470e0"
   ],
   "knownBadRtnlVersions": [
-    "2026.01.16~85922056-r2"
+    "2026.01.16~85922056-r1",
+    "2026.01.16~85922056-r2",
+    "2026.07.09~b885dd0f-r3",
+    "2026.07.09~b885dd0f-r5"
   ],
   "profiles": [
     {

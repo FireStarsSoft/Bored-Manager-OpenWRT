@@ -34,6 +34,8 @@
 // rather than part of the sentence. `logcap.captured()` keeps whatever `warn`
 // was handed, newline included.
 
+import { matchText as match } from 'bm.lib.pattern';
+
 const DEFAULT_TAG = 'bm-agent';
 
 // A syslog tag, not a ucode module name. The three are `bm-agent`,

@@ -61,6 +61,7 @@ import { leases } from 'bm.api.dnsmasq';
 import { exists, listDir, readText } from 'bm.api.fs';
 import * as shellApi from 'bm.api.shell';
 import * as shellArgv from 'bm.api.shell_argv';
+import { matchText as match, splitText as split } from 'bm.lib.pattern';
 
 const SYS_NET = '/sys/class/net';
 const PROC_MODULES = '/proc/modules';

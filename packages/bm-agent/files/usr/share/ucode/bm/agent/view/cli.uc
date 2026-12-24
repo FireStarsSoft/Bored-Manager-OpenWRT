@@ -62,6 +62,7 @@ import {
 	printRollback, printSchema, printSelftest, printStash, printTuneApply,
 	printTuneBare, printUpdateApply, printVersion
 } from 'bm.agent.view.cli_print';
+import { matchText as match } from 'bm.lib.pattern';
 
 const USAGE = 'usage: bmctl <command> [--json] [--dry-run]\n' +
 	'\n' +

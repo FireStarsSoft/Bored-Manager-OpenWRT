@@ -189,8 +189,8 @@
 //               it comes back under `dst` as `100.70.1.1/32` for a PPPoE peer
 //               and `203.0.113.10/24` for an Ethernet uplink - never the
 //               network address.
-//   pref 90000+ifindex  bare `iif lo lookup T`, with no selector ucode's rtnl
-//               can read back (`set_ip_lo_policy`, `interface-ip.c:170-185`).
+//   pref 90000+ifindex  `iif lo lookup T` and no other selector; the library
+//               25.12 ships drops it (`set_ip_lo_policy`, `interface-ip.c:170-185`).
 //
 // The priorities are `netifd-src/iprule.h:20-23`. Reading the second as a SOURCE rule
 // reported every wired uplink's own rule as a stranger's, and the shipping
@@ -304,6 +304,7 @@ import { err, notice } from 'bm.lib.log';
 import { STATUS_INVALID_ARGUMENT, STATUS_NOT_FOUND } from 'bm.api.ubus';
 import * as uci from 'bm.api.uci';
 import { text, number, intOr, flag, arrayOr, objectOr } from 'bm.lib.uci_values';
+import { matchText as match } from 'bm.lib.pattern';
 
 // A section name, and the only thing this file will ever put in an object
 // path. `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/wans.uc:236` reads the same pattern and for the same reason: a name

@@ -59,6 +59,7 @@
 
 import { err } from 'bm.lib.log';
 import { refusal } from 'bm.lib.errors';
+import { matchText as match } from 'bm.lib.pattern';
 import { procSelfStatus } from 'bm.api.fs';
 import { nameOk, open, readSection } from 'bm.api.uci_cursor';
 import { bookkeeping } from 'bm.api.uci_render';

@@ -3,6 +3,7 @@
 // forecasting replaces sections without mutating the caller's cached UCI.
 import { arrayOr, objectOr, text, wordsOf, flag, number } from 'bm.lib.uci_values';
 import { validIp, ipToInt, intToIp, network, contains, inRange } from 'bm.lib.ipv4';
+import { matchText as match } from 'bm.lib.pattern';
 
 /** Router-wide logical WAN qualification target; warnings only. */
 export const WAN_LIMIT = 500;

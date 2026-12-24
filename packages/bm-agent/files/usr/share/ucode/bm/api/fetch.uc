@@ -118,6 +118,7 @@ import { run } from 'bm.api.shell';
 import { fetch as fetchArgv } from 'bm.api.shell_argv';
 import { ok, reasonOf, refusal } from 'bm.lib.errors';
 import { err } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 import * as digestModule from 'digest';
 
 // `update.uc:133`, in its order: uclient-fetch is what OpenWrt ships and wget

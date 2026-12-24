@@ -16,6 +16,7 @@
 // A value produced here is transient; kept, it is kept as its dotted text.
 
 import { text, number } from 'bm.lib.uci_values';
+import { matchText as match } from 'bm.lib.pattern';
 
 // Bounded octets. `bm/wanbind/leases.uc:23` writes `{1,3}` and `bm/wanbind/wans.uc:244` writes `+`
 // with a `<= 255` test after it: they agree on every address and disagree on

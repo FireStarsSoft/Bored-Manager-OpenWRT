@@ -225,7 +225,7 @@ export function dropMemberships(names) {
 /**
  * The whole legacy delete: network sections, then whatever zone memberships
  * the module of that era wrote for them. The record itself is the caller's
- * to forget, after this returns ok - the same order as a v2 delete.
+ * to forget, after this returns ok. A v2 delete does its firewall half first.
  */
 export function remove(one) {
 	let gone = removeSections(one);

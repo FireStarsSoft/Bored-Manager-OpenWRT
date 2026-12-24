@@ -21,6 +21,15 @@ probes below. It needs `git`, `cmake`, `build-essential`, `pkg-config` and
 `libjson-c-dev` on Debian/Ubuntu. The pin and complete behavior are in
 [`scripts/check-ucode.sh`](../../scripts/check-ucode.sh).
 
+There are two pins. The OpenWrt 25.12 images ship one ucode and the package feed
+of the same release serves a newer one, which reads a pattern differently on a
+text with a line break in it. `UCODE_ENGINE=image` (the default) or `feed`
+chooses; each needs a `UCODE_WORK` of its own, and a folder built for the other
+engine is refused. CI runs the whole check on both and the mutation tests on the
+image's. A shipped file that uses a pattern imports `matchText as match`,
+`replaceText as replace` or `splitText as split` from `bm.lib.pattern`, and
+`npm run layering` refuses one that does not.
+
 `stubs/` provides inert ucode modules for imports normally supplied by OpenWrt
 C modules. They allow loading without a live ubus/UCI installation and prevent
 those reads from changing the developer's machine. A stub is an import seam,
@@ -73,9 +82,16 @@ is not a substitute for isolating a measured candidate.
 | `npm run acceptance:check` | Validate `acceptance.json`; record actual outcomes externally |
 | `npm run api:coverage:check` | Verify the generated export-to-reference census |
 
-The package CI workflow runs every case in its `teeth` job, one shard for each
-`--kinds` value (`ucode`, `vitest`, `gate`). The package build does not wait for
-that job; a package release does.
+The package CI workflow runs every case in its `teeth` job, split by `--kinds`
+value (`ucode`, `vitest`, `gate`) and, within a kind, by `--shard I/N`. A shard
+takes every Nth case of the list sorted by probe, so the shards of a kind hold
+the same number of cases, give or take one, and share each slow probe between
+them. A shard with nothing to run fails. `tests/unit/teeth-shards.test.ts` reads
+the workflow and the case files and fails when a case belongs to no job or to
+two, so a new case file needs no workflow change and a new kind does. To run one
+shard: `node scripts/teeth.mjs --kinds gate --shard 2/60`. The package build does
+not wait for the `teeth` job; a package release does.
+
 Record failed results and source identity. A passing subset does not replace a
 complete required run. A mutation whose `file` equals `probe` tests the test's
 own assertion rather than production behavior; keep that limitation explicit.

@@ -60,6 +60,7 @@ import {
 	sectionsOfType as uciSectionsOfType
 } from 'bm.api.uci';
 import { err, notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 import { text } from 'bm.lib.uci_values';
 import { deviceSection, sectionFor, vlanOfSection } from 'bm.model.pool_naming';
 import { desired as desiredOf } from 'bm.pppoe.model.desired';

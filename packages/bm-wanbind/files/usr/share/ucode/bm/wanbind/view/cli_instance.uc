@@ -35,6 +35,7 @@ import { bandFrom, readDirect } from 'bm.wanbind.model.config_bindings';
 import {
 	asJson, arrayOr, figure, perWan, errors, printFindings, unverified
 } from 'bm.wanbind.view.cli_print';
+import { matchText as match } from 'bm.lib.pattern';
 
 /*
  * The instance flags, as the spec `instance_check` and `instance_set` take.

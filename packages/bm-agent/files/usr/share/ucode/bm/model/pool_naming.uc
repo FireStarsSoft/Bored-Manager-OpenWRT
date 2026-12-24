@@ -38,6 +38,7 @@
 
 import { text, number } from 'bm.lib.uci_values';
 import { fnv1a } from 'bm.lib.mac';
+import { matchText as match } from 'bm.lib.pattern';
 
 /** The highest VLAN 802.1Q has, and the lowest a tag can be. VLAN 0 means
  * untagged, which is a member like any other here. */

@@ -1,5 +1,7 @@
 // Pure compatibility checks. Library hashes identify the tested binaries;
 // a matching CPU architecture alone never qualifies the native backend.
+import { matchText as match } from 'bm.lib.pattern';
+
 const RTNL = '/usr/lib/ucode/rtnl.so';
 const HASH = /^[0-9a-f]{64}$/;
 
@@ -62,26 +64,33 @@ export function assess(identity, catalogue, abi) {
 	let profiles = (type(catalogue) == 'object' && catalogue.schema === 1 && type(catalogue.profiles) == 'array') ? catalogue.profiles : [];
 	let badHashes = (type(catalogue?.knownBadRtnlHashes) == 'array') ? catalogue.knownBadRtnlHashes : [];
 	let badVersions = (type(catalogue?.knownBadRtnlVersions) == 'array') ? catalogue.knownBadRtnlVersions : [];
-	// This known firmware defect remains blocked if the catalogue is missing.
+	// The library drops the `iif` and `oif` names of a rule. Reported and not a
+	// stop, so `rulesSafe` stays null: a missing name never makes this package
+	// write or remove a rule it would otherwise leave alone, while stopping
+	// leaves its own rules in the kernel with nothing maintaining them.
+	// The first such build is recognised even if the catalogue is missing.
 	let badHash = lib?.sha256 == 'df79296c7e3c7adcade77c7cc3c9bec0e0cb919ff0b13f07d0746de1ce6a8a1b' || index(badHashes, lib?.sha256) >= 0;
 	let safeHash = false;
 	for (let profile in profiles)
 		if (type(profile) == 'object' && type(profile.files) == 'object' &&
 			type(profile.files[RTNL]) == 'string' && profile.files[RTNL] === lib?.sha256) safeHash = true;
 	let badVersion = identity.rtnlVersion == '2026.01.16~85922056-r2' || index(badVersions, identity.rtnlVersion) >= 0;
+	let namesLost = badHash || (badVersion && !safeHash);
 	if (lib?.current === false) {
 		out.rulesSafe = false;
 		out.ruleReason = 'the loaded rtnl library differs from disk; restart the affected Bored Manager services';
 	}
-	else if (badHash || (badVersion && !safeHash)) {
-		out.rulesSafe = false;
-		out.ruleReason = 'this rtnl firmware library misreads iif/oif rule names; install the matching verified backport';
-	}
+	else if (namesLost)
+		out.ruleReason = 'this firmware rule library does not return the interface names (iif/oif) of rules; rule work continues, and lists may show such rules without the name';
 	else if (lib?.current === true && safeHash) {
 		out.rulesSafe = true;
 		out.ruleReason = '';
 	}
 	if (out.rulesSafe === false) { out.reason = out.ruleReason; return out; }
+	if (namesLost) {
+		out.reason = 'native needs a rule library that returns the interface names (iif/oif) of rules, and this firmware library does not';
+		return out;
+	}
 	let matched = null;
 	for (let profile in profiles) {
 		if (type(profile) != 'object') continue;

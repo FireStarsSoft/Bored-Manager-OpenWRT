@@ -59,6 +59,7 @@ import { err, notice } from 'bm.lib.log';
 // takes every name UCI can hold; before that this read through the unfiltered
 // `bm/state.uc` shim so an instance named `bmi_...` did not leave its file behind.
 import { isRefusal } from 'bm.lib.errors';
+import { matchText as match } from 'bm.lib.pattern';
 import { read as readState, remove as removeState } from 'bm.api.state';
 
 import * as rtnl from 'bm.api.rtnl';

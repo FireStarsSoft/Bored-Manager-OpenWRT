@@ -44,6 +44,7 @@
 // flush, and `bmwan flush --instance` has always refused to perform one.
 
 import { notice } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 import * as rtnl from 'bm.api.rtnl';
 

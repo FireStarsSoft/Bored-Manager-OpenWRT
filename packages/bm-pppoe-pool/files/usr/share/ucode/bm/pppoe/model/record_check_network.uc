@@ -17,11 +17,13 @@
 // including reload effects on a carrier shared by tagged and bare sessions.
 
 import { text } from 'bm.lib.uci_values';
+import { matchText as match } from 'bm.lib.pattern';
 import { finding } from 'bm.model.findings';
 import { FLOW_OFFLOAD_THRESHOLD, MEMBER_MAX } from 'bm.model.ceilings';
 import { memberDeviceFor, netdevFor, sectionFor } from 'bm.model.pool_naming';
 
 import {
+	fw4Zone,
 	IFNAMSIZ,
 	safeValue,
 	startsWith,
@@ -434,6 +436,10 @@ function fields(one, findings) {
 	if (!validZone(one.zone)) {
 		add(findings, 'error', 'The firewall zone name has to be 1 to 11 letters, digits or underscores',
 			'Kept inside fw3\'s old limit so the name survives every OpenWrt this could meet.');
+	}
+	else if (!fw4Zone(one.zone)) {
+		add(findings, 'error', 'The firewall zone name cannot start with a digit',
+			'fw4 refuses such a name, so the zone is never written and the clients of the pool have no way out through it.');
 	}
 };
 

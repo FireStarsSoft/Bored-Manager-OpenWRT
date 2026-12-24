@@ -78,6 +78,7 @@
 // call with `at: 12345` and get the same string back every time.
 
 import { isRefusal } from 'bm.lib.errors';
+import { matchText as match } from 'bm.lib.pattern';
 import { intOr, objectOr, text } from 'bm.lib.uci_values';
 
 /** A job that has staged its archives and started `apk add`, but has not yet

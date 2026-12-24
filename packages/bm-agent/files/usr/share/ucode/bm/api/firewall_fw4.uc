@@ -41,6 +41,7 @@
 // `packages/docs/layers.md#anchor:api-answers`: every export here answers a value or null - transcribed fw4 parsers, nothing to refuse - except `fw4Matches`, a predicate that answers `false` for both "no" and bad input, the one shape the anchor allows.
 
 import { text } from 'bm.lib.uci_values';
+import { matchText as match, splitText as split } from 'bm.lib.pattern';
 
 /** `fw4.uc:2117`, transcribed - the wildcard shape a `list device` entry has
  * to have. */

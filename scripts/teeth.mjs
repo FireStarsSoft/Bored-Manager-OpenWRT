@@ -156,7 +156,7 @@
  * Usage:
  *   node scripts/teeth.mjs                      every packages/ci/teeth/*.json
  *   node scripts/teeth.mjs packages/ci/teeth/x.json [y.json ...]
- *   node scripts/teeth.mjs --runs 5 --timeout 240000 [file ...]
+ *   node scripts/teeth.mjs --runs 5 --timeout 240000 --kinds ucode --shard 2/5 [file ...]
  */
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
@@ -952,7 +952,8 @@ async function runOnceUcode(kase, timeoutMs, { showAssertions = false } = {}) {
     // not resolved here - a caller (or another agent's own dev shell) sets it
     // to something like "$HOME/bm-ucode-x" precisely so $HOME means the WSL
     // user's home, not this Node process's Windows one.
-    const workAssign = process.env.UCODE_WORK ? `UCODE_WORK="${process.env.UCODE_WORK}" ` : ''
+    const engine = process.env.UCODE_ENGINE ? `UCODE_ENGINE="${process.env.UCODE_ENGINE}" ` : ''
+    const workAssign = engine + (process.env.UCODE_WORK ? `UCODE_WORK="${process.env.UCODE_WORK}" ` : '')
     const show = showAssertions ? ' --show-assertions' : ''
     const inner = `cd '${wslRoot}' && ${workAssign}sh scripts/check-ucode.sh --probe '${probeRel}'${show}`
     const distribution = process.env.UCODE_WSL_DISTRO
@@ -1345,6 +1346,27 @@ function discoverCaseFiles() {
     .map((name) => join(TEETH_DIR, name))
 }
 
+/**
+ * The cases a run with `--kinds` and `--shard` is for. Shard I of N takes
+ * every Nth case, so over I = 1..N each case is taken exactly once and the
+ * counts differ by at most one. Sorted by probe first, because cases of one
+ * probe cost about the same and a few probes take minutes a case: dealt out in
+ * a row, each shard gets its share of them. Compared with `<`, not a locale,
+ * because every machine has to arrive at the same order.
+ */
+function selectCases(cases, { kinds, shard } = {}) {
+  const wanted = kinds ? cases.filter((kase) => kinds.has(probeKind(kase.probe))) : cases
+  if (!shard) return wanted
+  const mine = [...wanted]
+    .sort((a, b) => (a.probe < b.probe ? -1 : a.probe > b.probe ? 1 : 0))
+    .filter((_, i) => i % shard.count === shard.index - 1)
+  // Exit 0 here would be a CI job that proved nothing and looks like one that did.
+  if (mine.length === 0) {
+    throw new Error(`--shard ${shard.index}/${shard.count} has nothing to run: there are only ${wanted.length} case(s) to share out`)
+  }
+  return mine
+}
+
 // ---------------------------------------------------------------------------
 // driving a whole list of cases (the programmatic entry point)
 // ---------------------------------------------------------------------------
@@ -1418,7 +1440,7 @@ async function runTeeth(cases, { runs = DEFAULT_RUNS, timeoutMs, onCaseDone, rec
 // ---------------------------------------------------------------------------
 
 function parseArgs(argv) {
-  const opts = { files: [], runs: DEFAULT_RUNS, timeoutMs: undefined, help: false, kinds: null }
+  const opts = { files: [], runs: DEFAULT_RUNS, timeoutMs: undefined, help: false, kinds: null, shard: null }
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--runs') {
@@ -1449,6 +1471,12 @@ function parseArgs(argv) {
       }
       if (list.length === 0) throw new Error('teeth.mjs: --kinds needs at least one of ucode,vitest,gate')
       opts.kinds = new Set(list)
+    } else if (arg === '--shard') {
+      const [, index, count] = /^(\d+)\/(\d+)$/.exec(argv[++i] ?? '')?.map(Number) ?? []
+      if (!(index >= 1 && index <= count)) {
+        throw new Error('teeth.mjs: --shard must be I/N with 1 <= I <= N, for example 2/5')
+      }
+      opts.shard = { index, count }
     } else if (arg === '--help' || arg === '-h') {
       opts.help = true
     } else if (arg.startsWith('--')) {
@@ -1463,13 +1491,16 @@ function parseArgs(argv) {
 function printUsage() {
   console.log(
     [
-      'usage: node scripts/teeth.mjs [--runs N] [--timeout MS] [--kinds LIST] [case.json ...]',
+      'usage: node scripts/teeth.mjs [--runs N] [--timeout MS] [--kinds LIST] [--shard I/N] [case.json ...]',
       '',
       '  with no case.json arguments, every packages/ci/teeth/*.json is run.',
       '  --kinds ucode,vitest,gate: run only cases whose probe is of those kinds.',
       '      a .uc probe is "ucode" (needs WSL on Windows), a script under scripts/',
       '      is "gate", anything else is "vitest". --kinds gate is what npm run',
       '      check uses: no WSL, no vitest boot, a couple of seconds a case.',
+      '  --shard I/N: run the Ith of N equal parts of the cases --kinds leaves (all of',
+      '      them without it). The N parts together are every case, each once. A part',
+      '      with no case in it is refused (exit 2).',
       '  --runs (default 3, minimum 3): how many times each case must red.',
       '  --timeout (ms, default 180000): killed and counted as a harness error past this.',
       '',
@@ -1551,28 +1582,30 @@ async function runAll(opts) {
   }
 
   const files = opts.files.length > 0 ? opts.files : discoverCaseFiles()
-  if (files.length === 0) {
+  if (files.length === 0 && !opts.shard) {
     console.log('ok    no case files under packages/ci/teeth/ and none named on the command line')
     return
   }
 
+  let all
   let cases
   try {
-    cases = files.flatMap(loadCasesFromFile)
+    all = files.flatMap(loadCasesFromFile)
+    cases = selectCases(all, opts)
   } catch (e) {
     console.error(`teeth.mjs: ${e.message}`)
     process.exitCode = 2
     return
   }
-  if (opts.kinds) {
-    const before = cases.length
-    cases = cases.filter((kase) => opts.kinds.has(probeKind(kase.probe)))
-    const skipped = before - cases.length
-    if (skipped > 0) {
-      console.log(
-        `info  ${skipped} case(s) skipped by --kinds ${[...opts.kinds].sort().join(',')} - they are still cases, and still have to be run somewhere`
-      )
-    }
+  const skipped = all.length - cases.length
+  if (skipped > 0) {
+    const by = [
+      opts.kinds && `--kinds ${[...opts.kinds].sort().join(',')}`,
+      opts.shard && `--shard ${opts.shard.index}/${opts.shard.count}`
+    ].filter(Boolean)
+    console.log(
+      `info  ${skipped} case(s) skipped by ${by.join(' ')} - they are still cases, and still have to be run somewhere`
+    )
   }
   if (cases.length === 0) {
     console.log('ok    0 case(s) found')
@@ -1627,6 +1660,8 @@ export {
   runCase,
   loadCasesFromFile,
   discoverCaseFiles,
+  parseArgs,
+  selectCases,
   recoverJournal,
   blockingRecords,
   acquireRunLock,

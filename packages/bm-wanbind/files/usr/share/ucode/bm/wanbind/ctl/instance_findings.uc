@@ -54,6 +54,7 @@ import * as passCtl from 'bm.wanbind.ctl.pass';
 import * as bindCtl from 'bm.wanbind.ctl.bind';
 import * as settingsCtl from 'bm.wanbind.ctl.settings';
 import * as supportCtl from 'bm.wanbind.ctl.support';
+import { matchText as match } from 'bm.lib.pattern';
 
 // Named here rather than spelled at each use, so the numbers a finding quotes
 // are the numbers `settings_get` answers with.

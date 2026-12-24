@@ -159,6 +159,23 @@ check('inside one zone the wildcards overlap harmlessly', sameZone.ok, true);
 check('and it is said once, as information',
 	findingOf(sameZone, 'starts the prefix').level, 'info');
 
+// ----------------------------------------------------------------------- zone
+//
+// fw4 reads no name that starts with a digit, and `api/firewall.ensureZone`
+// writes none. Accepted here, such a pool would dial and have no firewall zone.
+function zoned(name) {
+	return gate(rec('fpt9', {
+		mode: 'multi', prefix: 'fpn', carrier: 'eth1', zone: name,
+		username: 'x@isp', password: 'x', members: [ { vlan: 300 } ]
+	}), null, facts());
+}
+
+check('A ZONE NAME THAT STARTS WITH A DIGIT IS REFUSED', zoned('5g').ok, false);
+says('in words that say why', findingOf(zoned('5g'), 'firewall zone name').label, /cannot start with a digit$/);
+check('a digit further on is fine', zoned('wan5g').ok, true);
+check('a name of the wrong shape is refused', zoned('5-g').ok, false);
+check('and gets the one finding about its shape', countOf(zoned('5-g'), 'firewall zone name'), 1);
+
 // -------------------------------------------------------------------- members
 
 let taken = gate(rec('vnpt', {

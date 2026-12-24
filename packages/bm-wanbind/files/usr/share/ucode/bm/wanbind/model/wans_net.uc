@@ -17,6 +17,7 @@
 // Model layer: this file imports `bm.lib.*` only.
 
 import * as libIpv4 from 'bm.lib.ipv4';
+import { matchText as match } from 'bm.lib.pattern';
 
 // Not `bm.lib.uci_values.text`, which trims: `ipToInt` below trims at the call
 // and the arithmetic it feeds is the copy that deliberately does not. The model

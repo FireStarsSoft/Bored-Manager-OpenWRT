@@ -71,6 +71,7 @@ import * as firewallApi from 'bm.api.firewall';
 import * as dnsmasq from 'bm.api.dnsmasq';
 
 import { text, uciName } from 'bm.lib.uci_values';
+import { replaceText as replace } from 'bm.lib.pattern';
 
 // T32: 254 is `bm.model.bands.TABLE_MAIN`, not a literal here. The kernel's
 // three reserved tables had six spellings across this package; the model has

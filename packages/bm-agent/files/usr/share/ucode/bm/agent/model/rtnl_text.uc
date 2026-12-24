@@ -106,6 +106,7 @@
 import { RELEASE } from 'bm.version';
 import { intOr, text } from 'bm.lib.uci_values';
 import { ipToInt, prefixOf } from 'bm.lib.ipv4';
+import { replaceText as replace } from 'bm.lib.pattern';
 
 // The byte between a sort key and the line it orders. Newline, 0x0A, and the
 // choice is load-bearing rather than cosmetic - see `sorted()`.

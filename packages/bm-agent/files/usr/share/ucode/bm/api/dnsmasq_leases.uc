@@ -104,6 +104,7 @@ import { readText } from 'bm.api.fs';
 import * as fast from 'bm.api.fast';
 import { normalizeMac } from 'bm.lib.mac';
 import { validIp } from 'bm.lib.ipv4';
+import { matchText as match, splitText as split } from 'bm.lib.pattern';
 import { number, text } from 'bm.lib.uci_values';
 import { notice } from 'bm.lib.log';
 

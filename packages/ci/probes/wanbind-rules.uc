@@ -42,9 +42,9 @@ let ruleset = [
 	{ priority: 32767, table: 253, action: 1 },
 
 	// netifd, for WAN0: source, destination, and locally-generated. The third
-	// carries no selector this dump can read - `ip rule show` prints `iif lo`
-	// and netlink answers with nothing at all, which is why it is written here
-	// exactly as the kernel hands it back.
+	// is `iif lo` in the kernel, and the rtnl library 25.12 ships drops the
+	// name, which is why it is written here without one, as that library hands
+	// it back.
 	{ priority: 10000, src: '203.0.113.10/32', table: 10000, action: 1 },
 	{ priority: 20000, dst: '203.0.113.10/24', table: 10000, action: 1 },
 	{ priority: 90000, table: 10000, action: 1 },
@@ -221,7 +221,7 @@ check('and it names the interface it routes', rowAt(out, 20000).id, 'WAN0');
 check('while a PPPoE peer keeps the /32 spelling', rowAt(out, 20001).owner, 'netifd');
 
 // The third of netifd's three is the one worth pinning: `ip rule show` prints
-// `iif lo` and the netlink dump carries no selector at all, so a reader that
+// `iif lo` and the library 25.12 ships drops the name, so a reader that
 // insisted on seeing the `iif` would call it a stranger's.
 check('the rule with no readable selector is still netifd', rowAt(out, 90001).owner, 'netifd');
 check('and it is not mistaken for a kernel rule', rowAt(out, 90001).owner != 'kernel', true);

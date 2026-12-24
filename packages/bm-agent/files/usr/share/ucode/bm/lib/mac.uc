@@ -11,6 +11,8 @@
 // `:197-206`, under its own doc comment at `:192-196`. The right lines are what
 // is ported below; the design's citation is reported rather than followed.
 
+import { matchText as match, replaceText as replace } from 'bm.lib.pattern';
+
 // Lower case, colon separated, six pairs. Written out rather than derived,
 // because this is the spelling `/tmp/dhcp.leases` carries and the one every
 // comparison in this tree is made in.

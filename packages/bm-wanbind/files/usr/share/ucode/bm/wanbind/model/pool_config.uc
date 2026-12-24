@@ -17,6 +17,8 @@
 // `packages/docs/layers.md#table:layers`). Pure: no api import, no C module,
 // no clock, no log.
 
+import { matchText as match } from 'bm.lib.pattern';
+
 function text(value) {
 	return (type(value) == 'string') ? trim(value) : '';
 }

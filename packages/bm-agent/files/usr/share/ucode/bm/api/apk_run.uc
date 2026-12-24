@@ -84,6 +84,7 @@ import { isRefusal, reasonOf, refusal } from 'bm.lib.errors';
 import { capture } from 'bm.api.shell';
 import { apk as apkArgv } from 'bm.api.shell_argv';
 import { debug, err } from 'bm.lib.log';
+import { matchText as match } from 'bm.lib.pattern';
 
 // Module 3.6.0's setup install - LuCI's Software page takes the apk database lock and holds
 // it for as long as the page is open.

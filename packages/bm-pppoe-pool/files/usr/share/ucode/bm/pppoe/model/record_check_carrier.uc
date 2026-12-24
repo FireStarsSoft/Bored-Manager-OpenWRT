@@ -20,6 +20,7 @@ import { finding } from 'bm.model.findings';
 import { macFor } from 'bm.model.pool_naming';
 
 import { IFNAMSIZ, validMac } from 'bm.pppoe.model.record_values';
+import { matchText as match } from 'bm.lib.pattern';
 
 /**
  * How many members a pool of macvlans may have before the fan-out is the
