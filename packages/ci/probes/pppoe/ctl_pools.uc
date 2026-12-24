@@ -1343,6 +1343,23 @@ log.release();
 check('a pass refused at its first write', idle.ok, false);
 check('has staged nothing', disk.readfile(DELTA), '');
 check('AND DOES NOT ANSWER THAT SOMETHING IS STILL STAGED', idle.changed, false);
+says('AND DOES NOT SEND ANYBODY TO LOOK FOR IT', idle.reason,
+	/^the firewall zone guests could not be written; the edits of this attempt were taken back$/);
+
+// The same with an edit of somebody else staged. That one is still there, and it
+// is not of this attempt.
+let others = routerCursor();
+
+others.load('firewall');
+others.set('firewall', 'lan', 'theirs', '1');
+others.save('firewall');
+fault.arm('rename', true);
+log.capture();
+idle = pools.reconcile([ { ...records.pool('fine'), id: 'idle', prefix: 'idl', zone: 'guests', lanForward: false } ], null);
+fault.arm('rename', null);
+log.release();
+check('NOR DOES IT TAKE AN EDIT OF SOMEBODY ELSE FOR ITS OWN', idle.changed, false);
+seed(DELTA, '');
 
 // A firewall that cannot be read, in its two kinds. A file that is there may
 // hold an entry of the pool; a router that has none never got one.

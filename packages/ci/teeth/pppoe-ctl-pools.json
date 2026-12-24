@@ -224,12 +224,20 @@
 		"expect": "EDITS THAT COULD NOT BE TAKEN BACK ARE NOT REPORTED AS TAKEN BACK"
 	},
 	{
-		"label": "the delta file written back when nothing was staged - with no /tmp/.uci yet the write fails, the log says edits are still staged when there are none, and a delete keeps its record for nothing - reds pppoe/ctl/pools",
+		"label": "the delta file written back when nothing was staged - with no /tmp/.uci yet the write fails, and the reason sends the operator to look for staged edits when there are none - reds pppoe/ctl/pools",
 		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc",
 		"find": "staged(pkg) == before || ",
 		"replace": "",
 		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
-		"expect": "AND DOES NOT ANSWER THAT SOMETHING IS STILL STAGED"
+		"expect": "AND DOES NOT SEND ANYBODY TO LOOK FOR IT"
+	},
+	{
+		"label": "an edit somebody else staged taken for one of this attempt - a pass refused before it staged anything answers that its edits are still staged, and a delete stops for them - reds pppoe/ctl/pools",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc",
+		"find": "staged(pkg) == before || ",
+		"replace": "",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "NOR DOES IT TAKE AN EDIT OF SOMEBODY ELSE FOR ITS OWN"
 	},
 	{
 		"label": "the delta file put back readable by everybody - what an operator has staged on the firewall is open to every process on the router - reds pppoe/ctl/pools",
