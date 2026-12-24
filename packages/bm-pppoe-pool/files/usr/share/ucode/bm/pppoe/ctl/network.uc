@@ -63,6 +63,7 @@ import { err, notice } from 'bm.lib.log';
 import { matchText as match } from 'bm.lib.pattern';
 import { text } from 'bm.lib.uci_values';
 import { deviceSection, sectionFor, vlanOfSection } from 'bm.model.pool_naming';
+import { abandon, staged, until } from 'bm.pppoe.ctl.support';
 import { desired as desiredOf } from 'bm.pppoe.model.desired';
 import { safeValue } from 'bm.pppoe.model.record_values';
 
@@ -239,34 +240,37 @@ function writeCursor() {
 
 /**
  * Save the delta records and commit them, saying so in the log if either half
- * did not happen. `true` when /etc/config/network now holds the writes.
+ * did not happen. `{ ok }` when /etc/config/network now holds the writes, and
+ * otherwise `abandon`'s refusal: nothing of them is in the file, and what was
+ * staged `before` the first of them is staged again.
  *
  * TWO STEPS, NOT ONE, and both are tested. `pppoe/sections.uc` called
  * `uci.commit(NETWORK)` on its own cursor and read `null` as the failure; a
  * cursor from `api/uci.open()` has to `save()` its deltas to /tmp/.uci first
  * and then let `api/uci.commit` turn them into the file - which is also what
  * invalidates the read cache and tells the other daemon to drop its own, the
- * thing the raw cursor could not do. `bm/pppoe/ctl/records.uc:401` tests `save()` the
+ * thing the raw cursor could not do. `bm/pppoe/ctl/records.uc:407` tests `save()` the
  * same way and for the same reason: a commit that silently failed would leave
  * interfaces written with no record naming them.
  *
  * `poolId` is only for the log line and may be null - `setAutostart` writes
  * sections belonging to members of a pool it was handed by name, not a record.
  */
-function landed(cur, poolId) {
+function landed(cur, poolId, before) {
 	let where = (poolId === null) ? 'the network configuration' : sprintf('pool %s: the network configuration', poolId);
+	let refuse = () => abandon(NETWORK, before, 'the network configuration could not be committed');
 
 	try {
 		if (cur.save(NETWORK) !== true) {
 			err(where + ' could not be written to /tmp/.uci');
 
-			return false;
+			return refuse();
 		}
 	}
 	catch (e) {
 		err(where + ' could not be written to /tmp/.uci: ' + e);
 
-		return false;
+		return refuse();
 	}
 
 	let done = uciCommit(NETWORK);
@@ -274,10 +278,10 @@ function landed(cur, poolId) {
 	if (done === null || done.ok !== true) {
 		err(where + ' would not commit');
 
-		return false;
+		return refuse();
 	}
 
-	return true;
+	return { ok: true };
 };
 
 /**
@@ -307,6 +311,8 @@ export function desired(one, carrierMac) {
  *
  * Returns { ok, added, removed, rewritten, reason? } where added and removed
  * are VLAN lists and rewritten counts kept members whose sections changed.
+ * With `ok: false` none of it is in /etc/config/network, and `staged` says that
+ * it is still in /tmp/.uci, where the next commit of anybody lands it.
  */
 export function reconcile(one, previous, carrierMac) {
 	let want = desiredOf(one, carrierMac);
@@ -324,6 +330,7 @@ export function reconcile(one, previous, carrierMac) {
 		}
 	}
 
+	let before = staged(NETWORK);
 	let cur = writeCursor();
 
 	if (cur === null) {
@@ -384,12 +391,10 @@ export function reconcile(one, previous, carrierMac) {
 			rewritten++;
 	}
 
-	if (!landed(cur, one.id)) {
-		return {
-			ok: false, added: added, removed: removed, rewritten: rewritten,
-			reason: 'the network configuration could not be committed'
-		};
-	}
+	let done = landed(cur, one.id, before);
+
+	if (!done.ok)
+		return { ok: false, added: added, removed: removed, rewritten: rewritten, staged: done.changed, reason: done.reason };
 
 	if (length(added) || length(removed) || rewritten) {
 		notice(sprintf('pool %s: %d interface(s) added, %d removed, %d rewritten',
@@ -404,10 +409,13 @@ export function reconcile(one, previous, carrierMac) {
  *
  * By derived name rather than by scanning for PPPoE interfaces, so a router
  * that had sessions before this package arrived keeps them. A name that is not
- * there is not an error: a pool half written by a create that failed is
- * exactly the case this has to clean up.
+ * there is not an error: a pool half written by a create that was interrupted
+ * is exactly the case this has to clean up.
+ *
+ * `sections` is what it took, for the caller whose next step is refused.
  */
 export function removeAll(one) {
+	let before = staged(NETWORK);
 	let cur = writeCursor();
 
 	if (cur === null)
@@ -420,11 +428,14 @@ export function removeAll(one) {
 		return { ok: false, removed: 0, reason: 'cannot read /etc/config/network' };
 
 	let removed = 0;
+	let sections = [];
 
 	for (let member in one.members) {
 		let name = sectionFor(one.prefix, member.vlan);
 
 		if (exists(interfaces, name)) {
+			push(sections, { name: name, type: 'interface', options: interfaces[name] });
+
 			if (cur.delete(NETWORK, name) !== null)
 				removed++;
 		}
@@ -439,24 +450,28 @@ export function removeAll(one) {
 		if (length(name) <= length(stem) || substr(name, 0, length(stem)) != stem)
 			continue;
 
-		if (match(substr(name, length(stem)), /^[0-9]{1,4}$/))
+		if (match(substr(name, length(stem)), /^[0-9]{1,4}$/)) {
+			push(sections, { name: name, type: 'device', options: devices[name] });
 			cur.delete(NETWORK, name);
+		}
 	}
 
-	if (!landed(cur, one.id)) {
+	let done = landed(cur, one.id, before);
+
+	if (!done.ok) {
 		// Reported rather than swallowed, because of what the caller does next:
 		// poolDelete forgets the record on success, and the record is the only
 		// thing naming these sections. Losing it while they are still in
 		// /etc/config/network leaves credentials nothing can list.
 		return {
 			ok: false, removed: removed,
-			reason: 'the network configuration could not be committed, so the pool record is being kept'
+			reason: done.reason + ', so the pool record is being kept' + (done.changed ? until('delete the pool again') : '')
 		};
 	}
 
 	notice(sprintf('pool %s: removed %d interface(s)', one.id, removed));
 
-	return { ok: true, removed: removed };
+	return { ok: true, removed: removed, sections: sections };
 };
 
 /** One interface reading for a synchronous batch of pools. The wrapper keeps
@@ -506,6 +521,7 @@ export function stateOf(one, reading) {
 
 /** Set or clear `option auto '0'` - how Disable and Enable are spelled. */
 export function setAutostart(names, enabled) {
+	let before = staged(NETWORK);
 	let cur = writeCursor();
 
 	if (cur === null)
@@ -518,8 +534,7 @@ export function setAutostart(names, enabled) {
 			cur.set(NETWORK, name, 'auto', '0');
 	}
 
-	if (!landed(cur, null))
-		return { ok: false, reason: 'the network configuration could not be committed' };
+	let done = landed(cur, null, before);
 
-	return { ok: true };
+	return done.ok ? { ok: true } : { ok: false, reason: done.reason };
 };

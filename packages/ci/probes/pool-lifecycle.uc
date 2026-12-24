@@ -148,6 +148,9 @@ let uci = cursor();
 // is installed on.
 uci.set('bm_pppoe', 'main', 'pppoe');
 
+// And the network every router has, which a create asks for before it writes.
+uci.set('network', 'lan', 'interface');
+
 // And the two the firewall half needs, for the same reason: a stock
 // `/etc/config/firewall` with the `lan` zone every OpenWrt ships, so
 // `api/firewall.zones()` has a package to read and `lanZone()` answers from a

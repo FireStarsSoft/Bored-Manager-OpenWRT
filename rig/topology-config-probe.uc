@@ -61,14 +61,14 @@ if(length(oldBind)!=1 || oldBind[0]!='rig_clients' || length(namesOf(before.bm_w
 	die('unexpected baseline binding configuration');
 let oldDns=namesOf(before.dhcp,'dnsmasq');
 if(length(oldDns)!=1 || length(namesOf(before.dhcp,'host'))) die('reference dnsmasq/hosts differ');
-if(removeAll(old[0]).ok!==true || !records.forget(old[0].id)) die('cannot remove owned reference pool offline');
+if(removeAll(old[0]).ok!==true || records.forget(old[0].id).ok!==true) die('cannot remove owned reference pool offline');
 
 let cur=cursor();cur.load('network');
 for(let row in recipe.network) put(cur,'network',row,row.options);
 commit(cur,'network');
 for(let spec in recipe.pools) {
 	let pool=fromSpec(spec.id,spec,1757000000);
-	if(!records.remember(pool) || reconcile(pool,null,'52:54:00:50:00:03').ok!==true) die('pool writer refused '+spec.id);
+	if(records.remember(pool).ok!==true || reconcile(pool,null,'52:54:00:50:00:03').ok!==true) die('pool writer refused '+spec.id);
 }
 cur=cursor();cur.load('bm_wanbind');cur.delete('bm_wanbind','rig_clients');
 for(let row in recipe.binder) put(cur,'bm_wanbind',row,row.options);

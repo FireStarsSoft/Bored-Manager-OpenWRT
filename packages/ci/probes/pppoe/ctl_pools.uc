@@ -50,6 +50,7 @@ import * as apiLoop from 'bm.api.loop';
 import * as clock from 'bm.lib.clock';
 import * as log from 'bm.lib.log';
 
+import * as network from 'bm.pppoe.ctl.network';
 import * as pools from 'bm.pppoe.ctl.pools';
 import * as records from 'bm.pppoe.ctl.records';
 import { read as reloadConfiguration } from 'bm.pppoe.ctl.reload_config';
@@ -414,9 +415,9 @@ says('by name', (type(replied) == 'object') ? replied.reason : '', /^no pool cal
 // number proves nothing. The extra read only exists where the gate PASSES.
 //
 // TWO IS THE NUMBER `pool_set` HAS ALWAYS HAD, and both readings have a name:
-// `gate()` takes one (`devices: deviceInfo()`, `bm/pppoe/ctl/pools.uc:426`) and the
+// `gate()` takes one (`devices: deviceInfo()`, `bm/pppoe/ctl/pools.uc:417`) and the
 // reconciler takes another for the carrier's MAC
-// (`carrierMacOf(one.carrier, null)`, `bm/pppoe/ctl/pools.uc:1012`, which passes `null`
+// (`carrierMacOf(one.carrier, null)`, `bm/pppoe/ctl/pools.uc:923`, which passes `null`
 // and so dumps netifd again for one address the gate had already read). The
 // second one is older than this refactor and is left alone here; it is noted in
 // T52's residue list rather than fixed from a verification task. THREE is the
@@ -864,33 +865,37 @@ check('selected sysfs fallback preserves its own up state', largeFallback?.eth2?
 // gets the two files a router has: `flash` is /etc/config/firewall as the last
 // commit left it, and the delta file is one saved call per line, laid over
 // `flash` by every cursor that opens. The calls themselves are still the shared
-// fake's, and it is handed back at the end.
-const DELTA = '/tmp/.uci/firewall';
+// fake's, and it is handed back at the end. The last block of this file adds
+// `network` and `bm_pppoe` to `flash`, and from there they have the two as well.
+const STAGED = '/tmp/.uci/';
+const DELTA = STAGED + 'firewall';
 
-let flash = null;
+let flash = {};
 let written = null;
 
 function overlaid() {
 	let raw = fakeUci.cursor();
 
-	for (let name in keys(raw.get_all('firewall')))
-		raw.delete('firewall', name);
+	for (let config in flash) {
+		for (let name in keys(raw.get_all(config)))
+			raw.delete(config, name);
 
-	for (let name in flash) {
-		raw.set('firewall', name, flash[name]['.type']);
+		for (let name in flash[config]) {
+			raw.set(config, name, flash[config][name]['.type']);
 
-		for (let option in flash[name]) {
-			if (substr(option, 0, 1) != '.')
-				raw.set('firewall', name, option, flash[name][option]);
+			for (let option in flash[config][name]) {
+				if (substr(option, 0, 1) != '.')
+					raw.set(config, name, option, flash[config][name][option]);
+			}
 		}
-	}
 
-	for (let line in split(disk.readfile(DELTA) ?? '', '\n')) {
-		if (length(line)) {
-			let call = json(line);
-			let rest = slice(call, 1);
+		for (let line in split(disk.readfile(STAGED + config) ?? '', '\n')) {
+			if (length(line)) {
+				let call = json(line);
+				let rest = slice(call, 1);
 
-			raw[call[0]]('firewall', ...rest);
+				raw[call[0]](config, ...rest);
+			}
 		}
 	}
 
@@ -899,43 +904,44 @@ function overlaid() {
 
 function routerCursor() {
 	let raw = overlaid();
-	let calls = '';
+	let calls = {};
+	let call = (config, one) => {
+		calls[config] = (calls[config] ?? '') + sprintf('%J\n', one);
+	};
 
 	return {
 		...raw,
 		set: (config, section, a, b) => {
-			if (config == 'firewall')
-				calls += sprintf('%J\n', [ 'set', section, a, b ]);
+			call(config, [ 'set', section, a, b ]);
 
 			return raw.set(config, section, a, b);
 		},
 		delete: (config, section, option) => {
-			if (config == 'firewall')
-				calls += sprintf('%J\n', [ 'delete', section, option ]);
+			call(config, [ 'delete', section, option ]);
 
 			return raw.delete(config, section, option);
 		},
 		save: (config) => {
-			if (config == 'firewall')
-				seed(DELTA, (disk.readfile(DELTA) ?? '') + calls);
+			if (exists(flash, config))
+				seed(STAGED + config, (disk.readfile(STAGED + config) ?? '') + (calls[config] ?? ''));
 
 			return raw.save(config);
 		},
 		commit: (config) => {
 			let done = raw.commit(config);
 
-			if (config == 'firewall' && done === true) {
-				flash = raw.get_all('firewall');
-				seed(DELTA, '');
+			if (exists(flash, config) && done === true) {
+				flash[config] = raw.get_all(config);
+				seed(STAGED + config, '');
 			}
 
 			return done;
 		},
 		revert: (config) => {
-			if (config != 'firewall')
+			if (!exists(flash, config))
 				return raw.revert(config);
 
-			seed(DELTA, '');
+			seed(STAGED + config, '');
 			overlaid();
 
 			return true;
@@ -964,7 +970,7 @@ uci.delete('bm_wanbind', 'pooled');
 uci.delete('bm_wanbind', 'desk');
 uci.set('firewall', 'guests', 'rule');
 uci.set('firewall', 'guests', 'target', 'ACCEPT');
-flash = uci.get_all('firewall');
+flash.firewall = uci.get_all('firewall');
 
 check('the router with a delta file attaches', apiUci.attach({ uci: { cursor: routerCursor } }), true);
 check('a pool in a zone of its own', pools.add({
@@ -1170,7 +1176,7 @@ let stays = pools.remove({ id: 'well' }, (v) => v, holding);
 
 check('A DELETE WHOSE INTERFACES WOULD NOT GO IS NOT ANSWERED AS DONE', stays.ok, false);
 says('and says why, and what became of the sessions', stays.reason,
-	/^the network configuration could not be committed, so the pool record is being kept; its sessions were taken down$/);
+	/^the network configuration could not be committed; the edits of this attempt were taken back, so the pool record is being kept; its sessions were taken down$/);
 check('which is so', downs, 1);
 check('NONE OF ITS INTERFACES IS COUNTED AS REMOVED', stays.removed, 0);
 check('because it is still there', uci.get('network', 'wel701', 'proto'), 'pppoe');
@@ -1359,6 +1365,365 @@ disk.unlink('/etc/config/firewall');
 check('A ROUTER WITH NO FIREWALL CONFIGURATION STILL LETS A POOL GO',
 	pools.remove({ id: 'fine' }, (v) => v, holding).ok, true);
 log.release();
+
+// ------------------------------- a write that stops half way, taken back
+//
+// The record and /etc/config/network are two files and two commits, and
+// `ctl/reload_config.uc` lets no reload go out, for any pool, while one record
+// describes interfaces that are not there. So a write refused at the second
+// file has to give the first one back, and edits others had staged stay.
+let clear = routerCursor();
+
+clear.load('firewall');
+clear.delete('firewall', 'guests');
+clear.commit('firewall');
+
+for (let config in [ 'network', 'bm_pppoe' ]) {
+	flash[config] = uci.get_all(config);
+	seed(STAGED + config, '');
+}
+
+check('all three packages get their delta file', apiUci.attach({ uci: { cursor: routerCursor } }), true);
+
+let half = {
+	id: 'half', mode: 'multi', prefix: 'hal', carrier: 'eth1',
+	username: 'h@isp', password: 'half-secret', table_base: 10000,
+	zone: 'bmhalf', members: [ { vlan: 921 }, { vlan: 922 } ]
+};
+
+/** `uci set` by somebody who has not committed it: one edit in each file. */
+function stageTheirs() {
+	seed(STAGED + 'network', '');
+	seed(STAGED + 'bm_pppoe', '');
+
+	let theirs = routerCursor();
+
+	theirs.load('network');
+	theirs.set('network', 'lan', 'mtu', '1400');
+	theirs.save('network');
+	theirs.load('bm_pppoe');
+	theirs.set('bm_pppoe', 'main', 'theirs', '1');
+	theirs.save('bm_pppoe');
+}
+
+let stagedIn = (config) => disk.readfile(STAGED + config);
+
+/** The sections of `half` that are in /etc/config/network. */
+let ofHalf = () => sort(filter(keys(flash.network), (name) => index(name, 'hal') == 0 || index(name, 'bmd_half_') == 0));
+
+/** One verb while `config` will not commit: at once, or after `lands` commits
+ * of it that did. */
+function whileRefused(refuse, verb, args) {
+	let seen = {};
+
+	fakeUci.onCommit((name, text) => {
+		if (name == 'firewall')
+			written = text;
+
+		seen[name] = (seen[name] ?? 0) + 1;
+
+		if (refuse[name] === seen[name])
+			fakeUci.failCommit(name, true);
+	});
+
+	for (let config in refuse) {
+		if (!refuse[config])
+			fakeUci.failCommit(config, true);
+	}
+
+	let answer = verb(args, (v) => v, holding);
+
+	for (let config in refuse)
+		fakeUci.failCommit(config, false);
+
+	return answer;
+}
+
+log.capture();
+check('the files agree before', reloadConfiguration().read, true);
+
+// 1. A create.
+stageTheirs();
+
+let ofNetwork = stagedIn('network');
+let ofRecords = stagedIn('bm_pppoe');
+let unmade = whileRefused({ network: 0 }, pools.add, half);
+
+check('a create the network refused is refused', unmade.ok, false);
+says('A CREATE THE NETWORK REFUSED SAYS THAT THERE IS NO POOL, and why', unmade.reason,
+	/^the pool was not created: the network configuration could not be committed; the edits of this attempt were taken back$/);
+says('and so does the log, for a create', log.find(/^bm-agent: error pool half: the pool was not created/), /could not be committed/);
+check('IT LEAVES NO RECORD', records.pool('half'), null);
+check('nor a member of one', length(filter(values(flash.bm_pppoe), (row) => row.pool == 'half')), 0);
+check('SO THE OTHER POOLS STILL GET THEIR RELOADS', reloadConfiguration().read, true);
+check('AND WHAT OTHERS HAD STAGED FOR THE NETWORK IS STILL STAGED', stagedIn('network'), ofNetwork);
+check('what they had staged beside the record went in with it', flash.bm_pppoe.main?.theirs, '1');
+
+// The same at the first half: a record that would not commit, or not be saved.
+stageTheirs();
+says('A RECORD THAT COULD NOT BE WRITTEN IS NO POOL EITHER', whileRefused({ bm_pppoe: 0 }, pools.add, half).reason,
+	/^the pool was not created: the pool record could not be written; the edits of this attempt were taken back$/);
+check('AND LEAVES THE EDITS OF OTHERS STAGED', stagedIn('bm_pppoe'), ofRecords);
+
+let stops = (config, call) => apiUci.attach({ uci: { cursor: () => {
+	let raw = routerCursor();
+	let stop = (name, answer) => (name == config) ? null : answer();
+
+	return {
+		...raw,
+		load: (name) => (call == 'read') ? stop(name, () => raw.load(name)) : raw.load(name),
+		foreach: (name, kind, fn) => (call == 'read') ? stop(name, () => raw.foreach(name, kind, fn)) : raw.foreach(name, kind, fn),
+		get_all: (name, section) => (call == 'read') ? stop(name, () => raw.get_all(name, section)) : raw.get_all(name, section),
+		set: (name, section, a, b) => (call == 'member' && a == 'member') ? die('no room') : raw.set(name, section, a, b),
+		save: (name) => {
+			let done = raw.save(name);
+
+			return (call == 'save' && name == config) ? null : done;
+		}
+	};
+} } });
+
+stops('bm_pppoe', 'member');
+check('a record that stopped between the pool and its members', pools.add(half, (v) => v, holding).ok, false);
+check('LEAVES NO HALF OF ONE FOR THE NEXT COMMIT', stagedIn('bm_pppoe'), ofRecords);
+stops('network', 'save');
+check('interfaces that could not be staged', pools.add(half, (v) => v, holding).ok, false);
+check('LEAVE NONE OF THEM STAGED', stagedIn('network'), ofNetwork);
+stops('network', 'read');
+
+let stood = fakeUci.commits('bm_pppoe');
+
+says('A NETWORK THAT CANNOT BE READ IS KNOWN BEFORE THE RECORD IS WRITTEN', pools.add(half, (v) => v, holding).reason,
+	/^the pool was not created: cannot read \/etc\/config\/network$/);
+check('which it then is not', fakeUci.commits('bm_pppoe'), stood);
+check('the router is back', apiUci.attach({ uci: { cursor: routerCursor } }), true);
+
+// What stood under the name before is not this attempt's to remove: a pool
+// without members is one `pools()` does not list and a create may write over.
+let broken = routerCursor();
+
+broken.load('bm_pppoe');
+broken.set('bm_pppoe', 'half', 'pool');
+broken.set('bm_pppoe', 'half', 'prefix', 'old');
+broken.set('bm_pppoe', 'half', 'note', 'by hand');
+broken.set('bm_pppoe', 'stray', 'member');
+broken.set('bm_pppoe', 'stray', 'pool', 'half');
+broken.set('bm_pppoe', 'stray', 'vlan', '9999');
+broken.commit('bm_pppoe');
+check('a create over a record nobody can read', whileRefused({ network: 0 }, pools.add, half).ok, false);
+check('LEAVES THAT RECORD AS IT WAS', flash.bm_pppoe.half?.note, 'by hand');
+check('with its own values', flash.bm_pppoe.half?.prefix, 'old');
+check('AND ITS MEMBER', flash.bm_pppoe.stray?.vlan, '9999');
+check('and none of the new ones', length(filter(values(flash.bm_pppoe), (row) => row.pool == 'half')), 1);
+
+// And when the record will not go back: the answer says so, and the way out.
+let stuckAt = whileRefused({ network: 0, bm_pppoe: 1 }, pools.add, half);
+
+says('A RECORD THAT COULD NOT BE TAKEN BACK IS SAID', stuckAt.reason,
+	/^the pool was not created: .* were taken back; the pool record could not be put back; .* - until you delete the pool, the reloads of every pool may be held back$/);
+says('in the log too', log.find(/^bm-agent: error pool half: .* until you delete the pool/), /could not be put back/);
+check('which they are', reloadConfiguration().read, false);
+check('the way out is open', pools.remove({ id: 'half' }, (v) => v, holding).ok, true);
+check('and is one', reloadConfiguration().read, true);
+
+// 2. A change. One member goes and one comes, so a session is taken down.
+check('the pool itself', pools.add(half, (v) => v, holding).ok, true);
+
+let sleeper = routerCursor();
+
+sleeper.load('network');
+sleeper.set('network', 'hal922', 'auto', '0');
+sleeper.commit('network');
+stageTheirs();
+downs = 0;
+fakeBus.addObject('network.interface.hal922', {
+	down: { call: function(req) { downs++; return {}; }, args: {} }
+});
+
+let edit = { id: 'half', label: 'Edited', members: [ { vlan: 921 }, { vlan: 923 } ] };
+let unchanged = whileRefused({ network: 0 }, pools.set, edit);
+
+check('a change the network refused is refused', unchanged.ok, false);
+says('A CHANGE THE NETWORK REFUSED SAYS THAT THE POOL IS AS IT WAS, and which sessions are not', unchanged.reason,
+	/^the pool was not changed: the network configuration could not be committed; the edits of this attempt were taken back; 1 session\(s\) that were to leave it were taken down$/);
+check('which one is', downs, 1);
+check('THE RECORD NAMES THE MEMBERS THAT ARE THERE', join(' ', map(records.pool('half')?.members ?? [], (one) => one.vlan)), '921 922');
+check('and has its old label', records.pool('half')?.label, '');
+check('SO A FAILED CHANGE HOLDS NO RELOAD BACK', reloadConfiguration().read, true);
+check('and the edits of others are staged as before', stagedIn('network'), ofNetwork);
+stops('network', 'read');
+says('A CHANGE ASKS FOR THE NETWORK FIRST TOO', pools.set(edit, (v) => v, holding).reason,
+	/^the pool was not changed: cannot read \/etc\/config\/network$/);
+check('the router is back again', apiUci.attach({ uci: { cursor: routerCursor } }), true);
+says('A CHANGE THAT COULD NOT BE TAKEN BACK NAMES ITS OWN WAY OUT', whileRefused({ network: 0, bm_pppoe: 1 }, pools.set, edit).reason,
+	/ - until you make the change again, the reloads of every pool may be held back; that leaves hal922 and any device section of their own in \/etc\/config\/network, to be deleted by hand$/);
+check('they are held back', reloadConfiguration().read, false);
+check('making it again', pools.set(edit, (v) => v, holding).ok, true);
+check('lets them go', reloadConfiguration().read, true);
+check('and leaves what the answer said', join(' ', filter(ofHalf(), (name) => index(name, '922') > 0)), 'bmd_half_922 hal922');
+
+let hand = routerCursor();
+
+hand.load('network');
+hand.delete('network', 'hal922');
+hand.delete('network', 'bmd_half_922');
+hand.commit('network');
+
+// 3. A delete whose record will not go. The interfaces are gone by then, so
+// they come back, with the Disable somebody had pressed.
+let paused = routerCursor();
+
+paused.load('network');
+paused.set('network', 'hal923', 'auto', '0');
+paused.commit('network');
+stageTheirs();
+
+let undeleted = whileRefused({ bm_pppoe: 0 }, pools.remove, { id: 'half' });
+
+check('A DELETE THAT KEPT THE RECORD IS NOT ANSWERED AS DONE', undeleted.ok, false);
+says('and says that the pool is still there', undeleted.reason,
+	/^the pool record could not be removed; the edits of this attempt were taken back, so the pool stays; its sessions were taken down$/);
+check('with none of its interfaces counted as removed', undeleted.removed, 0);
+check('THE INTERFACES ARE BACK', flash.network.hal921?.proto, 'pppoe');
+check('with their devices', flash.network.bmd_half_921?.name, 'eth1.921');
+check('A DISABLED ONE STAYS DISABLED', flash.network.hal923?.auto, '0');
+says('and the firewall has its entry again', written, /list device 'pppoe-hal\+'/);
+check('SO A FAILED DELETE HOLDS NO RELOAD BACK', reloadConfiguration().read, true);
+check('and the edits of others beside the record are staged as before', stagedIn('bm_pppoe'), ofRecords);
+
+let lacking = whileRefused({ bm_pppoe: 0, network: 1 }, pools.remove, { id: 'half' });
+
+says('INTERFACES THAT WOULD NOT COME BACK ARE SAID', lacking.reason,
+	/; its interfaces could not be put back; .* - until you delete the pool again, the reloads of every pool may be held back; its sessions were taken down$/);
+check('AND COUNTED', lacking.removed, 2);
+check('deleting it again', pools.remove({ id: 'half' }, (v) => v, holding).ok, true);
+check('is the way out', reloadConfiguration().read, true);
+
+// A pool of a 1.x release has no part in a reload, so nothing is put back. Its
+// record is what a second delete finds it by.
+let old = routerCursor();
+
+old.load('bm_pppoe');
+old.set('bm_pppoe', 'aged', 'pool');
+old.set('bm_pppoe', 'aged', 'prefix', 'age');
+old.set('bm_pppoe', 'aged', 'carrier', 'eth1');
+old.set('bm_pppoe', 'aged', 'seq_from', '1');
+old.set('bm_pppoe', 'aged', 'seq_to', '2');
+old.commit('bm_pppoe');
+says('A 1.x POOL WHOSE RECORD STAYED IS NOT ANSWERED AS DONE', whileRefused({ bm_pppoe: 0 }, pools.remove, { id: 'aged' }).reason,
+	/^its interfaces are gone, but the pool record could not be removed; .*, so the pool stays - delete it again$/);
+check('and goes when it is', pools.remove({ id: 'aged' }, (v) => v, holding).ok, true);
+
+// 4. Edits that cannot be taken back either, which takes a second fault. They
+// land with the next commit of anybody, so the other file has to match them.
+let near = { ...half, id: 'near', prefix: 'nea', table_base: 12000, zone: 'bmnear', members: [ { vlan: 931 } ] };
+
+/** One verb while the edits of `config` are staged and refused, and nothing can
+ * be renamed into /tmp/.uci. */
+function whileStuck(config, verb, args) {
+	stageTheirs();
+	stops(config, 'save');
+	fault.arm('rename', true);
+
+	let answer = verb(args, (v) => v, holding);
+
+	fault.arm('rename', null);
+	apiUci.attach({ uci: { cursor: routerCursor } });
+
+	return answer;
+}
+
+says('A CREATE WHOSE INTERFACES STAY STAGED SAYS THAT ITS RECORD STAYS, and the way out', whileStuck('network', pools.add, half).reason,
+	/^the pool was not created: .* COULD NOT BE PUT BACK AS IT WAS - .* shows what is staged now; the pool record is kept, because it names what is staged - until you delete the pool, the reloads of every pool may be held back$/);
+check('the next pool write', pools.add(near, (v) => v, holding).ok, true);
+check('lands them', flash.network.hal921?.proto, 'pppoe');
+check('AND A RECORD NAMES THEM', records.pool('half')?.prefix, 'hal');
+check('so the pool can be deleted', pools.remove({ id: 'half' }, (v) => v, holding).ok, true);
+check('with all it had', join(' ', ofHalf()), '');
+
+check('the pool once more, for a change', pools.add(half, (v) => v, holding).ok, true);
+pools.remove({ id: 'near' }, (v) => v, holding);
+says('A CHANGE WHOSE INTERFACES STAY STAGED SAYS IT TOO', whileStuck('network', pools.set, edit).reason,
+	/^the pool was not changed: .*; the pool record is kept, because it names what is staged - until you make the change again, the reloads of every pool may be held back$/);
+check('the next pool write lands those', pools.add(near, (v) => v, holding).ok, true);
+check('AND THE RECORD AND THE NETWORK SAY THE SAME', reloadConfiguration().read, true);
+check('making the change again is accepted', pools.set(edit, (v) => v, holding).ok, true);
+check('with no member left behind', join(' ', ofHalf()), 'bmd_half_921 bmd_half_923 hal921 hal923');
+
+pools.remove({ id: 'near' }, (v) => v, holding);
+
+let going = whileStuck('bm_pppoe', pools.remove, { id: 'half' });
+
+check('a delete whose record is still to go is not answered as done', going.ok, false);
+says('A DELETE WHOSE RECORD IS STILL TO GO SAYS WHAT ENDS IT', going.reason,
+	/^the pool record could not be removed; .* shows what is staged now; the pool is gone with the next pool write, or with `uci commit bm_pppoe`; its sessions were taken down$/);
+check('AND COUNTS ITS INTERFACES AS REMOVED', going.removed, 2);
+check('the next pool write ends it', pools.add(near, (v) => v, holding).ok, true);
+check('without the record', flash.bm_pppoe.half, null);
+check('AND WITHOUT INTERFACES NOTHING NAMES', join(' ', ofHalf()), '');
+
+check('the pool for a delete the network refuses', pools.add(half, (v) => v, holding).ok, true);
+says('A DELETE WHOSE INTERFACES ARE STILL TO GO NAMES THE WAY OUT', whileStuck('network', pools.remove, { id: 'half' }).reason,
+	/, so the pool record is being kept - until you delete the pool again, the reloads of every pool may be held back; its sessions were taken down$/);
+check('which works', pools.remove({ id: 'half' }, (v) => v, holding).ok, true);
+check('and leaves nothing', join(' ', ofHalf()), '');
+
+// A refused commit has emptied the delta file, so nothing of the attempt is
+// staged, and only the edits of others are missing.
+stageTheirs();
+fault.arm('rename', true);
+
+let emptied = whileRefused({ network: 0 }, pools.add, half);
+
+fault.arm('rename', null);
+says('a create that lost the edits of others says so', emptied.reason, /COULD NOT BE PUT BACK AS IT WAS/);
+check('AND TAKES ITS RECORD BACK, because none of its own are staged', records.pool('half'), null);
+stageTheirs();
+check('the pool for the same at a delete', pools.add(half, (v) => v, holding).ok, true);
+stageTheirs();
+fault.arm('rename', true);
+emptied = whileRefused({ bm_pppoe: 0 }, pools.remove, { id: 'half' });
+fault.arm('rename', null);
+says('a delete that lost them says that the pool stays', emptied.reason, /COULD NOT BE PUT BACK AS IT WAS.*, so the pool stays;/);
+check('AND A POOL THAT STAYS HAS ITS INTERFACES', reloadConfiguration().read, true);
+
+old = routerCursor();
+old.load('bm_pppoe');
+old.set('bm_pppoe', 'aged', 'pool');
+old.set('bm_pppoe', 'aged', 'prefix', 'age');
+old.set('bm_pppoe', 'aged', 'carrier', 'eth1');
+old.set('bm_pppoe', 'aged', 'seq_from', '1');
+old.set('bm_pppoe', 'aged', 'seq_to', '2');
+old.commit('bm_pppoe');
+says('A 1.x POOL THAT IS NO LONGER LISTED IS NOT TO BE DELETED AGAIN', whileStuck('bm_pppoe', pools.remove, { id: 'aged' }).reason,
+	/ or with `uci commit bm_pppoe`$/);
+
+// 5. The reload of another pool is reading back while a delete is refused at the
+// record. The network file was written twice and says what it said, with its
+// sections in other places, which that reload takes for a change.
+pools.remove({ id: 'near' }, (v) => v, holding);
+fakeLoop.advance(300000);
+fakeShell.resetLog();
+issued = reloads;
+check('another pool', pools.add(near, (v) => v, holding).ok, true);
+fakeLoop.advance(4000);
+check('whose network reload is out', reloads, issued + 1);
+check('and whose firewall reload is not', length(fakeShell.runsAsked()), 0);
+check('a delete refused meanwhile', whileRefused({ bm_pppoe: 0 }, pools.remove, { id: 'half' }).ok, false);
+fakeLoop.advance(30000);
+check('DOES NOT KEEP THE OTHER POOL FROM ITS FIREWALL RELOAD', length(fakeShell.runsAsked()), 1);
+check('both go', pools.remove({ id: 'half' }, (v) => v, holding).ok && pools.remove({ id: 'near' }, (v) => v, holding).ok, true);
+
+// Disable and Enable write the same file the same way.
+stageTheirs();
+fakeUci.failCommit('network', true);
+says('A DISABLE THE NETWORK REFUSED', network.setAutostart([ 'lan' ], false).reason, /^the network configuration could not be committed; the edits of this attempt were taken back$/);
+fakeUci.failCommit('network', false);
+check('LEAVES THE EDITS OF OTHERS STAGED TOO', stagedIn('network'), ofNetwork);
+
+check('NONE OF IT PUT A PASSWORD IN THE LOG', log.find(/half-secret/), null);
+log.release();
+fakeUci.onCommit(null);
 check('the shared uci fake is handed back', apiUci.attach({ uci: fakeUci }), true);
 
 clock.attach(null);

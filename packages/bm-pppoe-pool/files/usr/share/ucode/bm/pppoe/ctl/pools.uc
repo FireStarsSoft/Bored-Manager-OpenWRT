@@ -5,7 +5,10 @@
 // THE ORDER IS THE INVARIANT THE PACKAGE STANDS ON. The record is written
 // before the interfaces and removed after them, so a flow interrupted anywhere
 // leaves a record that covers everything written and `pool_delete` can always
-// clean up. The reverse order leaves sections nothing knows the name of.
+// clean up. The reverse order leaves sections nothing knows the name of. A step
+// that is refused is not an interruption: what was written before it goes back,
+// because `ctl/reload_config.uc` lets no reload go out, for any pool, while one
+// record and /etc/config/network say different things.
 //
 // WHAT THIS FILE DECIDES AND WHAT IT ONLY ASKS. Whether a spec may be written
 // at all is `bm.pppoe.model.record.check`'s, which takes the router's shape as
@@ -56,7 +59,7 @@ import {
 	flowOffload,
 	removeForwarding
 } from 'bm.api.firewall_forwardings';
-import { listDir, readText, stat, takePayload, writeAtomic } from 'bm.api.fs';
+import { listDir, readText, stat, takePayload } from 'bm.api.fs';
 import {
 	devices as netifdDevices,
 	down as netifdDown
@@ -65,7 +68,6 @@ import { meminfo } from 'bm.api.proc';
 import { moduleLoaded, netDevices } from 'bm.api.sysfs';
 import {
 	get as uciOption,
-	invalidate,
 	sectionsOf,
 	snapshot,
 	writeOptions
@@ -613,38 +615,6 @@ function holdsEntryOf(one) {
 }
 
 /**
- * A reconcile that was refused, or whose commit was: the delta file goes back
- * to what it was before the first write.
- *
- * Every write `reconcile` makes is a saved delta record in `/tmp/.uci`. One
- * left there is written by the next commit of `firewall` by anybody - this
- * daemon, bm-wanbind's forwardings, a CLI `uci commit` - after this one has
- * said it was not. `staged` is the file as it stood before the first write, one
- * per package, so a `uci set firewall...` somebody has not committed is kept.
- *
- * NOT `api/uci.revert`: libuci answers OK for a delta file with a line it
- * cannot parse and empties nothing, and a restore behind a revert that did
- * work can still fail, with somebody else's edits already gone. One rename
- * does both or neither. After a commit that did not land it only puts back:
- * `api/uci.commit` has thrown the package's records away by then. A file that
- * stands as it did is left alone: a pass refused at its first write may find no
- * /tmp/.uci to write into, and has nothing to take back.
- *
- * What another process does while the reconcile is running is not seen: an edit
- * staged then goes with ours, an edit committed then is staged again, and a
- * commit made then has already written ours to /etc/config/firewall.
- */
-function abandon(staged, why) {
-	let undone = (readText('/tmp/.uci/' + FIREWALL) ?? '') == staged || !isRefusal(writeAtomic('/tmp/.uci/' + FIREWALL, staged, 0o600));
-
-	invalidate(FIREWALL);
-
-	return { ok: false, changed: !undone, reason: why + (undone
-		? '; the edits of this attempt were taken back'
-		: '; /tmp/.uci/firewall COULD NOT BE PUT BACK AS IT WAS - `uci changes firewall` shows what is staged now') };
-}
-
-/**
  * Make the firewall match the records.
  *
  * `pools` is every pool that should exist afterwards; `retiring` is the one
@@ -653,7 +623,9 @@ function abandon(staged, why) {
  * its zone is torn down when nothing else keeps it.
  *
  * Returns `{ ok, changed, reason? }`; `changed` is what tells the caller a
- * firewall reload is worth asking for.
+ * firewall reload is worth asking for. A pass that was refused answers
+ * `ctl/support.uc abandon`'s, where `changed` says that edits of it are still
+ * staged.
  */
 export function reconcile(pools, retiring) {
 	let snap = snapshot(FIREWALL);
@@ -712,7 +684,7 @@ export function reconcile(pools, retiring) {
 
 	let held = zonesByName(snap);
 	let lan = lanZoneName();
-	let staged = readText('/tmp/.uci/' + FIREWALL) ?? '';
+	let staged = supportCtl.staged(FIREWALL);
 	let changed = false;
 	let refused = null;
 
@@ -879,7 +851,7 @@ export function reconcile(pools, retiring) {
 	if (refused === null && changed && isRefusal(fwCommit()))
 		refused = 'the firewall configuration could not be committed';
 
-	return (refused === null) ? { ok: true, changed: changed } : abandon(staged, refused);
+	return (refused === null) ? { ok: true, changed: changed } : supportCtl.abandon(FIREWALL, staged, refused);
 };
 
 // ---------------------------------------------------------------------------
@@ -909,12 +881,55 @@ function settle(id, fw, removed) {
 	live.rebuild();
 }
 
-/** A delete that stopped, in the log as in the answer. The pool keeps its
- * record and every interface section, so none is counted as removed. */
-function notDeleted(id, why) {
+/** A write that stopped, in the log as in the answer. `more` is what else that
+ * verb answers: a delete counts the interface sections that are gone. */
+function stopped(id, why, more) {
 	err('pool ' + id + ': ' + why);
 
-	return { ok: false, id: id, removed: 0, reason: why };
+	return { ok: false, id: id, reason: why, ...more };
+}
+
+/**
+ * What a create and a change both are: the record first, the interfaces it
+ * describes second. `leaving` are the sections the change takes out of the
+ * pool. What `network.reconcile` answered, or a refusal in the log as in the
+ * answer.
+ *
+ * Refused by /etc/config/network, which is then as it was, the record goes back
+ * too: `remember` hands over what it found, and `restore` says when it stays.
+ */
+function writePool(one, previous, leaving) {
+	let refuse = (why) => stopped(one.id, 'the pool was not ' + (previous ? 'changed' : 'created') + ': ' + why, {});
+
+	// What cannot be read cannot be written. Asked before the record is.
+	if (network.readState().interfaces === null)
+		return refuse('cannot read /etc/config/network');
+
+	// The record is written before the interfaces, so a create interrupted
+	// anywhere leaves a pool that pool_delete can remove cleanly. The reverse
+	// order would leave sections nothing knows the name of.
+	let stored = records.remember(one);
+
+	if (!stored.ok)
+		return refuse(stored.reason);
+
+	// Members leaving the pool are taken down while their sections still
+	// exist - netifd will not tear down a session whose config has already
+	// been deleted out from under it. The same list `setPool`'s gate was built
+	// from, so the two cannot disagree about which members are going.
+	for (let name in leaving)
+		netifdDown(name);
+
+	let written = network.reconcile(one, previous, carrierMacOf(one.carrier, null));
+
+	if (!written.ok)
+		return refuse(written.reason +
+			(length(leaving) ? sprintf('; %d session(s) that were to leave it were taken down', length(leaving)) : '') +
+			records.restore(one, previous, stored.before, written));
+
+	settle(one.id, reconcile(records.pools(), null), map(written.removed, (vlan) => sectionFor(previous.prefix, vlan)));
+
+	return written;
 }
 
 /** The gate every mutation runs, and nothing is written. */
@@ -949,23 +964,9 @@ function createPool(id, spec) {
 	if (!verdict.ok)
 		return { ok: false, reason: 'the spec did not pass validation', findings: verdict.findings };
 
-	// The record is written before the interfaces, so a create interrupted
-	// anywhere leaves a pool that pool_delete can remove cleanly. The reverse
-	// order would leave sections nothing knows the name of.
-	if (!records.remember(one))
-		return { ok: false, reason: 'the pool record could not be written, so nothing was created' };
+	let written = writePool(one, null, []);
 
-	let written = network.reconcile(one, null, carrierMacOf(one.carrier, null));
-
-	if (!written.ok) {
-		// The record stays behind on purpose: it is the only thing that knows
-		// the names of whatever did get written.
-		return { ok: false, reason: written.reason, id: id, created: length(written.added) };
-	}
-
-	settle(id, reconcile(records.pools(), null), null);
-
-	return { ok: true, id: id, created: length(written.added) };
+	return written.ok ? { ok: true, id: id, created: length(written.added) } : written;
 }
 
 function setPool(args) {
@@ -1039,22 +1040,10 @@ function setPool(args) {
 	if (length(orphaned))
 		notice(gates.editForcedNotice(id, orphaned));
 
-	if (!records.remember(one))
-		return { ok: false, reason: 'the pool record could not be rewritten, so nothing changed' };
-
-	// Members leaving the pool are taken down while their sections still
-	// exist - netifd will not tear down a session whose config has already
-	// been deleted out from under it. The same list the gate above was built
-	// from, so the two cannot disagree about which members are going.
-	for (let name in leaving)
-		netifdDown(name);
-
-	let written = network.reconcile(one, previous, carrierMacOf(one.carrier, null));
+	let written = writePool(one, previous, leaving);
 
 	if (!written.ok)
-		return { ok: false, reason: written.reason, id: id };
-
-	settle(id, reconcile(records.pools(), null), map(written.removed, (vlan) => sectionFor(previous.prefix, vlan)));
+		return written;
 
 	return {
 		ok: true,
@@ -1090,7 +1079,8 @@ function deleteLegacy(id, old, force) {
 	if (!gone.ok)
 		return gone;
 
-	records.forget(id);
+	let forgot = records.forget(id);
+
 	reloadSoon(owned);
 
 	if (gone.firewallChanged)
@@ -1098,7 +1088,8 @@ function deleteLegacy(id, old, force) {
 
 	live.rebuild();
 
-	return { ok: true, id: id, removed: gone.removed, legacy: true };
+	return forgot.ok ? { ok: true, id: id, removed: gone.removed, legacy: true }
+		: stopped(id, 'its interfaces are gone, but ' + forgot.reason + (forgot.changed ? '' : ' - delete it again'), { removed: gone.removed });
 }
 
 function deletePool(args) {
@@ -1135,7 +1126,7 @@ function deletePool(args) {
 	// What cannot be read cannot be removed. Asked before the firewall lets go of
 	// the pool: a zone that is made anew has lost what somebody had set on it.
 	if (network.readState().interfaces === null)
-		return notDeleted(id, 'the pool was not deleted, and nothing in /etc/config was changed: cannot read /etc/config/network');
+		return stopped(id, 'the pool was not deleted, and nothing in /etc/config was changed: cannot read /etc/config/network', { removed: 0 });
 
 	// The firewall goes first, because it can be refused for a reason that is
 	// another pool's: one pass writes the zones of all of them. Refused here, it
@@ -1149,28 +1140,34 @@ function deletePool(args) {
 	let fw = reconcile(filter(records.pools(), (other) => other.id != id), one);
 
 	if (!fw.ok && (fw.changed || holdsEntryOf(one)))
-		return notDeleted(id, 'the pool was not deleted, and nothing in /etc/config was changed: ' + fw.reason);
+		return stopped(id, 'the pool was not deleted, and nothing in /etc/config was changed: ' + fw.reason, { removed: 0 });
 
 	for (let name in memberSections(one))
 		netifdDown(name);
 
 	let gone = network.removeAll(one);
+	let forgot = gone.ok ? records.forget(id) : gone;
 
-	if (!gone.ok) {
-		// The pool stays, so what the pass above took out goes back in. A zone
-		// it removed as empty is made anew, without an option somebody had added.
+	if (!forgot.ok && !forgot.changed) {
+		// The pool stays, so its interfaces go back in where only the record
+		// would not go, and so does what the pass above took out. A zone it
+		// removed as empty is made anew, without an option somebody had added.
+		let lack = gone.ok ? supportCtl.putBack(NETWORK, [], gone.sections, 'its interfaces', 'delete the pool again') : '';
 		let lost = fw.changed ? reconcile(records.pools(), null).reason : null;
 
-		if (fw.changed && !lost)
-			firewallSoon();
+		// The network file was written twice and its sections have moved, which a
+		// reload that is reading back takes for a change: one has to follow it.
+		if (gone.ok || (fw.changed && !lost))
+			reloads.request(gone.ok, fw.changed && !lost, null);
 
-		return notDeleted(id, gone.reason + '; its sessions were taken down' + (lost ? ' and its firewall entries could not be put back: ' + lost : ''));
+		return stopped(id, forgot.reason + lack + '; its sessions were taken down' +
+			(lost ? ' and its firewall entries could not be put back: ' + lost : ''), { removed: length(lack) ? gone.removed : 0 });
 	}
 
-	records.forget(id);
 	settle(id, fw, memberSections(one));
 
-	return { ok: true, id: id, removed: gone.removed };
+	return forgot.ok ? { ok: true, id: id, removed: gone.removed }
+		: stopped(id, forgot.reason + '; its sessions were taken down', { removed: gone.removed });
 }
 
 // ---------------------------------------------------------------------------

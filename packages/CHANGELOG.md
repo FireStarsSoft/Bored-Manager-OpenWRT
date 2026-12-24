@@ -48,11 +48,23 @@ cannot be read, nothing of the pool is removed, it goes on working, and the
 answer says so. The same goes for a network configuration that cannot be read.
 If its interfaces cannot be removed after that, the pool stays with its
 sessions taken down, its firewall entries are put back, and the answer says
-when they could not be. Deleting a pool made by a 1.x release works as before.
+when they could not be. Deleting a pool made by a 1.x release still removes its
+interfaces first.
 The name of a pool's firewall zone can no longer start with a digit, because
 fw4 refuses such a name. A pool an earlier release stored with one is listed
 and can be deleted, but it gets no zone, and no other edit is accepted, until
 it is moved to another zone; the log says so, and the other pools get theirs.
+
+A new pool or a pool change that `/etc/config/network` does not take is undone:
+the pool's record goes back to what it was, so it no longer holds back the
+reloads of every other pool, and edits others had staged are kept. The answer
+says so, and how many sessions a failed change had taken down. If the network
+configuration cannot be read, nothing is written. A pool delete whose record
+cannot be removed is no longer reported as done: the pool stays, its interfaces
+and firewall entries are put back, and its sessions stay down; of a pool made by
+a 1.x release only the record is left, and a second delete removes it. When a
+record or interfaces could not be put back, the answer says so, and what ends
+that or which command shows what is left.
 
 Rule work continues on routers whose `ucode-mod-rtnl` does not return the
 interface names of rules, which is the case for both versions OpenWrt 25.12

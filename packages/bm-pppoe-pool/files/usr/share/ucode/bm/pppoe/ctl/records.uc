@@ -32,6 +32,8 @@ import {
 import { isRefusal, reasonOf } from 'bm.lib.errors';
 import { debug, err } from 'bm.lib.log';
 import { number, text } from 'bm.lib.uci_values';
+import { sectionFor } from 'bm.model.pool_naming';
+import { abandon, putBack, rewrite, staged, until } from 'bm.pppoe.ctl.support';
 import * as record from 'bm.pppoe.model.record';
 import * as settingsModel from 'bm.pppoe.model.settings';
 
@@ -428,24 +430,53 @@ function putMembers(plan, stale) {
  * The commit is TESTED, never assumed: a commit that silently failed would
  * leave interfaces written with no record naming them, which is the exact
  * state this file exists to prevent.
+ *
+ * `{ ok, before }`, where `before` is what `restore` takes: every section the
+ * pool had until now. Sections and not a record, because what stood under this
+ * name may be one `pools()` does not list. Or `{ ok: false, reason }`, with
+ * nothing of this attempt left staged - half of it would be a pool without
+ * members, and a password, in the next commit of anybody.
  */
 export function remember(one) {
 	// Read BEFORE anything is written, which is the set the old single-cursor
 	// walk saw: a member section's `pool` option is not touched by either write
 	// below, but the pool section's own write invalidates the snapshot cache.
 	let stale = staleMembersOf(one.id);
+	let before = filter(snapshot(PACKAGE).sections ?? [],
+		(row) => row.name == one.id || (row.type == 'member' && text(row.options.pool) == one.id));
 	let plan = record.writePlan(one);
+	let was = staged(PACKAGE);
 
-	if (!putPool(plan) || !putMembers(plan, stale))
-		return false;
+	if (putPool(plan) && putMembers(plan, stale) && !isRefusal(uciCommit(PACKAGE)))
+		return { ok: true, before: before };
 
-	if (isRefusal(uciCommit(PACKAGE))) {
-		err('cannot record pool ' + one.id + ': the configuration would not commit');
+	return abandon(PACKAGE, was, 'the pool record could not be written');
+};
 
-		return false;
-	}
+/**
+ * What becomes of the record of `one` when `network.reconcile` refused its
+ * interfaces, as the end of that reason: nothing when the pool's sections are
+ * back to what `remember` found `before`, which is none for a new pool.
+ *
+ * Interfaces that are still staged land with the next commit of anybody, and
+ * then this record is the only thing that names them. So it stays, and the pool
+ * can be deleted, or changed again, with it.
+ *
+ * Only this pool's. What others had staged in `bm_pppoe` went into the file
+ * with the commit in `remember`, as it does with every pool write, and stays.
+ */
+export function restore(one, previous, before, refused) {
+	let way = previous ? 'make the change again' : 'delete the pool';
 
-	return true;
+	if (refused.staged)
+		return '; the pool record is kept, because it names what is staged' + until(way);
+
+	let lack = putBack(PACKAGE, [ ...staleMembersOf(one.id), one.id ], before, 'the pool record', way);
+	let left = map(refused.removed, (vlan) => sectionFor(previous.prefix, vlan));
+
+	// The change made again is compared with the record that stayed, and that one
+	// does not name the members that were to go.
+	return lack + (length(lack) && length(left) ? sprintf('; that leaves %s and any device section of their own in /etc/config/network, to be deleted by hand', join(', ', left)) : '');
 };
 
 /**
@@ -453,29 +484,15 @@ export function remember(one) {
  *
  * One cursor, for `putMembers`' reason - a pool of five hundred members is
  * five hundred deletes - and the commit is the api's so the cache and the
- * other daemon hear about it.
+ * other daemon hear about it. `{ ok }`, or a refusal with the reason: a record
+ * that stays without its interfaces holds back the reloads of every pool. With
+ * `changed` its removal is still staged: this daemon no longer sees the pool,
+ * and the next commit of `bm_pppoe` ends it.
  */
 export function forget(id) {
-	let stale = staleMembersOf(id);
-	let cur = openCursor();
+	let done = rewrite(PACKAGE, [ ...staleMembersOf(id), id ], [], 'the pool record could not be removed');
 
-	if (cur === null)
-		return false;
-
-	try {
-		for (let name in stale)
-			cur.delete(PACKAGE, name);
-
-		cur.delete(PACKAGE, id);
-		cur.save(PACKAGE);
-	}
-	catch (e) {
-		err('cannot remove the record of pool ' + id + ': ' + e);
-
-		return false;
-	}
-
-	uciCommit(PACKAGE);
-
-	return true;
+	return done.ok ? done : { ...done, reason: done.reason + (done.changed
+		? '; the pool is gone with the next pool write, or with `uci commit bm_pppoe`'
+		: ', so the pool stays') };
 };

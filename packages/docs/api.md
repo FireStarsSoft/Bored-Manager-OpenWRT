@@ -46,7 +46,7 @@ That lexer decides `/` by the last significant character before it and does not
 re-enter `${...}` inside a template, so it has blind spots; the two-count check is
 what keeps them from being silent.
 
-**It does not reprint the headers.** 352 of the 1350 headers carry something this
+**It does not reprint the headers.** 352 of the 1356 headers carry something this
 generator reads as a citation - almost always a `file:line`, occasionally an anchor -
 written in a shorthand that means something to a reader of
 that file and nothing to `scripts/check-docs.mjs` - a bare vendored-source basename,
@@ -77,18 +77,18 @@ the wrong file.
 | `bm.agent.ctl` | 19 | 113 | 113 | 0 |
 | `bm.agent.view` | 7 | 29 | 28 | 1 |
 | `bm.agent.runtime` | 3 | 3 | 3 | 0 |
-| `bm.pppoe.ctl` | 16 | 94 | 94 | 0 |
+| `bm.pppoe.ctl` | 16 | 100 | 100 | 0 |
 | `bm.pppoe.view` | 4 | 16 | 15 | 1 |
 | `bm.pppoe.runtime` | 2 | 2 | 2 | 0 |
 | `bm.wanbind.ctl` | 34 | 269 | 249 | 20 |
 | `bm.wanbind.view` | 10 | 39 | 38 | 1 |
 | `bm.wanbind.runtime` | 2 | 2 | 2 | 0 |
-| **total** | **208** | **1412** | **1350** | **62** |
+| **total** | **208** | **1418** | **1356** | **62** |
 
-The generator's plain-regex pass over the same lines found 1412 export lines and
-the lexer classified 1412 of them as code. The two agree, so no export was lost to a misread string or comment.
+The generator's plain-regex pass over the same lines found 1418 export lines and
+the lexer classified 1418 of them as code. The two agree, so no export was lost to a misread string or comment.
 
-Summaries: 1239 reprinted, 111 withheld (57 too long, 52 citation, 2 pipe).
+Summaries: 1245 reprinted, 111 withheld (57 too long, 52 citation, 2 pipe).
 
 ## Exports with no header
 
@@ -2255,12 +2255,12 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `desired` | function | `(one, carrierMac)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:283-294` | Everything one pool should have in /etc/config/network. |
-| `reconcile` | function | `(one, previous, carrierMac)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:299-310` | Make the router match the record. |
-| `removeAll` | function | `(one)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:402-409` | Take every section a pool's record derives off the router. |
-| `readState` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:462-464` | One interface reading for a synchronous batch of pools. |
-| `stateOf` | function | `(one, reading)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:469-479` | What of a pool is actually written right now, and what merely looks like it. |
-| `setAutostart` | function | `(names, enabled)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:507` | Set or clear `option auto '0'` - how Disable and Enable are spelled. |
+| `desired` | function | `(one, carrierMac)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:287-298` | Everything one pool should have in /etc/config/network. |
+| `reconcile` | function | `(one, previous, carrierMac)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:303-316` | Make the router match the record. |
+| `removeAll` | function | `(one)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:407-416` | Take every section a pool's record derives off the router. |
+| `readState` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:477-479` | One interface reading for a synchronous batch of pools. |
+| `stateOf` | function | `(one, reading)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:484-494` | What of a pool is actually written right now, and what merely looks like it. |
+| `setAutostart` | function | `(names, enabled)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:522` | Set or clear `option auto '0'` - how Disable and Enable are spelled. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc`
 
@@ -2268,37 +2268,38 @@ tests it: a text scan cannot tell what a file touches.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `reloadSoon` | function | `(removed)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:97-98` | A network reload is owed. |
-| `firewallSoon` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:103` | A firewall reload is owed. |
-| `attachLive` | function | `(deps)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:123-124` | Wire the two live hooks. |
-| `deviceInfo` | function | `(wanted)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:141-150` | `{ name: { up, macaddr } }` from netifd, or sysfs when it does not answer. |
-| `carrierMacOf` | function | `(name, devices)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:209` | The carrier's MAC, lowercased, or '' when it cannot be known right now. |
-| `macvlanReady` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:224-232` | Whether the macvlan kernel module is loaded. |
-| `networkSectionNames` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:239` | Every interface section name in /etc/config/network, or null. |
-| `routerFacts` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:254-262` | What this router can carry, as far as this daemon can tell. |
-| `gate` | function | `(one, creating, previous)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:393-399` | The whole gate: `{ok, findings}`, ok meaning no finding is an error. |
-| `reconcile` | function | `(pools, retiring)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:647-657` | Make the firewall match the records. |
-| `check` | function | `(args)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1350` | `pool_check`: the same gate every mutation runs, and nothing is written. |
-| `create` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1355-1356` | Create from a 0600 file - the path for callers that reach ubus by running `ubus call`, where an inline password would sit in a command line. |
-| `add` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1381-1382` | Create from inline args - the path for LuCI, which reaches this daemon over the ubus socket where nothing is ever a command line. |
-| `set` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1392-1395` | _see header_ |
-| `remove` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1405-1407` | `pool_delete`: refuse early (O102's `deleteRefusalEarly` above) when the pool is not there or something still names it, then delete for real inside the guard - `force` is the only way past either refusal. |
+| `reloadSoon` | function | `(removed)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:99-100` | A network reload is owed. |
+| `firewallSoon` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:105` | A firewall reload is owed. |
+| `attachLive` | function | `(deps)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:125-126` | Wire the two live hooks. |
+| `deviceInfo` | function | `(wanted)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:143-152` | `{ name: { up, macaddr } }` from netifd, or sysfs when it does not answer. |
+| `carrierMacOf` | function | `(name, devices)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:211` | The carrier's MAC, lowercased, or '' when it cannot be known right now. |
+| `macvlanReady` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:226-234` | Whether the macvlan kernel module is loaded. |
+| `networkSectionNames` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:241` | Every interface section name in /etc/config/network, or null. |
+| `routerFacts` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:256-264` | What this router can carry, as far as this daemon can tell. |
+| `gate` | function | `(one, creating, previous)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:395-401` | The whole gate: `{ok, findings}`, ok meaning no finding is an error. |
+| `reconcile` | function | `(pools, retiring)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:617-629` | Make the firewall match the records. |
+| `check` | function | `(args)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1347` | `pool_check`: the same gate every mutation runs, and nothing is written. |
+| `create` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1352-1353` | Create from a 0600 file - the path for callers that reach ubus by running `ubus call`, where an inline password would sit in a command line. |
+| `add` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1378-1379` | Create from inline args - the path for LuCI, which reaches this daemon over the ubus socket where nothing is ever a command line. |
+| `set` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1389-1392` | _see header_ |
+| `remove` | function | `(args, done, caller)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:1402-1404` | `pool_delete`: refuse early (O102's `deleteRefusalEarly` above) when the pool is not there or something still names it, then delete for real inside the guard - `force` is the only way past either refusal. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc`
 
-9 export(s), 9 with a header.
+10 export(s), 10 with a header.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `settings` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:127-145` | The `main` section, folded into the record the daemon runs on. |
-| `pools` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:158` | Every v2 pool this router has a record of, in file order. |
-| `legacyPools` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:192-193` | The pools written by the old model: a prefix and a sequence range. |
-| `pool` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:224-225` | One v2 pool by id, off `pools()` above, or null. |
-| `legacyPool` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:235-236` | One legacy pool by id, off `legacyPools()` above, or null - the same lookup for the model `pool_delete` is still willing to remove. |
-| `anyPool` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:246` | Whether any pool section - either model - has this name. |
-| `takenIds` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:254-255` | Every pool id this router has a record of, both models. |
-| `remember` | function | `(one)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:420-431` | Record a pool: the pool section and one member section per VLAN. |
-| `forget` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:451-457` | Forget a pool: its member sections and then the pool section itself. |
+| `settings` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:129-147` | The `main` section, folded into the record the daemon runs on. |
+| `pools` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:160` | Every v2 pool this router has a record of, in file order. |
+| `legacyPools` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:194-195` | The pools written by the old model: a prefix and a sequence range. |
+| `pool` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:226-227` | One v2 pool by id, off `pools()` above, or null. |
+| `legacyPool` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:237-238` | One legacy pool by id, off `legacyPools()` above, or null - the same lookup for the model `pool_delete` is still willing to remove. |
+| `anyPool` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:248` | Whether any pool section - either model - has this name. |
+| `takenIds` | function | `()` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:256-257` | Every pool id this router has a record of, both models. |
+| `remember` | function | `(one)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:422-439` | Record a pool: the pool section and one member section per VLAN. |
+| `restore` | function | `(one, previous, before, refused)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:456-467` | What becomes of the record of `one` when `network.reconcile` refused its interfaces, as the end of that reason: nothing when the pool's sections are back to what `remember` found `before`, which is none for a new pool. |
+| `forget` | function | `(id)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/records.uc:482-491` | Forget a pool: its member sections and then the pool section itself. |
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/reload.uc`
 
@@ -2354,12 +2355,17 @@ tests it: a text scan cannot tell what a file touches.
 
 ### `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc`
 
-2 export(s), 2 with a header.
+7 export(s), 7 with a header.
 
 | export | kind | takes / is | header | summary |
 | --- | --- | --- | --- | --- |
-| `forecast` | function | `(one, previous)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc:5` | Project the network sections a pool edit replaces and return support warnings. |
-| `checked` | function | `(verdict, one, previous)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc:19` | Append warnings to an accepted pool check without changing admission. |
+| `staged` | function | `(pkg)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc:11-12` | The delta file of one package as it stands. |
+| `abandon` | function | `(pkg, before, why)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc:17-41` | A write that was refused, or whose commit was: the delta file goes back to what it was before the first write. |
+| `rewrite` | function | `(pkg, gone, rows, why)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc:52-56` | The sections named in `gone` go and `rows` are written, in one commit. |
+| `until` | function | `(way)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc:87-88` | The end of a reason that leaves a record and its interfaces saying different things. |
+| `putBack` | function | `(pkg, gone, rows, what, way)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc:93-94` | `rewrite` for what a refused step had taken or written over, answered as the end of that step's reason: nothing when it is back, and `until` when not. |
+| `forecast` | function | `(one, previous)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc:101` | Project the network sections a pool edit replaces and return support warnings. |
+| `checked` | function | `(verdict, one, previous)` | `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc:115` | Append warnings to an accepted pool check without changing admission. |
 
 ## `bm.pppoe.view`
 

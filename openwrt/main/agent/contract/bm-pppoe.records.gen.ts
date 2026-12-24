@@ -112,7 +112,7 @@ export interface PoolRate {
   txBps: number
 }
 
-/** Built by: `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:311-399` reconcile(). */
+/** Built by: `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:317-405` reconcile(). */
 export interface PoolSetChange {
   added: number[]
   removed: number[]
@@ -127,7 +127,7 @@ export interface PoolSettings {
   redial_batch: number
 }
 
-/** Built by: `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:274-287` routerFacts(). */
+/** Built by: `packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc:265-278` routerFacts(). */
 export interface Router {
   flowOffload: boolean | null
   memAvailableKb: number | null
