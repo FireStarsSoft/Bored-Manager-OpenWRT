@@ -43,10 +43,10 @@ export interface PinnedPackage {
 }
 
 /** The package release these hashes came from. Empty when nothing is pinned. */
-export const PINNED_RELEASE = '2.4.1'
+export const PINNED_RELEASE = "3.0.0"
 
 /** Where the files below live. One directory, one release, no redirects. */
-export const PINNED_BASE = 'https://github.com/FireStarsSoft/Bored-Manager-OpenWRT/releases/download/pkg-v2.4.1/'
+export const PINNED_BASE = "https://github.com/FireStarsSoft/Bored-Manager-OpenWRT/releases/download/pkg-v3.0.0/"
 
 /**
  * Written by `npm run pin:packages`. Order is install order, which matters:
@@ -55,33 +55,54 @@ export const PINNED_BASE = 'https://github.com/FireStarsSoft/Bored-Manager-OpenW
 export const PINNED_PACKAGES: readonly PinnedPackage[] = [
   {
     name: 'bm-agent',
-    file: 'bm-agent-2.4.1-r1.apk',
-    sha256: '36060f36df159ea129ec024dcbb0aa3328d30090e4501ff8a3732afbf38c2f06',
-    size: 73021
+    file: 'bm-agent-3.0.0-r1.apk',
+    sha256: '3250908d8d81b27570f9f3f850b8fb1268a80f19b9473145f9ddb69341a4f053',
+    size: 698199,
+    arch: 'all'
+  },
+  {
+    name: 'bm-native',
+    file: 'bm-native-3.0.0-r1_aarch64_generic.apk',
+    sha256: '5f2c075fc3e9952173cb018647d4a22b8b12deb9ab370d4c2e02d10f3f270006',
+    size: 15396,
+    arch: 'aarch64_generic',
+    default: false
+  },
+  {
+    name: 'bm-native',
+    file: 'bm-native-3.0.0-r1_x86_64.apk',
+    sha256: '5bfa0fc336c96db1e40931dd6cc15b288acd644200fda894128b7bb0f528b06e',
+    size: 14299,
+    arch: 'x86_64',
+    default: false
   },
   {
     name: 'bm-pppoe-pool',
-    file: 'bm-pppoe-pool-2.4.1-r1.apk',
-    sha256: 'b82a52aff23780c00d1fda4f3484b23553d9f1bd800c6a6806ad4787a3dfb4af',
-    size: 50327
+    file: 'bm-pppoe-pool-3.0.0-r1.apk',
+    sha256: '2c7ff3ba0c9e8827b00ba98517e7a24755b616af0bf8556e80ba1c074be9f1c8',
+    size: 131461,
+    arch: 'all'
+  },
+  {
+    name: 'bm-ui',
+    file: 'bm-ui-3.0.0-r1.apk',
+    sha256: '7cea4e95c30466ccc1db750cdd69b53b6b3dd263f31a51b5a39a9ab73d7a868e',
+    size: 383735,
+    arch: 'all'
   },
   {
     name: 'bm-wanbind',
-    file: 'bm-wanbind-2.4.1-r1.apk',
-    sha256: '44b368fff4ef750eae96447a7e62843ba633a1bdfa27eea944d62c8162ececb4',
-    size: 176859
+    file: 'bm-wanbind-3.0.0-r1.apk',
+    sha256: '8473f3b7b065ce0b62120949f7c002d8d780e681da107932eab94c72555a3e47',
+    size: 347991,
+    arch: 'all'
   },
   {
     name: 'luci-app-bm',
-    file: 'luci-app-bm-2.4.1-r1.apk',
-    sha256: '6fc789593e934b8d7a1e44bed3a1a16cdafe01a39025e9590e87d8202668ef24',
-    size: 39848
-  },
-  {
-    name: 'luci-i18n-bm-vi',
-    file: 'luci-i18n-bm-vi-2.4.1.apk',
-    sha256: '0ed5fd0d18183c52c19e3e6c08465b6e25d2ab9f5ac8534b70652258e31d64f5',
-    size: 20939
+    file: 'luci-app-bm-3.0.0-r1.apk',
+    sha256: 'bea95c4ef13603462381962d6d664aff30e637cd3418ed9939fb6be1785604fb',
+    size: 2832,
+    arch: 'all'
   }
 ]
 

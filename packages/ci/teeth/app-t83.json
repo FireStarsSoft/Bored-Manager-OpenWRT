@@ -122,10 +122,34 @@
 	{
 		"label": "bm-ui missing from the router packages table - a 2.7.0 router's own pages are a package this module cannot see - reds openwrt-agent",
 		"file": "openwrt/main/agent/manager.ts",
-		"find": "      if (name === 'ui') known.add('bm-ui')\n",
+		"find": "      if (name === 'ui') present.add('bm-ui')\n",
 		"replace": "",
 		"probe": "tests/unit/openwrt-agent.test.ts",
 		"expect": "lists bm-ui beside the LuCI app it is replacing"
+	},
+	{
+		"label": "every pinned package counted as on the router - the table says bm-wanbind is running on a router that never had it - reds openwrt-agent",
+		"file": "openwrt/main/agent/manager.ts",
+		"find": "      if (agent.installed && !present.has(name)) {",
+		"replace": "      if (false) {",
+		"probe": "tests/unit/openwrt-agent.test.ts",
+		"expect": "does not say a router has a package its agent does not report"
+	},
+	{
+		"label": "an empty feature list read as an answer - an agent that could not read the list has every other package shown as not installed - reds openwrt-agent",
+		"file": "openwrt/main/agent/manager.ts",
+		"find": "    const told = agent.provides.length > 0",
+		"replace": "    const told = true",
+		"probe": "tests/unit/openwrt-agent.test.ts",
+		"expect": "leaves the status open when the agent reports no package at all"
+	},
+	{
+		"label": "the optional bm-native listed with the rest - the table says not installed where nobody has looked - reds openwrt-agent",
+		"file": "openwrt/main/agent/manager.ts",
+		"find": "\n      .filter((entry) => entry.default !== false)",
+		"replace": "",
+		"probe": "tests/unit/openwrt-agent.test.ts",
+		"expect": "has no line for an optional package, which no agent reports"
 	},
 	{
 		"label": "bm-ui dropped from the removal order - apk is asked to remove the agent while a package that depends on it stays - reds openwrt-agent",

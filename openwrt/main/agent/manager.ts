@@ -25,7 +25,7 @@ export interface PackageRow {
   installed: string
   /** What this module build would install. */
   pinned: string
-  /** running / stopped / not installed. */
+  /** running / stopped / not installed, or an empty string when it is not known. */
   status: string
   detail: string
 }
@@ -64,27 +64,47 @@ export class AgentManager {
    * Built even when nothing is installed, because a table of packages a router
    * could have is what tells somebody there is something to install - an empty
    * table with "nothing here" says the opposite.
+   *
+   * A package counts as there only when the agent says so. An optional one
+   * (`bm-native`) has no line: the list of capabilities read here does not name
+   * it, and settling whether the router has it takes a query of its own.
    */
   rows(): PackageRow[] {
     const agent = this.runtime.deps.agent()
     const pinned = pinnedSummary()
-    const pinnedFor = new Map(pinned.packages.map((entry) => [entry.name, pinned.release]))
+    const pinnedFor = new Map(pinned.packages
+      .filter((entry) => entry.default !== false)
+      .map((entry) => [entry.name, pinned.release]))
 
-    const known = new Set<string>(['bm-agent', ...pinnedFor.keys()])
+    const present = new Set<string>(['bm-agent'])
     for (const name of agent.provides) {
-      if (name === 'binding') known.add('bm-wanbind')
-      if (name === 'pppoe') known.add('bm-pppoe-pool')
+      if (name === 'binding') present.add('bm-wanbind')
+      if (name === 'pppoe') present.add('bm-pppoe-pool')
       // One row, not two: the translation archives are part of the LuCI app
       // rather than something to install or remove on their own, and a table
       // that listed each language separately would be a table about packaging.
-      if (name === 'luci') known.add('luci-app-bm')
+      if (name === 'luci') present.add('luci-app-bm')
       // The router's own pages, served at /bm/ - a separate package from the
       // LuCI app it is replacing, so both can be on one router during the
       // changeover and this table has to be able to say so.
-      if (name === 'ui') known.add('bm-ui')
+      if (name === 'ui') present.add('bm-ui')
     }
 
-    return [...known].sort().map((name) => {
+    // The agent folds a feature list it could not read into an empty one, so an
+    // empty one says nothing about the other packages, not that they are absent.
+    const told = agent.provides.length > 0
+
+    return [...new Set([...present, ...pinnedFor.keys()])].sort().map((name) => {
+      if (agent.installed && !present.has(name)) {
+        return {
+          name,
+          installed: '',
+          pinned: pinnedFor.get(name) ?? '',
+          status: told ? 'not installed' : '',
+          detail: ''
+        }
+      }
+
       // Only the agent reports its own version; a feature package is reported
       // by the capability it provides, so its version is the agent's release -
       // they ship together and are checked to agree at build time.
