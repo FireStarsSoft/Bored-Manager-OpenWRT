@@ -21,6 +21,10 @@ The check of an offline package bundle refuses an entry name with a line break,
 and a size or checksum field with one between its digits, on both ucode versions
 OpenWrt 25.12 serves, before anything is unpacked.
 
+The table under Router packages shows a package as present only when the
+router's agent reports it. The optional `bm-native` has no line there, because
+this page does not check whether it is installed.
+
 **One transport.** Every reading and every change now goes through the router's
 own daemons over `ubus`; the two shell roads this module kept beside them - the
 readiness probe and the collector's fast and slow sweeps - are gone. What is

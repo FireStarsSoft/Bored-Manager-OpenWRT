@@ -194,11 +194,50 @@ describe('the Router packages table', () => {
   it('lists bm-ui beside the LuCI app it is replacing', async () => {
     const owrt = await router({ agent: { ...AGENT_INFO, provides: ['luci', 'ui'] } })
 
-    const rows = (await owrt.call('agentRows')) as Array<{ name: string }>
+    const rows = (await owrt.call('agentRows')) as Array<{ name: string; status: string }>
 
-    expect(rows.map((row) => row.name)).toEqual(
-      expect.arrayContaining(['luci-app-bm', 'bm-ui'])
-    )
+    // By status, not by name: a pinned package has a line on every router.
+    expect(rows.filter((row) => row.status === 'running').map((row) => row.name)).toEqual([
+      'bm-agent',
+      'bm-ui',
+      'luci-app-bm'
+    ])
+    owrt.dispose()
+  })
+
+  it('does not say a router has a package its agent does not report', async () => {
+    const owrt = await router({ agent: { ...AGENT_INFO, provides: ['luci'] } })
+
+    const rows = (await owrt.call('agentRows')) as Array<Record<string, string>>
+
+    expect(rows.find((row) => row.name === 'bm-wanbind')).toEqual({
+      name: 'bm-wanbind',
+      installed: '',
+      pinned: PINNED_RELEASE,
+      status: 'not installed',
+      detail: ''
+    })
+    owrt.dispose()
+  })
+
+  it('leaves the status open when the agent reports no package at all', async () => {
+    const owrt = await router({ agent: { ...AGENT_INFO, provides: [] } })
+
+    const rows = (await owrt.call('agentRows')) as Array<{ name: string; status: string }>
+
+    expect(rows.find((row) => row.name === 'bm-agent')?.status).toBe('running')
+    expect(rows.find((row) => row.name === 'bm-wanbind')?.status).toBe('')
+    owrt.dispose()
+  })
+
+  it('has no line for an optional package, which no agent reports', async () => {
+    const owrt = await router({ agent: { ...AGENT_INFO, provides: ['binding', 'luci', 'pppoe', 'ui'] } })
+
+    const rows = (await owrt.call('agentRows')) as Array<{ name: string }>
+    const optional = PINNED_PACKAGES.filter((entry) => entry.default === false).map((entry) => entry.name)
+
+    expect(optional).toContain('bm-native')
+    expect(rows.map((row) => row.name)).not.toEqual(expect.arrayContaining(['bm-native']))
     owrt.dispose()
   })
 })
