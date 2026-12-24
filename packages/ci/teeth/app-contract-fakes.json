@@ -1,0 +1,58 @@
+[
+	{
+		"label": "the undeclared-key refusal dropped - a fake answers a call a real daemon's ubus refuses before the handler runs - reds openwrt-contract-fakes",
+		"file": "tests/helpers/contract.ts",
+		"find": "    if (!declared.has(key)) return INVALID_ARGUMENT",
+		"replace": "    if (false) return INVALID_ARGUMENT",
+		"probe": "tests/unit/openwrt-contract-fakes.test.ts",
+		"expect": "bm.wanbind pin refuses an argument its template does not declare"
+	},
+	{
+		"label": "the wire-type refusal dropped - a number where the template says string reaches the fake's handler - reds openwrt-contract-fakes",
+		"file": "tests/helpers/contract.ts",
+		"find": "    if (!wireTypeMatches(args[key], entry.args[key]!)) return INVALID_ARGUMENT",
+		"replace": "    if (false) return INVALID_ARGUMENT",
+		"probe": "tests/unit/openwrt-contract-fakes.test.ts",
+		"expect": "bm.pppoe carriers refuses an int argument sent as a string"
+	},
+	{
+		"label": "guard stays declared below guardSince - a job that sends guard to a 2.5.0 daemon passes against the fake - reds openwrt-contract-fakes",
+		"file": "tests/helpers/contract.ts",
+		"find": "    declared.delete('guard')",
+		"replace": "    void 0",
+		"probe": "tests/unit/openwrt-contract-fakes.test.ts",
+		"expect": "bm.wanbind unbind refuses `guard` below apiVersion 4 and accepts it at 4"
+	},
+	{
+		"label": "the paging keys stay declared below pagingSince - a page walk sent to an old daemon passes against the fake - reds openwrt-contract-fakes",
+		"file": "tests/helpers/contract.ts",
+		"find": "if (entry.paging && typeof entry.paging.pagingSince === 'number' && entry.paging.pagingSince > apiVersion) {",
+		"replace": "if (false) {",
+		"probe": "tests/unit/openwrt-contract-fakes.test.ts",
+		"expect": "bm.wanbind bindings refuses `limit` below apiVersion 4 and accepts it at 4"
+	},
+	{
+		"label": "declaredBefore ignored - the fake refuses waiting { limit } that every 2.5.0 daemon has always accepted - reds openwrt-contract-fakes",
+		"file": "tests/helpers/contract.ts",
+		"find": "      if (!declaredBefore.has(key)) declared.delete(key)",
+		"replace": "      declared.delete(key)",
+		"probe": "tests/unit/openwrt-contract-fakes.test.ts",
+		"expect": "bm.wanbind waiting accepts `limit`/`offset` at apiVersion 2, below its pagingSince of 4"
+	},
+	{
+		"label": "the page ceiling not applied - a fake hands back more rows than the daemon's max ever allows - reds openwrt-contract-fakes",
+		"file": "tests/helpers/contract.ts",
+		"find": "    if (ceiling > 0 && page.limit > ceiling) page.limit = ceiling",
+		"replace": "    void ceiling",
+		"probe": "tests/unit/openwrt-contract-fakes.test.ts",
+		"expect": "a limit above the 200-row ring ceiling is clamped to it"
+	},
+	{
+		"label": "an unknown sort key honoured - the fake sorts by a key the daemon ignores and echoes back as '' - reds openwrt-contract-fakes",
+		"file": "tests/helpers/contract.ts",
+		"find": "  if (key.length && allowed.includes(key)) {",
+		"replace": "  if (key.length) {",
+		"probe": "tests/unit/openwrt-contract-fakes.test.ts",
+		"expect": "a filter narrows and reports filteredCount, and an unknown sort key echoes ''"
+	}
+]

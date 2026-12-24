@@ -1,0 +1,1 @@
+import{j as s,e as t,ae as a}from"./index-DrY3wGlR.js";function o({at:e,now:r}){if(!Number.isFinite(e)||e<=0)return s.jsx("span",{children:"-"});const n=t(e);return s.jsxs("time",{dateTime:new Date(e*1e3).toISOString(),title:n,className:"tabular-nums",children:[a(e,r),s.jsxs("span",{className:"sr-only",children:[" (",n,")"]})]})}export{o as W};

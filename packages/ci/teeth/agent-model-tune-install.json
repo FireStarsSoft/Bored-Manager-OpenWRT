@@ -1,0 +1,162 @@
+[
+	{
+		"label": "the model's copy of the conntrack ceiling halved away from api/sysctl's allowlist - a router that could carry 4194304 is advised half of it, and the two layers stop agreeing without anything in the tree saying so - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "export const CONNTRACK_HARD_MAX = 4194304;",
+		"replace": "export const CONNTRACK_HARD_MAX = 2097152;",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "the setter stops at 4194304"
+	},
+	{
+		"label": "the memory floor raised a step above the setter's own minimum - a 32 MB router is advised a conntrack table that would take 10 MB of it, and the model's copy of the allowlist floor stops matching api/sysctl's - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "export const CONNTRACK_MEM_FLOOR = 16384;",
+		"replace": "export const CONNTRACK_MEM_FLOOR = 32768;",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "the setter refuses below 16384"
+	},
+	{
+		"label": "the model's copy of the gc_thresh3 ceiling halved away from api/sysctl's allowlist - a router with a quarter of a million clients is advised half the neighbour table the setter would have taken - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "export const NEIGH_HARD_MAX = 1048576;",
+		"replace": "export const NEIGH_HARD_MAX = 524288;",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "the neighbour table stops at 1048576"
+	},
+	{
+		"label": "the floor under every conntrack recommendation doubled - an idle router is advised a table twice the size it will ever fill, which is 80 MB of kernel memory nobody asked for - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "export const CONNTRACK_FLOOR = 262144;",
+		"replace": "export const CONNTRACK_FLOOR = 524288;",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "the smallest table worth advising is 262144"
+	},
+	{
+		"label": "the neighbour floor halved to 4096 - a LAN of two thousand devices is advised a table the kernel starts collecting from while the entries are still in use, and the router re-resolves under load - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "export const NEIGH_FLOOR = 8192;",
+		"replace": "export const NEIGH_FLOOR = 4096;",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "the smallest neighbour table is 8192"
+	},
+	{
+		"label": "the memory cap lending a quarter of RAM to conntrack instead of an eighth - a 128 MB router is advised a table that needs 20 MB where the cap allows 16, which is the out-of-memory reboot the cap exists to prevent - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "\t\tcap = pow2Floor((memTotalKb * 1024) / 8 / CONNTRACK_BYTES);",
+		"replace": "\t\tcap = pow2Floor((memTotalKb * 1024) / 4 / CONNTRACK_BYTES);",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "to what an eighth of it would hold"
+	},
+	{
+		"label": "the memory cap starting at nought instead of the hard ceiling - a /proc/meminfo the router never answered reads as a router with no memory, every recommendation collapses to zero and mem_capped says memory is why - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "\tlet cap = CONNTRACK_HARD_MAX;",
+		"replace": "\tlet cap = 0;",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "an unread memory is not a router with none"
+	},
+	{
+		"label": "pow2 rounding DOWN to the previous power of two - every recommendation lands one step below the load that asked for it, so a router at 513 flows is sized for 512 - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "\twhile (n < value && n < CONNTRACK_HARD_MAX)",
+		"replace": "\twhile (n * 2 <= value && n < CONNTRACK_HARD_MAX)",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "one past it doubles"
+	},
+	{
+		"label": "pow2Floor rounding UP instead of down - the memory cap comes back larger than the memory it was measured against, so the one guard that keeps a recommendation inside this router's RAM hands back a number outside it - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "\twhile (n * 2 <= value)",
+		"replace": "\twhile (n < value)",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "255 rounds down to 128"
+	},
+	{
+		"label": "the neighbour table sized off sessions as well as clients - a PPPoE concentrator with a hundred thousand dialled sessions asks the kernel for a neighbour table sized for interfaces that are NOARP and hold no entry at all - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "\tlet gc3 = pow2(clients * 4);",
+		"replace": "\tlet gc3 = pow2((clients + sessions) * 4);",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "a dialled session adds no neighbour entry"
+	},
+	{
+		"label": "gc_thresh1 lifted from a quarter of the table to a half - it lands on gc_thresh2, and a drop-in whose three thresholds are not strictly increasing is not the tuning the kernel was asked for - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "\t\tgc_thresh1: gc3 / 4,",
+		"replace": "\t\tgc_thresh1: gc3 / 2,",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "the kernel starts pruning at a quarter of that"
+	},
+	{
+		"label": "gc_thresh2 dropped from half the table to a quarter - the point the kernel gets aggressive at lands on the point below which it does nothing, so the middle threshold stops existing - reds agent/tune_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/tune_math.uc",
+		"find": "\t\tgc_thresh2: gc3 / 2,",
+		"replace": "\t\tgc_thresh2: gc3 / 4,",
+		"probe": "packages/ci/probes/agent/tune_math.uc",
+		"expect": "and gets aggressive at half"
+	},
+	{
+		"label": "the pre-flight overlay reading dropped out of the install plan - apk add runs first, so an install that fills the overlay part way leaves a package tree the router has to be told about instead of a refusal before anything was written - reds agent/install_plan",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/install_plan.uc",
+		"find": "\tlet steps = [ { step: 'space', gate: true } ];\n\n\tif (req.update !== false)\n\t\tpush(steps, { step: 'update' });\n\n\tpush(steps, { step: 'add', name: name, force: (req.force === true), names: [ name ] });",
+		"replace": "\tlet steps = [];\n\n\tif (req.update !== false)\n\t\tpush(steps, { step: 'update' });\n\n\tpush(steps, { step: 'add', name: name, force: (req.force === true), names: [ name ] });",
+		"probe": "packages/ci/probes/agent/install_plan.uc",
+		"expect": "an install is space, update, add, space"
+	},
+	{
+		"label": "the first overlay reading turned from a gate into a measurement - both readings become reports the reply carries, and nothing refuses an install the overlay has no room for - reds agent/install_plan",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/install_plan.uc",
+		"find": "\tlet steps = [ { step: 'space', gate: true } ];\n\n\tif (req.update !== false)\n\t\tpush(steps, { step: 'update' });\n\n\tpush(steps, { step: 'add', name: name, force: (req.force === true), names: [ name ] });",
+		"replace": "\tlet steps = [ { step: 'space', gate: false } ];\n\n\tif (req.update !== false)\n\t\tpush(steps, { step: 'update' });\n\n\tpush(steps, { step: 'add', name: name, force: (req.force === true), names: [ name ] });",
+		"probe": "packages/ci/probes/agent/install_plan.uc",
+		"expect": "the first reading is the gate"
+	},
+	{
+		"label": "the update:false clause tidied away - a caller installing a group one name at a time refreshes the package index once per package, so an unreachable feed costs three waits where 2.5.0 paid one - reds agent/install_plan",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/install_plan.uc",
+		"find": "\tlet steps = [ { step: 'space', gate: true } ];\n\n\tif (req.update !== false)\n\t\tpush(steps, { step: 'update' });\n\n\tpush(steps, { step: 'add', name: name, force: (req.force === true), names: [ name ] });",
+		"replace": "\tlet steps = [ { step: 'space', gate: true } ];\n\n\tpush(steps, { step: 'update' });\n\n\tpush(steps, { step: 'add', name: name, force: (req.force === true), names: [ name ] });",
+		"probe": "packages/ci/probes/agent/install_plan.uc",
+		"expect": "update:false drops the index refresh"
+	},
+	{
+		"label": "a package nobody vetted added to the closed table - the allowlist is the whole of what stands between a name arriving over ubus and an apk add built out of it, and it now carries one more - reds agent/install_plan",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/install_plan.uc",
+		"find": "\t\tpackages: [ 'dnsmasq' ],",
+		"replace": "\t\tpackages: [ 'dnsmasq', 'curl' ],",
+		"probe": "packages/ci/probes/agent/install_plan.uc",
+		"expect": "and this is every installable name"
+	},
+	{
+		"label": "groupPlan emitting one add per package instead of one add carrying the group - install_packages answers LuCI 2.5.0 out of what a single apk add produced, and three commands are a different reply to a caller that has been reading this one since 2.5.0 - reds agent/install_plan",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/install_plan.uc",
+		"find": "\tpush(steps, { step: 'add', name: join(' ', names), force: (req.force === true), names: names });",
+		"replace": "\tfor (let one in names)\n\t\tpush(steps, { step: 'add', name: one, force: (req.force === true), names: [ one ] });",
+		"probe": "packages/ci/probes/agent/install_plan.uc",
+		"expect": "ONE add, not one per package"
+	},
+	{
+		"label": "ipfull put back into the table R21 took it out of - the agent offers to install an ip binary no router-side code opens and readiness starts answering a capability nothing asks about - reds agent/install_plan",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/install_plan.uc",
+		"find": "\t\tcapability: 'dnsmasq',\n\t\toptional: false\n\t}\n];",
+		"replace": "\t\tcapability: 'dnsmasq',\n\t\toptional: false\n\t},\n\t{\n\t\tkey: 'ipfull',\n\t\ttitle: 'Full ip utility',\n\t\tpackages: [ 'ip-full' ],\n\t\tpurpose: 'Inspecting rules and routes from a shell',\n\t\tcapability: 'iprule',\n\t\toptional: true\n\t}\n];",
+		"probe": "packages/ci/probes/agent/install_plan.uc",
+		"expect": "ipfull is not a group here"
+	},
+	{
+		"label": "the group install's pre-flight overlay reading turned into a measurement - a group install stops refusing on a full overlay while the single-name path still does - reds agent/install_plan",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/install_plan.uc",
+		"find": "\tlet steps = [ { step: 'space', gate: true } ];\n\n\tif (req.update !== false)\n\t\tpush(steps, { step: 'update' });\n\n\tpush(steps, { step: 'add', name: join(' ', names), force: (req.force === true), names: names });",
+		"replace": "\tlet steps = [ { step: 'space', gate: false } ];\n\n\tif (req.update !== false)\n\t\tpush(steps, { step: 'update' });\n\n\tpush(steps, { step: 'add', name: join(' ', names), force: (req.force === true), names: names });",
+		"probe": "packages/ci/probes/agent/install_plan.uc",
+		"expect": "a group install checks for room first too"
+	},
+	{
+		"label": "the DHCP lease group marked optional - readiness skips an optional group, so a router with no dnsmasq is never offered it and its device table stays empty with nothing said - reds agent/install_plan",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/install_plan.uc",
+		"find": "\t\tcapability: 'dnsmasq',\n\t\toptional: false",
+		"replace": "\t\tcapability: 'dnsmasq',\n\t\toptional: true",
+		"probe": "packages/ci/probes/agent/install_plan.uc",
+		"expect": "a router with no leases is unfinished too"
+	}
+]

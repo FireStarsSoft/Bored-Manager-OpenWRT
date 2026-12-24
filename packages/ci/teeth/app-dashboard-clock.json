@@ -1,0 +1,10 @@
+[
+  {
+    "label": "the app treats an idle cached router sample as a new measurement",
+    "file": "openwrt/main/service/poll.ts",
+    "find": "const sampleAt = at - age",
+    "replace": "const sampleAt = at",
+    "probe": "tests/unit/openwrt-poll-road.test.ts",
+    "expect": "preserves cached sample age across overview, history and interface clocks"
+  }
+]

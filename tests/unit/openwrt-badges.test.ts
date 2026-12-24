@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ModuleExecResult } from '@shared/modules'
 import type { ValueBadge } from '@shared/module-ui'
 import activate from '../../openwrt/main/index'
@@ -6,7 +6,9 @@ import { BADGE, countBadges, statusBadges, statusTone } from '../../openwrt/main
 import { ConfigStore, DEFAULT_RULES, RulesEditor } from '../../openwrt/main/config'
 import { Jobs, type JobHistoryData, type JobStore } from '../../openwrt/main/jobs'
 import type { OpenWrtOverview, OpenWrtSeriesPoint } from '../../openwrt/main/types'
+import { agentOverview, fakeAgent } from '../helpers/agent'
 import { moduleHarness, sharedModuleConfig } from '../helpers/module-harness'
+import { DASHBOARD_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
 import {
   assignment,
   binding,
@@ -37,77 +39,6 @@ const settle = async (rounds = 20): Promise<void> => {
 
 const labels = (badges: ValueBadge[] | undefined): string[] =>
   (badges ?? []).map((entry) => entry.label)
-
-/** Enough of a router for the probe to call this machine manageable. */
-const PROBE_OUTPUT = [
-  '===REL===',
-  'DISTRIB_ID=OpenWrt',
-  'DISTRIB_RELEASE=25.12.5',
-  '===BOARD===',
-  '{}',
-  '===TOOLS===',
-  '/bin/ubus',
-  '/sbin/uci',
-  '/sbin/ip',
-  '/sbin/netifd',
-  '===PPP===',
-  '',
-  '===PKG===',
-  'apkdb',
-  '===DONE==='
-].join('\n')
-
-interface SweepOptions {
-  uptime?: number
-  memTotal?: number
-  memFree?: number
-  load?: number
-  leases?: string[]
-  dump?: string | null
-}
-
-function sweepOutput(options: SweepOptions = {}): string {
-  const {
-    uptime = 4_000,
-    memTotal = 128 * 1024 * 1024,
-    memFree = 32 * 1024 * 1024,
-    load = 65_536,
-    leases = [],
-    dump = null
-  } = options
-  return [
-    '===SYS===',
-    JSON.stringify({
-      uptime,
-      // Without a wall clock from the router there is no offset to rebase a
-      // lease expiry by, and every one of them reads "unknown" on purpose.
-      localtime: Math.floor(Date.now() / 1_000),
-      load: [load, 0, 0],
-      memory: { total: memTotal, free: memFree }
-    }),
-    '===DEV===',
-    'Inter-|   Receive                    |  Transmit',
-    ' face |bytes    packets errs drop fifo frame compressed multicast|bytes',
-    '  eth1: 100 1 0 0 0 0 0 0 200 2 0 0 0 0 0 0',
-    '===POOL=== 0 0 0',
-    '===LEASES===',
-    ...leases,
-    '===RULES===',
-    '===RULESOK===',
-    '1',
-    ...(dump === null ? [] : ['===DUMP===', dump])
-  ].join('\n')
-}
-
-const LAN_DUMP = {
-  interface: 'lan',
-  up: true,
-  proto: 'static',
-  device: 'br-lan',
-  l3_device: 'br-lan',
-  uptime: 3_600,
-  'ipv4-address': [{ address: '192.168.10.1', mask: 24 }]
-}
 
 describe('the module status palette', () => {
   it('gives one colour to one meaning, wherever the word appears', () => {
@@ -142,26 +73,47 @@ describe('the module status palette', () => {
   })
 })
 
+/** Route the bootstrap and every `bm.agent` call to one fake, nothing else answered. */
+function dashboardHarness(agent: ReturnType<typeof fakeAgent>): ReturnType<typeof moduleHarness> {
+  return moduleHarness(
+    'openwrt',
+    (command) =>
+      isBootstrapCommand(command)
+        ? ok(routerBootstrapOutput({ agent: DASHBOARD_AGENT_INFO }))
+        : (agent.answer(command) ?? ok('')),
+    { config: sharedModuleConfig(null) }
+  )
+}
+
 describe('the dashboard payload', () => {
   it('publishes memory and boot time as numbers the renderer can format', async () => {
-    const harness = moduleHarness(
-      'openwrt',
-      (command) =>
-        command.includes('===SYS===')
-          ? ok(
-              sweepOutput({
-                uptime: 7_200,
-                memTotal: 100,
-                memFree: 25,
-                dump: JSON.stringify({ interface: [LAN_DUMP] })
-              })
-            )
-          : ok(''),
-      { config: sharedModuleConfig(null) }
-    )
+    const agent = fakeAgent({
+      release: '2.6.0',
+      overview: agentOverview({
+        t: 7_200_000,
+        sys: { uptimeSec: 7_200, memTotal: 100, memFree: 25, memUsed: 75, memPct: 75 },
+        ifaces: [
+          {
+            name: 'lan',
+            proto: 'static',
+            device: 'br-lan',
+            status: 'up',
+            ipv4: '192.168.10.1/24',
+            upSince: 3_600_000,
+            uptimeLabel: '1h 0m',
+            rxRate: 0,
+            txRate: 0
+          }
+        ]
+      })
+    })
+    const harness = dashboardHarness(agent)
     const runtime = activate(harness.ctx)
+    runtime.applyPollers?.()
+    await settle()
 
     await harness.ticks[0]()
+    await settle()
 
     const overview = harness.emit.mock.calls
       .filter((call) => call[0] === 'overview')
@@ -182,25 +134,31 @@ describe('the dashboard payload', () => {
   })
 
   it('leaves an interface that is not up without a start time to count from', async () => {
-    const harness = moduleHarness(
-      'openwrt',
-      (command) =>
-        command.includes('===SYS===')
-          ? ok(
-              sweepOutput({
-                dump: JSON.stringify({
-                  interface: [
-                    { interface: 'wan', up: false, proto: 'dhcp', uptime: 900, autostart: false }
-                  ]
-                })
-              })
-            )
-          : ok(''),
-      { config: sharedModuleConfig(null) }
-    )
+    const agent = fakeAgent({
+      release: '2.6.0',
+      overview: agentOverview({
+        ifaces: [
+          {
+            name: 'wan',
+            proto: 'dhcp',
+            device: 'eth0',
+            status: 'stopped',
+            ipv4: '',
+            upSince: 0,
+            uptimeLabel: '',
+            rxRate: 0,
+            txRate: 0
+          }
+        ]
+      })
+    })
+    const harness = dashboardHarness(agent)
     const runtime = activate(harness.ctx)
+    runtime.applyPollers?.()
+    await settle()
 
     await harness.ticks[0]()
+    await settle()
 
     const overview = harness.emit.mock.calls
       .filter((call) => call[0] === 'overview')
@@ -208,7 +166,9 @@ describe('the dashboard payload', () => {
       .at(-1)
     const wan = overview?.ifaces.find((iface) => iface.name === 'wan')
     // A stale uptime on an interface that dropped would otherwise render as a
-    // link that has been up for fifteen minutes.
+    // link that has been up for fifteen minutes - the router says `stopped`
+    // itself now, so there is no `up`/`autostart` combination left on this
+    // side to get wrong.
     expect(wan?.status).toBe('stopped')
     expect(wan?.upSince).toBe(0)
     runtime.dispose?.()
@@ -217,16 +177,13 @@ describe('the dashboard payload', () => {
   })
 
   it('carries router health alongside the traffic, live and in history', async () => {
-    const harness = moduleHarness(
-      'openwrt',
-      (command) =>
-        command.includes('===SYS===')
-          ? ok(sweepOutput({ load: 2 * 65_536, memTotal: 200, memFree: 50 }))
-          : command.includes('===TOOLS===')
-            ? ok(PROBE_OUTPUT)
-            : ok(''),
-      { config: sharedModuleConfig(null) }
-    )
+    const agent = fakeAgent({
+      release: '2.6.0',
+      overview: agentOverview({
+        sys: { load1: 2, memTotal: 200, memFree: 50, memUsed: 150, memPct: 75 }
+      })
+    })
+    const harness = dashboardHarness(agent)
     const history: unknown[] = []
     ;(harness.ctx as unknown as { addHistory: (value: unknown) => void }).addHistory = (
       value: unknown
@@ -234,8 +191,11 @@ describe('the dashboard payload', () => {
       history.push(value)
     }
     const runtime = activate(harness.ctx)
+    runtime.applyPollers?.()
+    await settle()
 
     await harness.ticks[0]()
+    await settle()
     await runtime.refreshSlow?.('openwrt')
 
     const point = harness.emit.mock.calls
@@ -253,19 +213,50 @@ describe('the dashboard payload', () => {
 
   it('gives a DHCP row its badge, its expiry and the instance that owns it', async () => {
     const now = Math.floor(Date.now() / 1_000)
+    // `DASHBOARD_AGENT_INFO`'s own `started`/`uptime` (`tests/helpers/router.ts`)
+    // is the router clock the bootstrap seeds - the same one the lease's
+    // expiry gets rebased onto.
+    const routerSec = 1_700_000_000 + 600
+    const agent = fakeAgent({
+      release: '2.6.0',
+      interfaces: [
+        {
+          name: 'lan',
+          proto: 'static',
+          device: 'br-lan',
+          up: true,
+          pending: false,
+          errorCode: '',
+          table: 0,
+          l3Device: 'br-lan',
+          ipv4: '192.168.10.1/24',
+          uptimeSec: 3_600,
+          rxRate: 0,
+          txRate: 0
+        }
+      ],
+      devices: [
+        {
+          host: 'phone',
+          mac: '00:11:22:33:44:55',
+          ip: '192.168.10.2',
+          lan: 'lan',
+          wan: '',
+          state: '',
+          expires: routerSec + 3_600
+        }
+      ]
+    })
     const harness = moduleHarness(
       'openwrt',
       (command) =>
-        command.includes('===SYS===')
-          ? ok(
-              sweepOutput({
-                leases: [`${now + 3_600} 00:11:22:33:44:55 192.168.10.2 phone *`],
-                dump: JSON.stringify({ interface: [LAN_DUMP] })
-              })
-            )
-          : ok(''),
+        isBootstrapCommand(command)
+          ? ok(routerBootstrapOutput({ agent: DASHBOARD_AGENT_INFO }))
+          : (agent.answer(command) ?? ok('')),
       {
         config: sharedModuleConfig(null),
+        // The fallback instance list `deviceRows()` reads before the binder
+        // has answered - no `bm.wanbind` daemon is faked in this test.
         hostData: {
           version: 1,
           instances: [
@@ -283,8 +274,11 @@ describe('the dashboard payload', () => {
       }
     )
     const runtime = activate(harness.ctx)
+    runtime.applyPollers?.()
+    await settle()
 
     await harness.ticks[0]()
+    await settle()
 
     const [row] = harness.handlers.get('deviceRows')?.() as Array<Record<string, unknown>>
     expect(row).toMatchObject({ ip: '192.168.10.2', bindingStatus: 'waiting' })
@@ -323,7 +317,24 @@ describe('the binding payload', () => {
   /** Router seconds, which is what every timestamp in a reply is measured in. */
   const nowSec = (): number => Math.floor(Date.now() / 1_000)
 
-  /** One pool WAN, as the fast sweep sees it - the daemon does not report this. */
+  /**
+   * The clock stands still for these cases. The fixture stamps `assignedAt` off
+   * `nowSec()` and the label is worked out from `Date.now()` a moment later, so
+   * on a live clock a second boundary landing between the two reads turned
+   * '5s' into '6s' and reddened the gate at random. Frozen, both read the same
+   * millisecond, which is the claim the label assertions make: the label is
+   * fixed at the moment it is emitted. Timers stay real, as in
+   * `openwrt-binding-edit.test.ts`, because `tick()` is built out of them.
+   */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  /** One pool WAN, as the model half sees it - the daemon does not report this. */
   const poolModel = (up: boolean) =>
     routerModel({
       ifaces: [
@@ -334,7 +345,6 @@ describe('the binding payload', () => {
           l3Device: 'pppoe-pd00001',
           up,
           pending: false,
-          autostart: true,
           uptimeSec: up ? 3_600 : 0,
           ip4Table: 10_001,
           ...(up ? { ipv4: { addr: '198.51.100.1', mask: 32 } } : { errorCode: 'LINK_LOST' })
@@ -495,6 +505,61 @@ describe('a binding the router is steering nowhere', () => {
 
   it('stays quiet when the router has the path', async () => {
     const row = await rowFor('ok')
+
+    expect(labels(row?.stateBadges)).toEqual(['bound'])
+  })
+
+  it('says a firewall path is pending while fw4 has not read it', async () => {
+    // `written` is the section in the file with fw4 not reloaded since - the
+    // state between a failed reload and the pass that retries it. It used to
+    // fall through to no chip at all, so a router stuck there read as a
+    // working one.
+    const row = await rowFor('written')
+
+    expect(labels(row?.stateBadges)).toContain('firewall path pending')
+  })
+
+  it('says when the router worked the LAN out rather than being told it', async () => {
+    // A worked-out LAN moves with the address; a chosen one is a decision that
+    // outlives it. A row that showed both the same way would hide which of the
+    // two a person is looking at - and only one of them survives the device
+    // turning up on another LAN.
+    const client = wanbindClient({
+      daemon: fakeWanbind({
+        bindings: [
+          binding({ id: 'bmdir_nas', name: 'NAS', lan: 'LAN_WIRED', lanInferred: true })
+        ]
+      })
+    })
+    await client.tick()
+    const [row] = client.manager.directRows()
+    client.dispose()
+
+    expect(labels(row?.stateBadges)).toContain('LAN worked out: LAN_WIRED')
+    // And the cell is still a name, not a sentence: the moment it is not, a
+    // form offering to edit it sends that sentence back as a LAN.
+    expect(row?.lan).toBe('LAN_WIRED')
+  })
+
+  it('says nothing about a LAN somebody chose', async () => {
+    const client = wanbindClient({
+      daemon: fakeWanbind({
+        bindings: [binding({ id: 'bmdir_nas', name: 'NAS', lan: 'lan', lanInferred: false })]
+      })
+    })
+    await client.tick()
+    const [row] = client.manager.directRows()
+    client.dispose()
+
+    expect(labels(row?.stateBadges).join(' ')).not.toContain('worked out')
+  })
+
+  it('stays quiet when both ends of a binding are in one zone', async () => {
+    // fw4 has no forwarding from a zone to itself, and whether traffic crosses
+    // inside one is that zone's own `option forward` - which this daemon does
+    // not read and has no business judging. A chip here would nag about a
+    // correct router.
+    const row = await rowFor('same-zone')
 
     expect(labels(row?.stateBadges)).toEqual(['bound'])
   })
@@ -750,11 +815,14 @@ describe('the settings rules form', () => {
     // router this could contradict - and the lock's cost was real: one record
     // and "Reset every rule" did nothing at all, so the grace periods and the
     // lease file could not be reset without deleting the instance first.
+    // The numbering keys are not the form's to set at all from 3.7.0
+    // (`config/editor.ts`, `NUMBERING_KEYS`), so the overrides reset here are
+    // two of the fields a person still edits.
     const { rules, config } = editor()
-    apply(rules, { catchAllTable: '31000', releaseGraceSec: '600' })
+    apply(rules, { stickyCap: '300', releaseGraceSec: '600' })
 
     expect(rules.reset()).toEqual({ ok: true })
-    expect(config.effectiveRules().catchAllTable).toBe(DEFAULT_RULES.catchAllTable)
+    expect(config.effectiveRules().stickyCap).toBe(DEFAULT_RULES.stickyCap)
     expect(config.effectiveRules().releaseGraceSec).toBe(DEFAULT_RULES.releaseGraceSec)
   })
 

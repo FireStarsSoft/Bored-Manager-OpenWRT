@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "abi": 1,
+  "defaultArchitectures": [],
+  "buildTargets": ["x86/64", "armsr/armv8"]
+}

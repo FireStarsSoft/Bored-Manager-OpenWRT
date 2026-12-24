@@ -1,0 +1,58 @@
+[
+  {
+    "label": "fs temporary directories use a newly attached module",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_temp.uc",
+    "find": "os = deps.fs;",
+    "replace": "os = os;",
+    "probe": "packages/ci/probes/api-dependency-replacement.uc",
+    "expect": "replacement 1: temp creation uses the replacement dependency"
+  },
+  {
+    "label": "fs writes use a newly attached module",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/fs_write.uc",
+    "find": "os = deps.fs;",
+    "replace": "os = os;",
+    "probe": "packages/ci/probes/api-dependency-replacement.uc",
+    "expect": "replacement 1: chmod uses the replacement dependency"
+  },
+  {
+    "label": "route dumps use a newly attached module",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_routes.uc",
+    "find": "mod = deps.rtnl;",
+    "replace": "mod = mod;",
+    "probe": "packages/ci/probes/api-dependency-replacement.uc",
+    "expect": "replacement 1: routes use the replacement dependency"
+  },
+  {
+    "label": "UCI reads use a newly attached cursor factory",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc",
+    "find": "mod = deps.uci;",
+    "replace": "mod = mod;",
+    "probe": "packages/ci/probes/api-dependency-replacement.uc",
+    "expect": "replacement 1: snapshot uses the replacement cursor"
+  },
+  {
+    "label": "public missing-method status matches the wire",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+    "find": "export const STATUS_METHOD_NOT_FOUND = 3;",
+    "replace": "export const STATUS_METHOD_NOT_FOUND = 99;",
+    "probe": "packages/ci/probes/api/ubus.uc",
+    "expect": "the public missing-method constant matches a missing-method reply"
+  },
+  {
+    "label": "public timeout status matches the wire",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+    "find": "export const STATUS_TIMEOUT = 7;",
+    "replace": "export const STATUS_TIMEOUT = 99;",
+    "probe": "packages/ci/probes/api/ubus.uc",
+    "expect": "the public timeout constant matches a timeout reply"
+  },
+  {
+    "label": "public permission status matches the wire",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+    "find": "export const STATUS_PERMISSION_DENIED = 6;",
+    "replace": "export const STATUS_PERMISSION_DENIED = 99;",
+    "probe": "packages/ci/probes/api/ubus.uc",
+    "expect": "the public permission constant matches a denied reply"
+  }
+]

@@ -1,0 +1,242 @@
+{
+	"bm.agent.capacity": [
+		"at",
+		"cachedAt",
+		"ceiling",
+		"constants",
+		"estimate",
+		"fresh",
+		"hardware",
+		"issues",
+		"load",
+		"needed",
+		"ok",
+		"requirements",
+		"software",
+		"stability",
+		"support",
+		"tiers"
+	],
+	"bm.agent.config_delete": [
+		"detail",
+		"id",
+		"ok",
+		"reason"
+	],
+	"bm.agent.config_diff": [
+		"at",
+		"changes",
+		"detail",
+		"id",
+		"ok",
+		"packages",
+		"reason",
+		"unread"
+	],
+	"bm.agent.config_export": [
+		"id",
+		"ok",
+		"reason",
+		"text"
+	],
+	"bm.agent.config_list": [
+		"snapshots"
+	],
+	"bm.agent.config_restore": [
+		"changes",
+		"detail",
+		"dryRun",
+		"guard",
+		"id",
+		"ok",
+		"packages",
+		"reason",
+		"restored",
+		"unread"
+	],
+	"bm.agent.config_show": [
+		"at",
+		"baseline",
+		"id",
+		"ok",
+		"packages",
+		"reason",
+		"release",
+		"schema"
+	],
+	"bm.agent.config_snapshot": [
+		"detail",
+		"ok",
+		"reason"
+	],
+	"bm.agent.contract": [
+		"object",
+		"ok",
+		"reason"
+	],
+	"bm.agent.dashboard": [
+		"observedAt",
+		"overview",
+		"read",
+		"sampledAt",
+		"sampling",
+		"series",
+		"watchedUntil"
+	],
+	"bm.agent.devices": [
+		"capped",
+		"devices",
+		"filtered",
+		"limit",
+		"offset",
+		"read",
+		"sort",
+		"total",
+		"truncated"
+	],
+	"bm.agent.guard_arm": [
+		"ok",
+		"reason"
+	],
+	"bm.agent.guard_cancel": [
+		"ok",
+		"reason",
+		"slug",
+		"snapshot"
+	],
+	"bm.agent.guard_confirm": [
+		"ok",
+		"reason",
+		"snapshot"
+	],
+	"bm.agent.guard_status": [
+		"armed",
+		"armedAt",
+		"deadline",
+		"reason",
+		"remaining",
+		"snapshot"
+	],
+	"bm.agent.info": [
+		"apiVersion",
+		"arch",
+		"backend",
+		"contractRev",
+		"dataSchema",
+		"enabled",
+		"features",
+		"featuresRead",
+		"guard",
+		"guardPolicy",
+		"interfaces",
+		"limits",
+		"methods",
+		"name",
+		"native",
+		"provides",
+		"release",
+		"schema",
+		"started",
+		"updateUrl",
+		"uptime"
+	],
+	"bm.agent.install_package": [
+		"ok",
+		"reason"
+	],
+	"bm.agent.install_status": [
+		"jobs",
+		"max",
+		"ok",
+		"running"
+	],
+	"bm.agent.interfaces": [
+		"auditing",
+		"capped",
+		"filtered",
+		"interfaces",
+		"limit",
+		"offset",
+		"read",
+		"sort",
+		"source",
+		"total",
+		"truncated"
+	],
+	"bm.agent.readiness": [
+		"cards",
+		"facts",
+		"groups",
+		"hookArmed",
+		"ok",
+		"problem",
+		"rows",
+		"state"
+	],
+	"bm.agent.reload": [
+		"audit",
+		"enabled",
+		"native",
+		"ok",
+		"updateUrl"
+	],
+	"bm.agent.selftest": [
+		"bytes",
+		"count",
+		"missing",
+		"ok",
+		"raised",
+		"reads",
+		"subscriber",
+		"truncated"
+	],
+	"bm.agent.stats": [
+		"rssKb",
+		"served",
+		"uptime"
+	],
+	"bm.agent.tune_get": [
+		"file",
+		"ok",
+		"persisted",
+		"values"
+	],
+	"bm.agent.tune_set": [
+		"applied",
+		"file",
+		"flowOffload",
+		"ok",
+		"persisted",
+		"reason",
+		"reloaded"
+	],
+	"bm.agent.update_apply": [
+		"hint",
+		"ok",
+		"reason"
+	],
+	"bm.agent.update_check": [
+		"current",
+		"hint",
+		"ok",
+		"reason"
+	],
+	"bm.agent.update_rollback": [
+		"ok",
+		"reason"
+	],
+	"bm.agent.update_status": [
+		"apkRunning",
+		"at",
+		"detail",
+		"direction",
+		"from",
+		"job",
+		"migrated",
+		"packages",
+		"reason",
+		"state",
+		"step",
+		"to"
+	]
+}

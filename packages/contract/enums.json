@@ -1,0 +1,928 @@
+{
+	"about": "Every frozen vocabulary the three daemons emit or accept at 2.5.0, with the reply or argument key it belongs to and the file:line on each side. The registry, not the copy: an object file repeats the member list of the enums it uses, and this file is what those lists are checked against. Members are recorded as the router can produce them - a word a view does not know is kept with a note, and a word a caller invents is recorded as a note against the enum, never merged into it. See README.md.",
+	"enums": {
+		"bindingState": {
+			"members": [
+				"bound",
+				"held",
+				"fallback",
+				"stranded",
+				"shadowed",
+				"waiting",
+				"disabled",
+				"refused"
+			],
+			"direction": "reply",
+			"describes": "bm.wanbind bindings -> bindings[].state",
+			"emittedBy": [
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc:152 (refused, the default), :202 disabled, :206 waiting, :212 shadowed, :217 stranded, :222 bound, :226 held/fallback",
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:1100 (bound, on the catch-all seat rows bindings() folds in)"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/wanbind/words.ts:31 stateText() - the router UI's State column on Binding → Bindings",
+				"packages/bm-ui/src/pages/overview/Figures.tsx:87 the Overview's bindings-by-state bars",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:59-68 (STATES), :281-292 stateDot(), :1278 the State column"
+			],
+			"labelClasses": "the router UI's StatusDot tones (packages/bm-ui/src/components/Status.tsx:19 DOT and TEXT - the four tones ok, busy, bad, idle), one per state in packages/bm-ui/src/pages/wanbind/words.ts:14 STATE_TONE; until 2.7.0: bmui.dot (ok, busy, bad, idle - packages/luci-app-bm/htdocs/luci-static/resources/bm/ui.js:24-26)",
+			"labels": {
+				"bound": {
+					"label": "on its WAN",
+					"class": "ok",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:60"
+				},
+				"held": {
+					"label": "held - its WAN is down",
+					"class": "busy",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:61"
+				},
+				"fallback": {
+					"label": "out on the router's own connection",
+					"class": "busy",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:62"
+				},
+				"stranded": {
+					"label": "moved off its LAN",
+					"class": "busy",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:63"
+				},
+				"shadowed": {
+					"label": "another binding already has this address",
+					"class": "idle",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:64"
+				},
+				"waiting": {
+					"label": "no lease answers to it yet",
+					"class": "idle",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:65"
+				},
+				"disabled": {
+					"label": "switched off",
+					"class": "idle",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:66"
+				},
+				"refused": {
+					"label": "refused - the section has a mistake",
+					"class": "bad",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:67"
+				}
+			},
+			"notes": [
+				"The member order is the view's frozen list, which is also the order the design's §6a excerpt uses.",
+				"A binding no pass has reached yet carries state:'' (packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:1198). The empty string is not a member: the view handles it outside the map as 'no pass yet' (wanbind.js:286).",
+				"bindings also answers counts.byState, which substitutes the key 'pending' for that same empty state (packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:1234-1235). No view reads counts.byState, so 'pending' never reaches a screen; it is a key of an aggregate object, not a ninth state.",
+				"STATES is read by stateDot() (wanbind.js:281-292), which passes [0] to bmui.dot as the kind and [1] as the word beside it."
+			]
+		},
+		"carrierMode": {
+			"members": [
+				"vlan",
+				"direct"
+			],
+			"direction": "both",
+			"describes": "bm.pppoe pool_check/pool_add/pool_set -> the carrier_mode argument; info -> pools[].carrier_mode",
+			"emittedBy": [
+				"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc:192 - anything but direct reads as vlan"
+			],
+			"renderedBy": [],
+			"notes": [
+				"An argument still reaches the daemon as a string (README.md \"The type vocabulary\")."
+			],
+			"labels": {
+				"vlan": {
+					"label": "A VLAN of the carrier for each session",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"direct": {
+					"label": "Straight on the carrier, no VLAN",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"eventKind": {
+			"members": [
+				"bound",
+				"moved",
+				"released",
+				"held"
+			],
+			"direction": "reply",
+			"describes": "bm.wanbind events -> events[].kind",
+			"emittedBy": [
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/events.uc:37 - the closed list record() refuses anything outside"
+			],
+			"renderedBy": [],
+			"notes": [
+				"New at apiVersion 4. No surface reads the events verb yet; module 3.6.0 does (T72)."
+			],
+			"labels": {
+				"bound": {
+					"label": "bound",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"moved": {
+					"label": "moved to another WAN",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"released": {
+					"label": "released",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"held": {
+					"label": "held",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"findingLevel": {
+			"members": [
+				"error",
+				"warning",
+				"info",
+				"pass"
+			],
+			"direction": "reply",
+			"describes": "findings[].level - bm.wanbind bind_check, instance_check, instance_set; bm.pppoe pool_check, pool_add, pool_set",
+			"emittedBy": [
+				"packages/bm-agent/files/usr/share/ucode/bm/model/findings.uc:54 finding(level, label, detail), imported by packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc:32; bind_check's own copy is packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:110-112, and the LAN choice contributes pass (packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:673, :738) through packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:689-690",
+				"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc:43-45 add(findings, level, label, detail) - the same wrapper packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_tables.uc:35-37 and packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_carrier.uc:31-33 use, all three built on bm.model.findings.finding()"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/components/Findings.tsx:36 every findings list in the router UI",
+				"packages/bm-ui/src/pages/overview/Capacity.tsx:65 the capacity card's findings",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/bm/ui.js:181-190 findingsList() - the known map is exactly these four",
+				"openwrt/main/agent/pppoe.ts:70"
+			],
+			"labelClasses": "the router UI's findings dots (packages/bm-ui/src/components/Status.tsx:19 DOT and TEXT - the four tones ok, busy, bad, idle); until 2.7.0: bm-finding-level--<level> CSS modifier (packages/luci-app-bm/htdocs/luci-static/resources/bm/ui.js:185-187)",
+			"labels": {
+				"error": {
+					"label": "error",
+					"class": "bm-finding-level--error",
+					"from": "label: O07, decided at T76: every member a page shows gets a label (Decisions.md, T76); class: packages/luci-app-bm/htdocs/luci-static/resources/bm/ui.js:185-187"
+				},
+				"warning": {
+					"label": "warning",
+					"class": "bm-finding-level--warning",
+					"from": "label: O07, decided at T76: every member a page shows gets a label (Decisions.md, T76); class: packages/luci-app-bm/htdocs/luci-static/resources/bm/ui.js:185-187"
+				},
+				"info": {
+					"label": "note",
+					"class": "bm-finding-level--info",
+					"from": "label: O07, decided at T76: every member a page shows gets a label (Decisions.md, T76); class: packages/luci-app-bm/htdocs/luci-static/resources/bm/ui.js:185-187"
+				},
+				"pass": {
+					"label": "passed",
+					"class": "bm-finding-level--pass",
+					"from": "label: O07, decided at T76: every member a page shows gets a label (Decisions.md, T76); class: packages/luci-app-bm/htdocs/luci-static/resources/bm/ui.js:185-187"
+				}
+			},
+			"notes": [
+				"An unknown level is not dropped: ui.js:187-188 colours it as info and still prints the word the daemon sent.",
+				"wanbind's own lan choice uses level:'' to mean 'nothing to say' (packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lan.uc:574) and packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:690 drops it before it becomes a finding, so '' is never a member.",
+				"The one enum here with a class and no label: findingsList() prints String(one.level).toUpperCase() (ui.js:188), so the token itself is what reaches the screen and there is no sentence to copy. vocab_gen.js therefore keeps emitting the token for these four."
+			]
+		},
+		"forwardingState": {
+			"members": [
+				"no-lan",
+				"no-zone",
+				"same-zone",
+				"missing",
+				"written",
+				"ok"
+			],
+			"direction": "reply",
+			"describes": "bm.wanbind bindings -> bindings[].forwarding",
+			"emittedBy": [
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc:318 forwardingState()"
+			],
+			"renderedBy": [],
+			"notes": [
+				"A binding that is not usable carries '' instead (packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc:272-274), as do the catch-all seat rows and the rows no pass has reached (packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:1106, :1205). The empty string is not a member.",
+				"No LuCI view reads the key (grep of view/bm/*.js finds it only in unrelated prose), so this vocabulary reaches a person only through the app.",
+				"Resolved at T70: the app used to declare a seventh word, 'wrong', that no path in forwardingState() can produce. Its type now comes from this enum through the generated records file, and the branch that read it is gone.",
+				"No label anywhere: no view renders this enum (renderedBy is empty), so there is no sentence to copy and vocab_gen.js keeps emitting the token."
+			],
+			"labels": {
+				"no-lan": {
+					"label": "no LAN chosen",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"no-zone": {
+					"label": "a firewall zone is missing",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"same-zone": {
+					"label": "LAN and WAN share a zone - nothing to write",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"missing": {
+					"label": "no forwarding between the zones",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"written": {
+					"label": "written, waiting for the firewall to reload",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"ok": {
+					"label": "forwarded",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"ifaceStatus": {
+			"direction": "reply",
+			"members": [
+				"up",
+				"dialing",
+				"error",
+				"stopped"
+			],
+			"note": "What packages/bm-agent/files/usr/share/ucode/bm/agent/model/dashboard.uc:142-155 stateOf() answers for one interface row on the dashboard. Four members and not sessionStatus's six: an interface netifd knows about is never \"unwritten\", and \"down\" is this vocabulary's \"stopped\".",
+			"labels": {
+				"up": {
+					"label": "up",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"dialing": {
+					"label": "dialing",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"error": {
+					"label": "error",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"stopped": {
+					"label": "stopped",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"interfaceRole": {
+			"members": [
+				"lan",
+				"uplink",
+				"unclear"
+			],
+			"direction": "reply",
+			"describes": "bm.wanbind layout -> interfaces[].role, and wans -> wans[].role",
+			"emittedBy": [
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/layout.uc:276-279 (unclear is both the start and the both-decisive answer)",
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:687 (unclear when the classifier reached no verdict at all)"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/wanbind/pickers.ts:92 the LAN and carrier pickers name each interface's role",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:1612 - the Pin picker offers every WAN whose role is not lan",
+				"openwrt/main/wanbind/options.ts:227-228, :252-254 - the WAN picker ranks and describes a WAN by its role"
+			],
+			"notes": [
+				"The view tests one member rather than mapping all three, so a fourth role would pass unnoticed on the LuCI side. That is why the list is recorded here.",
+				"No per-member label: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:406 reads `role` only to decide who may be picked (:429, :463, :1612) and says \"this router reads it as a LAN\" inside a sentence built around the interface name (:408), not as a label for the member `lan`. `uplink` and `unclear` reach no screen at all."
+			],
+			"labels": {
+				"lan": {
+					"label": "LAN",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"uplink": {
+					"label": "uplink",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"unclear": {
+					"label": "role unclear",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"ipv6Mode": {
+			"members": [
+				"auto",
+				"0",
+				"1"
+			],
+			"direction": "both",
+			"describes": "bm.pppoe pool_check/pool_add/pool_set -> the ipv6 argument; info -> pools[].ipv6",
+			"emittedBy": [
+				"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc:220-221 - anything else is stored as 0"
+			],
+			"renderedBy": [],
+			"notes": [
+				"Three words, not a boolean: auto leaves it to pppd, 0 and 1 force it."
+			],
+			"labels": {
+				"0": {
+					"label": "Off",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"1": {
+					"label": "On",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"auto": {
+					"label": "Automatic - as the carrier offers",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"macMode": {
+			"members": [
+				"auto",
+				"inherit"
+			],
+			"direction": "both",
+			"describes": "bm.pppoe pool_check/pool_add/pool_set -> the mac_mode argument; info -> pools[].mac_mode",
+			"emittedBy": [
+				"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc:193 - anything but inherit reads as auto"
+			],
+			"renderedBy": [],
+			"notes": [
+				"An argument still reaches the daemon as a string (README.md \"The type vocabulary\")."
+			],
+			"labels": {
+				"auto": {
+					"label": "Its own MAC for each session",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"inherit": {
+					"label": "The carrier's own MAC, shared",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"parkedBy": {
+			"members": [
+				"catch-all"
+			],
+			"direction": "reply",
+			"describes": "bm.wanbind bindings -> bindings[].parkedBy",
+			"emittedBy": [
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:1101"
+			],
+			"renderedBy": [],
+			"notes": [
+				"One member at 2.5.0: the key is written with a value only on the catch-all seat rows bindings() folds in. Every other row carries ''.",
+				"Resolved at T70: the app used to declare a second word, 'hold-table', that appears nowhere under packages/. Its type now comes from this enum.",
+				"No label and no reader: neither a LuCI view nor openwrt/main reads it today."
+			],
+			"labels": {
+				"catch-all": {
+					"label": "parked by the instance's catch-all",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"poolAction": {
+			"members": [
+				"up",
+				"down",
+				"redial",
+				"enable",
+				"disable"
+			],
+			"direction": "request",
+			"describes": "bm.pppoe action -> the action argument",
+			"emittedBy": [
+				"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc:85-86 - anything else is refused by name in the sentence"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/pppoe/Pools.tsx:188 PPPoE's pool rows",
+				"packages/bm-ui/src/pages/pppoe/Pool.tsx:144 the pool page's bar",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:448 (the pool-level bar, many sections at once), :509 (one row's button)",
+				"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/view/cli.uc:255-260 - the CLI dispatches the five verbs straight into this argument",
+				"openwrt/main/pppoe/actions.ts:36"
+			],
+			"labelClasses": null,
+			"labels": {
+				"up": {
+					"label": "Start all",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:457"
+				},
+				"down": {
+					"label": "Stop all",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:458"
+				},
+				"redial": {
+					"label": "Redial all",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:459"
+				},
+				"enable": {
+					"label": "Enable",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:517"
+				},
+				"disable": {
+					"label": "Disable",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:518"
+				}
+			},
+			"notes": [
+				"enable and disable write configuration (option auto '0'); the other three touch only the running session. The daemon draws that line, not the caller (packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/actions.uc:120-137, packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc:498-499).",
+				"These are button captions, not row labels: the first three are the pool-level bar (bulk(), pppoe.js:457-459) and the last two are one row's toggle (rowActions(), pppoe.js:516-518). \"Start all\"/\"Stop all\"/\"Redial all\" carry the \"all\" of the bar they sit in, so a view rendering one row would want its own wording - which is why the token, not the caption, stays the key."
+			]
+		},
+		"poolMode": {
+			"members": [
+				"multi",
+				"single"
+			],
+			"direction": "both",
+			"describes": "bm.pppoe pool_check/pool_add/pool_set -> the mode argument; bm.pppoe info -> pools[].mode",
+			"emittedBy": [
+				"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record.uc:188 (fromSpec), packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc:63-64 (the validation gate)"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/pppoe/Pools.tsx:121 the Accounts column on PPPoE",
+				"packages/bm-ui/src/pages/pppoe/Pool.tsx:136 the pool page's sentence",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:30-31 (MODES), :414, :425-426, :554",
+				"openwrt/main/agent/pppoe.ts:89"
+			],
+			"labelClasses": null,
+			"labels": {
+				"multi": {
+					"label": "Shared account",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:30"
+				},
+				"single": {
+					"label": "One account per VLAN",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:31"
+				}
+			},
+			"notes": [
+				"The mode of an existing pool cannot change (packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc:65-67), so this is a create-time choice that later reads report back.",
+				"MODES is the mode picker's option list (pppoe.js:414, :425-426, :554), so these two are what a person chooses between rather than a status word."
+			]
+		},
+		"readinessState": {
+			"members": [
+				"ready",
+				"attention",
+				"blocked"
+			],
+			"direction": "reply",
+			"describes": "bm.agent readiness -> state",
+			"emittedBy": [
+				"packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:616-624 verdict()"
+			],
+			"renderedBy": [
+				"openwrt/main/probe/types.ts:131 - the module adds connecting and checking, which are states of the CONNECTION rather than of the router"
+			],
+			"notes": [
+				"The module has five: a router that has not answered yet is connecting or checking, which the router itself can never say about itself."
+			],
+			"labels": {
+				"ready": {
+					"label": "ready",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"attention": {
+					"label": "needs attention",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"blocked": {
+					"label": "blocked",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"readinessStatus": {
+			"members": [
+				"ok",
+				"warn",
+				"bad",
+				"unknown"
+			],
+			"direction": "reply",
+			"describes": "bm.agent readiness -> rows[].status",
+			"emittedBy": [
+				"packages/bm-agent/files/usr/share/ucode/bm/agent/model/readiness.uc:149-158 row() - every caller passes one of the four"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/overview/Readiness.tsx:57 the Overview's requirements rows",
+				"openwrt/main/probe/types.ts:15 - the module's own ReadinessStatus",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/bm/ui.js:24-26 - through bmui.dot"
+			],
+			"notes": [
+				"unknown is a verdict of its own: a router that was not asked must not read as a router that answered no."
+			],
+			"labels": {
+				"ok": {
+					"label": "fine",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"warn": {
+					"label": "worth a look",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"bad": {
+					"label": "failing",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"unknown": {
+					"label": "not read",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"ruleOwner": {
+			"members": [
+				"manual",
+				"client",
+				"catch-all",
+				"hold",
+				"netifd",
+				"local",
+				"kernel",
+				"foreign"
+			],
+			"direction": "reply",
+			"describes": "bm.wanbind rules -> rules[].owner, owners[].owner",
+			"emittedBy": [
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc:466 (foreign, the default), :470 kernel, :480 manual, :489 catch-all, :500 and :515 client, :527 local, :535 hold, :555 netifd"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/wanbind/ruleWords.ts:31 ownerText() - the Owner column and the rules-by-owner chart on the Monitor",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:76-95 (OWNERS), :1860 the Owner column"
+			],
+			"labelClasses": "the router UI's StatusDot tones (packages/bm-ui/src/components/Status.tsx:19 DOT and TEXT - the four tones ok, busy, bad, idle), one per owner in packages/bm-ui/src/pages/wanbind/ruleWords.ts:15 OWNER_TONE; until 2.7.0: bmui.pill (ok, warn, bad, idle - packages/luci-app-bm/htdocs/luci-static/resources/bm/ui.js:34-36)",
+			"labels": {
+				"manual": {
+					"label": "by hand",
+					"class": "ok",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:77"
+				},
+				"client": {
+					"label": "client",
+					"class": "ok",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:78"
+				},
+				"catch-all": {
+					"label": "catch-all",
+					"class": "warn",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:79"
+				},
+				"hold": {
+					"label": "hold",
+					"class": "warn",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:80"
+				},
+				"netifd": {
+					"label": "the router itself",
+					"class": "idle",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:88"
+				},
+				"local": {
+					"label": "LAN-local escape",
+					"class": "idle",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:92"
+				},
+				"kernel": {
+					"label": "kernel",
+					"class": "idle",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:93"
+				},
+				"foreign": {
+					"label": "not ours",
+					"class": "bad",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:94"
+				}
+			},
+			"notes": [
+				"The member order is the view's frozen list. The classifier's own order is the order of its tests, which is documented at packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc:453-464 and is not the order a person reads the column in.",
+				"OWNERS is read at wanbind.js:1860 and both halves are handed to bmui.pill at :1866 - a pill, not a dot, so the class vocabulary is warn rather than busy."
+			]
+		},
+		"serviceState": {
+			"members": [
+				"running",
+				"stopped"
+			],
+			"direction": "reply",
+			"describes": "bm.agent readiness -> facts.services.*",
+			"emittedBy": [
+				"packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc:350-362 serviceState()"
+			],
+			"renderedBy": [
+				"openwrt/main/probe/types.ts:25 - the module spells the third answer unknown"
+			],
+			"notes": [
+				"The empty string is the third answer: pidof did not answer at all. It is not a member, the way every other '' in this file is not."
+			],
+			"labels": {
+				"running": {
+					"label": "running",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"stopped": {
+					"label": "stopped",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"sessionScope": {
+			"members": [
+				"all",
+				"up",
+				"down",
+				"attention"
+			],
+			"direction": "request",
+			"describes": "bm.pppoe sessions -> the scope argument",
+			"emittedBy": [
+				"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc:562 - anything rows() does not recognise, an empty scope included, is read off the member order"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/pppoe/Pool.tsx:33 the router UI's pool page asks for every session and narrows with filter, so it sends no scope",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:203 - LuCI sends 'all' and nothing else",
+				"openwrt/main/agent/pppoe.ts:226"
+			],
+			"notes": [
+				"down is anything not up; attention is error and unwritten (packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc:496-507). Neither is the complement of the other, so a surface cannot derive one from the rest.",
+				"No label: LuCI sends the member and never shows it (pppoe.js:203 sends \"all\" and nothing else)."
+			],
+			"labels": {
+				"all": {
+					"label": "All sessions",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"up": {
+					"label": "Up",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"down": {
+					"label": "Not up",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"attention": {
+					"label": "Needing attention",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"sessionStatus": {
+			"members": [
+				"unwritten",
+				"stopped",
+				"up",
+				"error",
+				"dialing",
+				"down"
+			],
+			"direction": "reply",
+			"describes": "bm.pppoe sessions -> sessions[].status",
+			"emittedBy": [
+				"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/sessions.uc:9-17 - the status machine in order, first answer wins"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/pppoe/Pool.tsx:117 the State column on a pool's page",
+				"packages/bm-ui/src/pages/pppoe/Pools.tsx:198 the sessions-by-state bars on PPPoE",
+				"packages/bm-ui/src/pages/overview/Figures.tsx:79 the Overview's sessions-by-state bars",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:46-53 stateDot(), :490 the Status column"
+			],
+			"labelClasses": "the router UI's StatusDot tones (packages/bm-ui/src/components/Status.tsx:19 DOT and TEXT - the four tones ok, busy, bad, idle), one per status in packages/bm-ui/src/pages/pppoe/Pool.tsx:29 TONE; until 2.7.0: bmui.dot (ok, busy, bad, idle - packages/luci-app-bm/htdocs/luci-static/resources/bm/ui.js:24-26)",
+			"labels": {
+				"unwritten": {
+					"label": "unwritten",
+					"class": "bad",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:50"
+				},
+				"stopped": {
+					"label": "stopped",
+					"class": "idle",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:51"
+				},
+				"up": {
+					"label": "up",
+					"class": "ok",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:47"
+				},
+				"error": {
+					"label": "error",
+					"class": "bad",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:49"
+				},
+				"dialing": {
+					"label": "dialing",
+					"class": "busy",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:48"
+				},
+				"down": {
+					"label": "down",
+					"class": "idle",
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js:52"
+				}
+			},
+			"notes": [
+				"The member order is the daemon's, because the view is an if/else chain rather than a frozen object: pppoe.js:46-52 branches in the same order and treats 'down' as the fallback for everything it does not name. A generator cannot read this vocabulary off the view the way it can read STATES or OWNERS.",
+				"stateDot() is a ladder of comparisons rather than a map, and `down` is its final return (pppoe.js:52) - so an unknown status renders as the word \"down\" with an idle dot, where wanbind's STATES would have shown the raw token. Recorded as the label of `down` because that is what a row carrying `down` gets; it is also what a row carrying anything else gets."
+			]
+		},
+		"tableRole": {
+			"members": [
+				"main",
+				"wan",
+				"catch-all",
+				"hold"
+			],
+			"direction": "reply",
+			"describes": "bm.wanbind rules -> tables[].role",
+			"emittedBy": [
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc:569-582 roleOf(); the parked kinds it returns are set in packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_report.uc:465 (hold) and :485 (catch-all)"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/wanbind/ruleWords.ts:94 roleText() - the Role column of the Monitor's routing tables",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:123-128 (TABLE_ROLES), :352-357 roleText(), :1901 the Role column"
+			],
+			"labelClasses": null,
+			"labels": {
+				"main": {
+					"label": "the router's own",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:124"
+				},
+				"wan": {
+					"label": "a WAN's own table",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:125"
+				},
+				"catch-all": {
+					"label": "an instance's fail-closed catch-all",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:126"
+				},
+				"hold": {
+					"label": "where a held binding is parked",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:127"
+				}
+			},
+			"notes": [
+				"roleOf() answers '' when a table is none of the four (packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc:581). The empty string is not a member: the view prints '-' for it (wanbind.js:354-355).",
+				"TABLE_ROLES is a plain word map with no colour beside it: roleText() (wanbind.js:349-358) returns the sentence into the Role column (:1901) and nothing else."
+			]
+		},
+		"targetKind": {
+			"members": [
+				"ip",
+				"mac"
+			],
+			"direction": "reply",
+			"describes": "bm.wanbind bindings -> bindings[].targetKind",
+			"emittedBy": [
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc:99 (ip), :104 (mac), read back onto the row at :322",
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:1086 (mac, on the catch-all seat rows)"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/wanbind/BindingEditor.tsx:32 the binding editor opens a row on its address or its device",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:33-36 (TARGET_KINDS) - the binding editor's two choices",
+				"openwrt/main/wanbind/direct.ts:124, :136 - an edit sends ip or mac by the kind the row carries"
+			],
+			"labelClasses": null,
+			"labels": {
+				"ip": {
+					"label": "An address",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:34"
+				},
+				"mac": {
+					"label": "A device, wherever its lease puts it",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:35"
+				}
+			},
+			"notes": [
+				"A section naming neither an address nor a MAC carries targetKind:'' (packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc:322) and is refused with a finding; the empty string is not a member.",
+				"It is a reply word, not an argument: bind and bind_check take ip and mac as separate keys (packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc:541-542) and the kind is what the reader made of them. TARGET_KINDS is the form's way of choosing which of the two keys to send.",
+				"TARGET_KINDS is the binding editor's two-option picker (wanbind.js:1456), so these read as choices offered rather than as states reported."
+			]
+		},
+		"waitingWhy": {
+			"members": [
+				"queued",
+				"exhausted",
+				"held",
+				"reserved"
+			],
+			"direction": "reply",
+			"describes": "bm.wanbind waiting -> waiting[].why",
+			"emittedBy": [
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc:286 (exhausted when the last reason names ip rule priority, else queued), :304 held, :334 reserved"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/wanbind/words.ts:41 whyText() - the Why column of the Waiting and Held tabs",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:252-258 whyText() - reserved is the one the page explains in its own words",
+				"openwrt/main/wanbind/rows.ts:327-330 - the reason, the held label and the badges are keyed by why"
+			],
+			"labelClasses": null,
+			"labels": {
+				"queued": {
+					"label": "Waiting for a WAN to come free",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:262"
+				},
+				"exhausted": {
+					"label": "No priority left in this instance's range - it has to be widened",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:261"
+				},
+				"held": {
+					"label": "Held out of the pool by hand",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:259"
+				},
+				"reserved": {
+					"label": "A binding placed by hand already decides this address",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:257"
+				}
+			},
+			"notes": [
+				"exhausted is derived from the text of st.lastReason rather than stored, which is why seats.uc:579-582 warns against pairing 'queued' with an unrelated sentence.",
+				"whyText() is a ladder, not a map, and `queued` is its final return (wanbind.js:262) - so a why this page has not learnt renders as \"Waiting for a WAN to come free\" rather than as the raw token. The `held` branch also fires on row.held with no why at all (:258)."
+			]
+		},
+		"wanState": {
+			"members": [
+				"dialing",
+				"error",
+				"warning",
+				"available",
+				"bound"
+			],
+			"direction": "reply",
+			"describes": "bm.wanbind wans -> wans[].state",
+			"emittedBy": [
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc:271-279 state() - dialing, error, warning, available",
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc:495-507 boundState() promotes available to bound when an enabled, usable binding names the WAN; applied at :705-706"
+			],
+			"renderedBy": [
+				"openwrt/main/wanbind/options.ts:250, openwrt/main/wanbind/rows.ts:233"
+			],
+			"notes": [
+				"LuCI reads the wans reply (wanbind.js:964) but not this key, so the five words are an app-only vocabulary today. Recorded because the LuCI rewrite's WAN pickers are expected to start showing them.",
+				"dialing is deliberately not an error: a pool with thousands of PPPoE sessions always has some dialling (wans.uc:262-264).",
+				"No label: rendered only by openwrt/main (openwrt/main/wanbind/options.ts:250, openwrt/main/wanbind/rows.ts:233), never by a LuCI view."
+			],
+			"labels": {
+				"dialing": {
+					"label": "dialing",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"error": {
+					"label": "error",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"warning": {
+					"label": "up, with a warning",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"available": {
+					"label": "free for a binding",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				},
+				"bound": {
+					"label": "carrying bindings",
+					"from": "O07, decided at T76: every member a page shows gets a label (Decisions.md, T76)"
+				}
+			}
+		},
+		"whenDown": {
+			"members": [
+				"hold",
+				"fallback"
+			],
+			"direction": "both",
+			"describes": "bm.wanbind bind/bind_check -> the when_down argument; bindings -> bindings[].whenDown",
+			"emittedBy": [
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/config_bindings.uc:239 - anything else is refused, and the sentence says there is no third answer",
+				"packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc:226 - the two states the choice produces when the WAN is down"
+			],
+			"renderedBy": [
+				"packages/bm-ui/src/pages/wanbind/bindingFields.ts:42 the binding editor's two choices",
+				"until 2.7.0: packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:38-41 (WHEN_DOWN)",
+				"openwrt/main/runtime/handlers.ts:310 - the one-to-one binding's edit form"
+			],
+			"labelClasses": null,
+			"labels": {
+				"hold": {
+					"label": "Hold - nothing leaves until that WAN is back",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:39"
+				},
+				"fallback": {
+					"label": "Fall back - leave by whichever route the router would have used",
+					"class": null,
+					"from": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js:40"
+				}
+			},
+			"notes": [
+				"An empty when_down is accepted on the argument and means fallback with nothing said (packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc:440-447, and the refusal sentence spells out why); the empty string is not a member.",
+				"WHEN_DOWN is the binding editor's picker (wanbind.js:1474): what happens to this client when its WAN goes, said as the two things that can happen."
+			]
+		}
+	}
+}

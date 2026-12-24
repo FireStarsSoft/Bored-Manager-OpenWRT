@@ -1,0 +1,66 @@
+[
+	{
+		"label": "the correction switched on for an engine that does not need it - every pattern there would be read line by line - reds lib-pattern",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc",
+		"find": "const LINE_BY_LINE = (match(\"a\\nb\", /^a$/) != null);",
+		"replace": "const LINE_BY_LINE = true;",
+		"probe": "packages/ci/probes/lib-pattern.uc",
+		"expect": "a section name with a second line hidden behind it is refused"
+	},
+	{
+		"label": "match handed the pattern as it was written, so one good line passes for the text - reds lib-pattern",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc",
+		"find": "return match(text, several ? forText(text, re) : re);",
+		"replace": "return match(text, re);",
+		"probe": "packages/ci/probes/lib-pattern.uc",
+		"expect": "corrected, match reads the whole text"
+	},
+	{
+		"label": "replace handed the pattern as it was written - reds lib-pattern",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc",
+		"find": "return replace(text, several ? forText(text, re) : re, by, limit);",
+		"replace": "return replace(text, re, by, limit);",
+		"probe": "packages/ci/probes/lib-pattern.uc",
+		"expect": "corrected, replace reads the whole text"
+	},
+	{
+		"label": "split handed the pattern as it was written - reds lib-pattern",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc",
+		"find": "return split(text, several ? forText(text, sep) : sep, limit);",
+		"replace": "return split(text, sep, limit);",
+		"probe": "packages/ci/probes/lib-pattern.uc",
+		"expect": "corrected, split reads the whole text"
+	},
+	{
+		"label": "the flag left as it was, so the corrected pattern is the same one again - reds lib-pattern",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc",
+		"find": "replace(flags, 's', '')",
+		"replace": "flags",
+		"probe": "packages/ci/probes/lib-pattern.uc",
+		"expect": "corrected, match reads the whole text"
+	},
+	{
+		"label": "the printed source compiled without reading its escapes back - reds lib-pattern",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/pattern.uc",
+		"find": "json('\"' + substr(printed, 1, end - 1) + '\"')",
+		"replace": "substr(printed, 1, end - 1)",
+		"probe": "packages/ci/probes/lib-pattern.uc",
+		"expect": "corrected, an escaped pattern is still the same pattern"
+	},
+	{
+		"label": "a real validator back on the built-in match, with the module it should ask still right - reds lib-pattern",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/uci_values.uc",
+		"find": "import { matchText as match, splitText as split } from 'bm.lib.pattern';\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/lib-pattern.uc",
+		"expect": "the validator reads its pattern through bm.lib.pattern"
+	},
+	{
+		"label": "check-layering refuses a shipped file that hands a pattern to the built-in",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc",
+		"find": "import { matchText as match, replaceText as replace } from 'bm.lib.pattern';\n\n",
+		"replace": "",
+		"probe": "scripts/check-layering.mjs",
+		"expect": "hands a pattern to the built-in match, which reads it line by line on one of the two ucode builds a router can carry"
+	}
+]

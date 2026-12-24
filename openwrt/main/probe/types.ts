@@ -1,14 +1,15 @@
 /**
- * What the module knows about a connected machine, and the raw answers it is
- * derived from.
+ * What the module knows about a connected machine, and the vocabulary the
+ * verdict is built from.
  *
- * `ProbeFacts` and `OpenWrtCapabilities` are deliberately two types rather than
- * one. Facts are what the router said; capabilities are the judgement made
- * about it. Keeping the judgement a pure function of the facts (`buildReadiness`
- * in `readiness.ts`) is what makes every branch of the verdict - including the
- * ones only a broken router reaches - testable without a router.
+ * `BootstrapFacts` (`bootstrap.ts`) and `AgentReplies.ReadinessReply` (the
+ * router's own answer) are the two shapes of raw answer that exist since T83;
+ * `OpenWrtCapabilities` is the judgement made about either one. Keeping that
+ * judgement a pure function of its argument (`bootstrapReadiness` and
+ * `capabilitiesFromAgent` in `readiness.ts`) is what makes every branch of the
+ * verdict - including the ones only a broken router reaches - testable without
+ * a router.
  */
-import { DEFAULT_RULES } from '../config'
 import type { PackageGroupKey } from '../packages'
 
 /** The vocabulary the `statusCards` block tints its rows and chips with. */
@@ -25,13 +26,30 @@ export type ReadinessStatus = 'ok' | 'warn' | 'bad' | 'unknown'
 export type ServiceState = 'running' | 'stopped' | 'unknown'
 
 /**
- * An `ip rule` sitting below the preference this module starts writing at.
+ * An `ip rule` read before every rule this module writes, which could take
+ * traffic from an address it has placed.
  *
- * The lowest preference wins, so one of these silently outranks every rule the
- * binding engine installs - and the fast sweep cannot see it, because it filters
- * `ip rule show` down to the managed window on the router before sending
- * anything back. That is the whole failure mode: green everywhere, packets
- * leaving by another WAN.
+ * Both halves of that matter. The lowest preference wins, so one of these
+ * silently outranks every rule the binding engine installs - and the fast sweep
+ * cannot see it, because it filters `ip rule show` down to the managed window
+ * on the router before sending anything back. That is the whole failure mode:
+ * green everywhere, packets leaving by another WAN.
+ *
+ * But a low preference alone does not earn the accusation. netifd writes three
+ * rules per interface carrying `option ip4table` - which this module's own
+ * daemon puts there - and every one of them selects that interface's own
+ * address, so none can ever match a LAN client. Counting those reported
+ * thirty-four competitors on a router with thirty-four working WANs. So the
+ * selector is asked what it covers - bm-wanbind classifies every rule on the
+ * router before this module ever sees the count.
+ *
+ * The shell's own reading by shape, for the router with nothing to ask, went
+ * at T83 with the road that ran it: every router this module still manages
+ * answers `bm.agent readiness` for itself, so `OpenWrtCapabilities.foreignRules`
+ * is an empty array on both live roads today and this type exists for its
+ * shape rather than for anything populated in it - `bm.wanbind rules` is
+ * where the text of a competing rule still lives, on the Monitor page rather
+ * than on this one.
  */
 export interface ForeignRule {
   pref: number
@@ -47,13 +65,30 @@ export interface ForeignRule {
  * the other way round - the import has to point one way or the folders cannot
  * be split at all.
  *
- * An agent outside this range is never an error. Older means the module drives
- * what it can and does the rest over SSH; newer means the agent is from a
- * release this module has not met, and falling back is the only honest answer -
- * an app from last month must not stop a router from working because somebody
- * updated its packages.
+ * Below `min` is a refusal: this module manages nothing over a second
+ * transport any more, so an agent whose contract it cannot drive is a router
+ * it cannot manage, full stop (`MIN_AGENT_RELEASE` below is the same floor
+ * stated as a release rather than as a contract number, and is the one that
+ * actually stops most pre-3.7.0 routers - every agent below it also answers
+ * below `min`). Above `max` is not a refusal: the agent is from a release this
+ * module has not met, and driving what it recognises while leaving the rest
+ * alone is the only honest answer - an app from last month must not stop a
+ * router from working because somebody updated its packages. See `judgeAgent`
+ * in `readiness.ts` for both branches.
  */
-export const AGENT_API = { min: 1, max: 3 } as const
+export const AGENT_API = { min: 3, max: 4 } as const
+
+/**
+ * The oldest router packages release module 3.7.0 manages (R17), re-exported
+ * here because this is where every probe reader looks for it.
+ *
+ * It is DEFINED one layer down, in `agent/release.ts`, with the reasoning:
+ * `agent/install.ts` asks the same question about the set this build pins,
+ * and `agent/` may not import from `probe/` (T85, `openwrt/README.md#Code
+ * map`). `releaseAtLeast` moved with it, for the same reason and because
+ * `agent/tune.ts` held a second copy of the same loop.
+ */
+export { MIN_AGENT_RELEASE } from '../agent'
 
 /** Which agent calls exist, by the version that introduced them. */
 export const AGENT_API_GUARD = 2
@@ -95,7 +130,33 @@ export interface AgentFacts {
    * longer drives, and the difference is the descriptor's own `apiVersion`.
    */
   features: AgentFeatureInfo[]
+  /**
+   * The verbs the agent publishes, or empty.
+   *
+   * `bm.agent info` gained `methods` at 2.6.0 and it is the honest gate for a
+   * verb that arrived without moving `apiVersion` - which is most of them,
+   * because the policy is that a new key or a new method bumps `contractRev`
+   * and leaves `apiVersion` alone. `dashboard`, `devices` and `interfaces` are
+   * exactly that case: the contract records them at apiVersion 3, and so is
+   * every 2.5.0 agent, which has none of the three. A version number cannot
+   * tell those two routers apart and this list can.
+   *
+   * Empty on every agent older than 2.6.0, which is the same answer as "does
+   * not have it" for every caller that reads this.
+   */
+  methods: string[]
   guard: AgentGuard | null
+  /**
+   * This router's own clock, read off `bm.agent info`'s `started`/`uptime` at
+   * the moment the opening round trip answered - `routerSec = started +
+   * uptime`, `at = Date.now()` on this side. Optional so the dozens of
+   * capability literals across the tests stay valid; absent reads as null, the
+   * same as a stopped service whose `bmctl info --json` carries no `started`
+   * at all. B2's model half seeds `runtime.routerClock` from it, so a lease
+   * expiry the router reports against its own uptime lands on this module's
+   * clock instead of drifting by however long the two have been apart.
+   */
+  clock?: { routerSec: number; at: number } | null
 }
 
 /**
@@ -103,12 +164,20 @@ export interface AgentFacts {
  * which of its calls exist.
  */
 export interface AgentCapability extends AgentFacts {
-  /** The module talks to it. False means every path falls back to SSH. */
+  /** Ordinary management is allowed. An in-flight rollback may still finish its own poll/confirm. */
   usable: boolean
   /** Why the module is not using it, in a sentence. Null when it is. */
   problem: string | null
   canGuard: boolean
   canUpdate: boolean
+  /**
+   * Something worth saying even though the agent IS being driven - today only
+   * an `apiVersion` newer than `AGENT_API.max`: everything this module
+   * recognises is still applied, and this is the sentence a surface shows
+   * about the rest. Optional so the many capability literals across the tests
+   * that never set it stay valid; absent means there is nothing to say.
+   */
+  warning?: string
 }
 
 /**
@@ -189,8 +258,13 @@ export interface OpenWrtCapabilities {
    * BusyBox's applet lists rules perfectly well and then refuses the tables.
    */
   hasIpRule: boolean
-  /** Where `ip` resolves, and whether an unused iproute2 sits beside it. */
-  ip: ProbeFacts['ip']
+  /**
+   * Where `ip` resolves, and whether an unused iproute2 sits beside it -
+   * always the empty/false shape now. The shell road that could read either
+   * one is gone (R21); the router's own verdict answers `policyRouting` as a
+   * kernel capability instead, which is what `hasIpRule` above carries.
+   */
+  ip: { path: string; real: string; fullPresent: boolean; fullWorks: boolean }
   /**
    * The three things a binary in PATH says nothing about. An installed dnsmasq
    * with a stopped service is the case that used to read as `hasDnsmasq: true`
@@ -203,6 +277,29 @@ export interface OpenWrtCapabilities {
   foreignRuleCount: number
   /** Whether the competing-rule scan ran at all, as opposed to finding none. */
   foreignRulesRead: boolean
+  /**
+   * How that count was arrived at, because it changes what it can be trusted
+   * about. `daemon` is bm-wanbind's own classification of every rule on the
+   * router, read through `bm.agent readiness` - it holds the sections, the
+   * bands and netifd's dump, so it knows whose each rule is. Empty when nobody
+   * looked: no agent, or a router stuck on the bootstrap-only road. The
+   * shell's own reading by shape (`shell`) went with `probe/conflict.ts` at
+   * T83 - every router this module still manages answers `bm.agent readiness`
+   * for itself.
+   */
+  foreignRulesSource: 'daemon' | ''
+  /**
+   * The preference below which that count was taken.
+   *
+   * Not the same number on the two halves. The shell counts below
+   * `rulePrefBase` with the one-to-one and LAN-local bands cut out of it, so the
+   * ceiling it reports is `rulePrefBase` itself; the daemon counts below its
+   * one-to-one band base (`direct_pref_base`, 19000 by default), which is lower.
+   * That is not the daemon's lowest band - the LAN-local escapes sit below it
+   * and are left out by ownership rather than by the ceiling. A verdict has to
+   * name the number that was used rather than assume the two agree.
+   */
+  foreignRulesBelow: number
   /** mwan3 on this router. It writes rules far below anything managed here. */
   mwan3: { config: boolean; running: boolean }
   /** What "below the managed window" meant when this verdict was reached. */
@@ -256,75 +353,6 @@ export interface OpenWrtCapabilities {
   canInstall: boolean
 }
 
-/** The raw answers one probe produced, before any judgement is made about them. */
-export interface ProbeFacts {
-  connected: boolean
-  probed: boolean
-  isOpenwrt: boolean
-  release: string
-  board: string
-  tools: readonly string[]
-  ppp: { plugin: boolean; kmod: boolean; macvlan?: boolean }
-  /**
-   * Both databases, although only apk is supported: `opkg` present and `apk`
-   * absent is a router this module can name the release of and explain itself
-   * to, rather than one it reports as having no package manager at all.
-   */
-  pkgDb: { opkg: boolean; apk: boolean }
-  /** -1 when unknown. */
-  uid: number
-  /** -1 when unknown. */
-  overlayFreeKb: number
-  hasIpRule: boolean
-  /**
-   * Where `ip` actually resolves on this router, and whether a working
-   * iproute2 is sitting beside it unused.
-   *
-   * `hasIpRule` on its own cannot tell three very different routers apart: one
-   * that never had iproute2, one that has it at `/usr/libexec/ip-full` while
-   * `/sbin/ip` is still the BusyBox symlink (an install that ran and did not
-   * switch the alternative), and one whose kernel has no policy routing at all,
-   * where no package will ever help. All three used to end at the same
-   * sentence and the same offer to install `ip-full` again.
-   *
-   * Every string is `''` and every flag `false` when the router was not asked
-   * or could not answer - "not known" has to stay distinguishable from "no".
-   */
-  ip: {
-    /** What `command -v ip` printed, e.g. `/sbin/ip`. */
-    path: string
-    /** What that resolves to, e.g. `/bin/busybox` or `/usr/libexec/ip-full`. */
-    real: string
-    /** `/usr/libexec/ip-full` exists and is executable. */
-    fullPresent: boolean
-    /** ...and answers a numeric routing table when called directly. */
-    fullWorks: boolean
-  }
-  services: { dnsmasq: ServiceState; netifd: ServiceState; fw4: ServiceState }
-  /** Already filtered to below `rulePrefBase` and capped by the router. */
-  foreignRules: readonly ForeignRule[]
-  /** What the router counted before the cap was applied. */
-  foreignRuleCount: number
-  /**
-   * Whether the scan ran at all, as opposed to finding nothing. Its own fact
-   * rather than something read off `hasIpRule`: that now means numeric routing
-   * tables, which BusyBox's `ip` refuses while still listing rules fine.
-   */
-  foreignRulesRead: boolean
-  mwan3: { config: boolean; running: boolean }
-  /** Exactly what the agent answered, before any judgement about it. */
-  agent: AgentFacts
-  /**
-   * The preference this module starts writing assignment rules at, carried in
-   * as a fact so the verdict can name it without reading the configuration.
-   * That is what keeps `buildReadiness` a pure function of its argument, which
-   * is the only reason every branch of it is reachable from a test.
-   */
-  rulePrefBase: number
-  /** Why nothing usable came back. Only ever read when `probed` is false. */
-  transportError: string
-}
-
 /** One entry of `/usr/share/bm/features/`, as the agent relays it. */
 export interface AgentFeatureInfo {
   name: string
@@ -361,6 +389,17 @@ export const PPPOE_POOL_API = 2
 /** The contract version that added `carrier_mode` (vlan | direct). */
 export const PPPOE_DIRECT_API = 3
 
+/**
+ * The contract version whose `pool_set` takes `force`.
+ *
+ * ucode's `publish` refuses any named argument a method's template does not
+ * declare, and answers UBUS_STATUS_INVALID_ARGUMENT - so sending `force` to an
+ * older pool daemon does not degrade, it fails the whole call. This project
+ * found that on a real router once already; the number exists so nothing has to
+ * find it again.
+ */
+export const PPPOE_FORCE_API = 5
+
 export function hasPoolDaemon(agent: AgentCapability): boolean {
   return (
     agent.usable &&
@@ -380,31 +419,8 @@ export function emptyAgentFacts(): AgentFacts {
     dataSchema: null,
     provides: [],
     features: [],
-    guard: null
-  }
-}
-
-export function emptyFacts(): ProbeFacts {
-  return {
-    connected: false,
-    probed: false,
-    isOpenwrt: false,
-    release: '',
-    board: '',
-    tools: [],
-    ppp: { plugin: false, kmod: false, macvlan: false },
-    pkgDb: { opkg: false, apk: false },
-    uid: -1,
-    overlayFreeKb: -1,
-    hasIpRule: false,
-    ip: { path: '', real: '', fullPresent: false, fullWorks: false },
-    services: { dnsmasq: 'unknown', netifd: 'unknown', fw4: 'unknown' },
-    foreignRules: [],
-    foreignRuleCount: 0,
-    foreignRulesRead: false,
-    mwan3: { config: false, running: false },
-    agent: emptyAgentFacts(),
-    rulePrefBase: DEFAULT_RULES.rulePrefBase,
-    transportError: ''
+    methods: [],
+    guard: null,
+    clock: null
   }
 }

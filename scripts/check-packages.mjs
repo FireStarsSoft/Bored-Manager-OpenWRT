@@ -53,6 +53,65 @@ const names = readdirSync(PACKAGES)
 if (!names.length) failures.push('packages/: no package folder has a Makefile')
 
 /**
+ * A Makefile line whose first non-blank character is `#` is prose, not a
+ * recipe - and this tree's install blocks carry more comment than command
+ * (`packages/bm-agent/Makefile`'s own `/install` rule is half explanatory
+ * comment). A comment that names a `./files/...` path for a human reader -
+ * "see ./files/usr/share/bm/contract/..." - must not read as an install spec
+ * to either scanner below, in either direction: it would let the reverse gate
+ * wave through a file nothing installs, and it would let the forward gate
+ * demand a file exist that no recipe line actually copies. Blanking the line
+ * (not deleting it) keeps every other match's offset, and therefore line
+ * number, unchanged.
+ */
+function stripMakefileComments(text) {
+  return text
+    .split('\n')
+    .map((line) => (/^\s*#/.test(line) ? '' : line))
+    .join('\n')
+}
+
+/**
+ * The recipe lines that actually run, and nothing else: the body of a
+ * `define Package/<name>/install ... endef` and of the `define Build/* ...
+ * endef` rules, with every other line blanked so offsets and therefore line
+ * numbers stay put.
+ *
+ * The comment rule above was the right idea applied to half the hazard. A
+ * `define Package/<name>/description ... endef` block carries no `#` on any
+ * line and is still prose - and the reverse install gate reads its operands
+ * as install specs. That was proven: with an uninstalled `ctl/bind.uc` in the
+ * tree the gate said `no "./files/..." operand ... installs it`, and adding
+ * one sentence to the description block - "./files/usr/share/ucode/bm/wanbind/
+ * ctl/bind.uc holds the controller." - turned the run green while apk still
+ * copied nothing. `postinst`/`prerm`/`postrm` are excluded for the same
+ * reason from the other direction: they run on the router, where `./files`
+ * does not exist, so a path named in one installs nothing either.
+ *
+ * `$(wildcard ...)` inside one of these blocks is still read - see
+ * `wildcardGuardedSpecs` - but only from inside one now.
+ */
+function installRecipeText(makefile) {
+  const lines = stripMakefileComments(makefile).split('\n')
+  const out = new Array(lines.length).fill('')
+  let inRecipe = false
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
+    const define = /^define\s+(\S+)/.exec(line)
+    if (define) {
+      inRecipe = /^Package\/[^/]+\/install$/.test(define[1]) || /^Build\//.test(define[1])
+      continue
+    }
+    if (/^endef\b/.test(line)) {
+      inRecipe = false
+      continue
+    }
+    if (inRecipe) out[i] = line
+  }
+  return out.join('\n')
+}
+
+/**
  * The files a Makefile's install rules copy, as repo-relative paths.
  *
  * Only `./files/...` operands are read: `$(1)/...` is the destination inside
@@ -66,11 +125,12 @@ if (!names.length) failures.push('packages/: no package folder has a Makefile')
  * that matches nothing into a literal argument.
  */
 function installedSources(makefile, dir) {
+  const code = installRecipeText(makefile)
   const guarded = new Set(
-    [...makefile.matchAll(/\$\(wildcard\s+(\.\/files\/[^\s)]+)\)/g)].map((match) => match[1])
+    [...code.matchAll(/\$\(wildcard\s+(\.\/files\/[^\s)]+)\)/g)].map((match) => match[1])
   )
   const out = []
-  for (const match of makefile.matchAll(/\.\/files\/[^\s)$\\]+/g)) {
+  for (const match of code.matchAll(/\.\/files\/[^\s)$\\]+/g)) {
     const spec = match[0]
     if (guarded.has(spec)) continue
     out.push({ spec, path: join(dir, spec.slice(2)) })
@@ -113,7 +173,18 @@ for (const name of names) {
   // target. Everything here is ucode or plain JavaScript, so anything else is a
   // mistake. A LuCI app says it as LUCI_PKGARCH, which is the same statement in
   // luci.mk's vocabulary - it is what luci.mk puts into PKGARCH.
-  if (!/^\s*(?:LUCI_)?PKGARCH:=all\s*$/m.test(makefile)) {
+  const compiled = name === 'bm-native'
+  if (compiled) {
+    const code = stripMakefileComments(makefile)
+    if (/^\s*(?:LUCI_)?PKGARCH\s*[:?+]?=/m.test(code)) {
+      failures.push(`${rel(makefilePath)}: native must inherit the SDK target architecture`)
+    }
+    if (!code.includes('$(TARGET_CC)') || !code.includes('-fPIC -shared') ||
+        !code.includes('$(PKG_BUILD_DIR)/bmfast.so $(1)/usr/lib/ucode/bmfast.so') ||
+        !/DEPENDS:=.*\+libucode\b/.test(code)) {
+      failures.push(`${rel(makefilePath)}: native must compile a target shared object, depend on libucode and install bmfast.so`)
+    }
+  } else if (!/^\s*(?:LUCI_)?PKGARCH:=all\s*$/m.test(makefile)) {
     failures.push(
       `${rel(makefilePath)}: no PKGARCH:=all - nothing here is compiled, so one archive has to serve every target`
     )
@@ -122,7 +193,9 @@ for (const name of names) {
   // Taking back what it put on the router is the package's job, not the
   // module's: `apk del` at a router shell has to leave the same router behind
   // as pressing Uninstall in the app.
-  if (!makefile.includes(`define Package/${name}/prerm`)) {
+  // The native package owns only a shared object; apk unlinks it. Running
+  // processes keep their mapping until normal restart, then use ucode.
+  if (!compiled && !makefile.includes(`define Package/${name}/prerm`)) {
     failures.push(
       `${rel(makefilePath)}: no prerm - a package that cannot remove what it installed leaves the router half-configured with nothing to explain it`
     )
@@ -131,6 +204,124 @@ for (const name of names) {
   for (const { spec, path } of installedSources(makefile, dir)) {
     if (!matchesSomething(path)) {
       failures.push(`${rel(makefilePath)}: installs "${spec}", which matches no file in the tree`)
+    }
+  }
+}
+
+/**
+ * The reverse of the check above: every file under a package's `files/`
+ * copies onto a router *somehow*, or it should not be in the tree at all.
+ *
+ * The forward check two loops up asks "does this Makefile line match a real
+ * file" - it says nothing about a file nobody's Makefile line matches, which
+ * is the quieter way to ship a dead file: it builds, it packages, `apk`
+ * copies it nowhere, and a developer who added it believing an existing glob
+ * would pick it up only finds out when the router does not have it. T05
+ * writes this the same way the forward check reads: from the Makefile's own
+ * `./files/...` operands, `$(wildcard)`-guarded ones included this time -
+ * `installedSources()` above deliberately drops those from its own `out`,
+ * because the forward check's job is "does this spec match something" and a
+ * spec allowed to match nothing there still has to cover every file it does
+ * match here.
+ *
+ * README.md and .gitkeep describe sources or retain empty directories.
+ * They are not router artifacts and need no install recipe.
+ */
+const REVERSE_INSTALL_EXEMPT = new Set(['README.md', '.gitkeep'])
+
+/** The `./files/...` operands a `$(wildcard ...)` guards, as raw strings -
+ * the same regex `installedSources()` uses to compute the set it *excludes*,
+ * recomputed here because the reverse gate needs the opposite: a spec this
+ * guards still covers the files it matches, it is just not required to match
+ * anything (an empty `migrations/` on a schema-1 router, say). */
+function wildcardGuardedSpecs(makefile) {
+  return [...installRecipeText(makefile).matchAll(/\$\(wildcard\s+(\.\/files\/[^\s)]+)\)/g)].map(
+    (match) => match[1]
+  )
+}
+
+/** True when the literal file at `filePath` is one `spec` (a `./files/...`
+ * operand, at most one `*` and always in the final path segment - every
+ * install line in this tree is that shape) would copy onto the router.
+ *
+ * One more shape since T75: a DIRECTORY copy, `$(CP) ./files/www/bm/.
+ * $(1)/www/bm/` - bm-ui's built pages, whose asset names change with every
+ * build, so no per-file line could name them. An operand ending `/.` or `/`
+ * covers every file under that directory, at any depth, which is exactly what
+ * `cp -R dir/. dest/` copies. */
+function specCoversFile(spec, dir, filePath) {
+  if (spec.endsWith('/.') || spec.endsWith('/')) {
+    const specDir = join(dir, spec.slice(2).replace(/\/\.?$/, ''))
+    return filePath.startsWith(specDir + sep)
+  }
+  const specPath = join(dir, spec.slice(2))
+  if (!spec.includes('*')) return specPath === filePath
+  const specDir = dirname(specPath)
+  if (specDir !== dirname(filePath)) return false
+  const escaped = spec
+    .slice(spec.lastIndexOf('/') + 1)
+    .split('*')
+    .map((piece) => piece.replace(/[.+^${}()|[\]\\]/g, '\\$&'))
+    .join('[^/\\\\]*')
+  return new RegExp(`^${escaped}$`).test(filePath.slice(filePath.lastIndexOf(sep) + 1))
+}
+
+/** `include .../luci.mk` installs `root/` and `htdocs/` wholesale
+ * (`luci-src/luci.mk:219-228`) - neither directory needs a `./files/...`
+ * spec of its own. That rule has no `files/` branch at all, so a `files/`
+ * tree in a package that includes it is dead the moment it is added: no
+ * line in any Makefile this build system understands could ever copy it. */
+const includesLuciMk = (makefile) => /include\s+\S*luci\.mk\s*$/m.test(makefile)
+
+for (const name of names) {
+  const dir = join(PACKAGES, name)
+  const makefilePath = join(dir, 'Makefile')
+  const makefile = readFileSync(makefilePath, 'utf8')
+  const luciMk = includesLuciMk(makefile)
+
+  if (luciMk) {
+    // luci.mk's own install rule never reads `./files/...` - a files/ tree
+    // here would build, package, and ship nowhere.
+    const filesDir = join(dir, 'files')
+    if (existsSync(filesDir)) {
+      for (const file of walk(filesDir)) {
+        if (REVERSE_INSTALL_EXEMPT.has(file.slice(file.lastIndexOf(sep) + 1))) continue
+        failures.push(
+          `${rel(file)}: sits under files/ in a luci.mk package - luci.mk installs root/ and htdocs/ only (luci-src/luci.mk:219-228), so no Makefile line here could ever copy it to a router`
+        )
+      }
+    }
+    continue
+  }
+
+  // The reverse of luci.mk's own case: a package with no luci.mk has no rule
+  // that ships root/ wholesale, so a root/ tree here is just as dead as a
+  // files/ tree would be in a luci.mk package - nothing in this tree's
+  // Makefiles has ever written a `./root/...` install operand.
+  const rootDir = join(dir, 'root')
+  if (existsSync(rootDir)) {
+    for (const file of walk(rootDir)) {
+      if (REVERSE_INSTALL_EXEMPT.has(file.slice(file.lastIndexOf(sep) + 1))) continue
+      failures.push(
+        `${rel(file)}: sits under root/ in a package with no luci.mk - only a luci.mk package installs root/ wholesale, so no Makefile line here could ever copy it to a router`
+      )
+    }
+  }
+
+  const filesDir = join(dir, 'files')
+  if (!existsSync(filesDir)) continue
+
+  const specs = [
+    ...installedSources(makefile, dir).map(({ spec }) => spec),
+    ...wildcardGuardedSpecs(makefile)
+  ]
+
+  for (const file of walk(filesDir)) {
+    if (REVERSE_INSTALL_EXEMPT.has(file.slice(file.lastIndexOf(sep) + 1))) continue
+    if (!specs.some((spec) => specCoversFile(spec, dir, file))) {
+      failures.push(
+        `${rel(file)}: no "./files/..." operand in ${rel(makefilePath)} installs it - apk would never copy it to a router`
+      )
     }
   }
 }
@@ -207,42 +398,6 @@ for (const name of names) {
     }
     if (!Array.isArray(descriptor.provides) || !descriptor.provides.length) {
       failures.push(`${rel(file)}: declares no capability, so installing it would tell the module nothing`)
-    }
-  }
-}
-
-/**
- * A LuCI app's translations are versioned by the release, not by the clock.
- *
- * luci.mk builds one `luci-i18n-<basename>-<lang>` archive per directory under
- * po/, and versions them with PKG_PO_VERSION - which it derives from the last
- * commit that touched po/, or from file timestamps in a checkout with no git
- * history. Either way it is a number that changes on its own, and the release
- * manifest quotes one version per package. Pinning it to PKG_VERSION is what
- * lets `pack-bundle.mjs` say what is in the bundle.
- */
-for (const name of names) {
-  const dir = join(PACKAGES, name)
-  if (!existsSync(join(dir, 'po'))) continue
-
-  const makefile = readFileSync(join(dir, 'Makefile'), 'utf8')
-  if (!/^PKG_PO_VERSION:=\$\(PKG_VERSION\)\s*$/m.test(makefile)) {
-    failures.push(
-      `${rel(join(dir, 'Makefile'))}: ships po/ but does not set PKG_PO_VERSION:=$(PKG_VERSION) - luci.mk would version the translation archives from the clock`
-    )
-  }
-
-  // Every language has to be removable. The module takes a package off the
-  // router by name, so a language nobody named is a package `apk del` leaves
-  // behind - and it depends on the app, so the app cannot come off either.
-  const uninstall = readFileSync(join(ROOT, 'openwrt', 'main', 'agent', 'uninstall.ts'), 'utf8')
-  const basename = name.replace(/^luci-[a-z]+-/, '')
-  for (const lang of readdirSync(join(dir, 'po')).filter((one) => one !== 'templates')) {
-    const archive = `luci-i18n-${basename}-${lang.split('_')[0].toLowerCase()}`
-    if (!uninstall.includes(archive)) {
-      failures.push(
-        `openwrt/main/agent/uninstall.ts: does not name ${archive}, which ${name} builds from po/${lang} - it would be left on the router`
-      )
     }
   }
 }
@@ -337,10 +492,22 @@ for (const file of walk(PACKAGES)) {
  * an afternoon - ucode's lexer ends a number at the first non-digit, so that is
  * `120` followed by a label, and the whole module fails to compile.
  *
- * This is a word search, not a parser; `packages.yml` precompiles every file
- * with a real ucode and is the authority. What this buys is the answer arriving
- * on the machine the code was typed on, with the line in it, instead of in a CI
- * log twenty minutes later.
+ * This is a word search over CODE, not a parser; `packages.yml` precompiles
+ * every file with a real ucode and is the authority. What this buys is the
+ * answer arriving on the machine the code was typed on, with the line in it,
+ * instead of in a CI log twenty minutes later.
+ *
+ * "Over CODE" is the half that took five false refusals to learn (O67). The
+ * search used to run over the line with only its `//` comment removed, so
+ * `'x86_64'` (an OpenWrt architecture), `'/sys/class/net'` (a real path) and an
+ * English assertion label carrying the word `finally` - all of them DATA, none
+ * of them ucode - reddened files that compile and run, and each one left a
+ * workaround in the tree that lies about the router to keep this gate quiet.
+ * `codeOnly()` below blanks string literals along with the comment. The
+ * digit-separator rule asks the second half of the same question: it fires only
+ * when the word it matched inside BEGINS with a digit, because an integer never
+ * begins with a letter or an underscore - `120_000` is the trap, `UNSTAMPED_0_3`
+ * is a name.
  *
  * Each entry is checked against the pinned ucode: the keyword list in
  * `lexer.c` (no `throw`, `new`, `class`, `typeof`, `finally`, `var`, `do`) and
@@ -348,7 +515,8 @@ for (const file of walk(PACKAGES)) {
  * not methods, and there is no `JSON`, `Math`, `Object`, `Array` or `Date`).
  */
 const NOT_UCODE = [
-  [/[0-9]_[0-9]/, 'digit separators - ucode ends a number at the first non-digit, so 120_000 is 120 followed by a label'],
+  [/(^|[^A-Za-z0-9_])[0-9][A-Za-z0-9_]*_[0-9]/, 'digit separators - ucode ends a number at the first non-digit, so 120_000 is 120 followed by a label'],
+  [/<%/, 'template mode - every .uc in this tree is raw code (`check-ucode.sh` runs -R and the router starts agentd the same way), so `<%` is compiled as code, not read as a template opener'],
   [/\bthrow\b/, '`throw` - ucode raises with die()'],
   [/\bnew\s+[A-Z]/, '`new` - ucode has no constructors'],
   [/\bclass\b/, '`class` - ucode has no classes'],
@@ -393,12 +561,54 @@ for (const file of walk(PACKAGES).filter((one) => one.endsWith('.uc'))) {
   }
 }
 
+/**
+ * One line with its comment and its string literals blanked, so the word
+ * search above reads code and not prose or data.
+ *
+ * One left-to-right pass, because the two jobs are one job: a `//` inside a
+ * string does not open a comment (`'http://openwrt.org'`), and a quote inside a
+ * comment does not open a string (`// it's fine`). Whichever comes first wins,
+ * which is what the lexer does. Doing them as two regexes in sequence - the
+ * shape this replaced - gets both cases wrong.
+ *
+ * The three quote characters are the three `ucode-src/lexer.c:860-865` opens a string
+ * with - `'`, `"` and a backtick, the last of them a template literal
+ * (all three falling through to one `parse_string`). A backslash
+ * inside one escapes whatever follows it, the terminator included.
+ *
+ * WHAT IT CANNOT SEE - both are false NEGATIVES, a real error hidden rather
+ * than a good file refused, which is the direction this gate can afford:
+ *   - `${...}` inside a template literal is code, and this blanks it with the
+ *     rest of the string. No file under `packages/` has a template literal
+ *     today; every backtick in the tree is inside prose or inside a `'` string.
+ *   - a block comment opened AND closed inside one line. A continuation line is
+ *     blanked by the leading-asterisk strip below; the one-line form is not,
+ *     and never was.
+ */
+function codeOnly(line) {
+  let out = ''
+  let quote = null
+  for (let index = 0; index < line.length; index++) {
+    const ch = line[index]
+    if (quote) {
+      if (ch === '\\') index++
+      else if (ch === quote) { quote = null; out += ch }
+      continue
+    }
+    if (ch === '\'' || ch === '"' || ch === '`') { quote = ch; out += ch; continue }
+    if (ch === '/' && line[index + 1] === '/') break
+    out += ch
+  }
+  return out
+}
+
 for (const file of walk(PACKAGES)) {
   if (!file.endsWith('.uc')) continue
   const lines = readFileSync(file, 'utf8').split('\n')
   lines.forEach((line, index) => {
-    // Comments are prose about the router and say `new` and `do` all the time.
-    const code = line.replace(/\/\/.*$/, '').replace(/^\s*\*.*$/, '')
+    // Comments are prose about the router and say `new` and `do` all the time,
+    // and a string literal is data the router reads, not code it runs.
+    const code = codeOnly(line.replace(/^\s*\*.*$/, ''))
     for (const [pattern, why] of NOT_UCODE) {
       if (pattern.test(code)) failures.push(`${rel(file)}:${index + 1}: ${why}`)
     }
@@ -506,6 +716,13 @@ function regexLiterals(source) {
 
 for (const file of walk(PACKAGES).filter((one) => one.endsWith('.uc'))) {
   for (const one of regexLiterals(readFileSync(file, 'utf8'))) {
+    // musl's RE_DUP_MAX is 255. A larger bound passes glibc-based host
+    // probes but prevents the router from loading any importing module.
+    const outsideClasses = one.body.replace(/\\.|\[(?:\[:[a-z]+:\]|\\.|[^\]])*\]/g, '')
+    for (const bounds of outsideClasses.matchAll(/\{(\d+)(?:,(\d*))?\}/g)) {
+      if (Number(bounds[1]) > 255 || Number(bounds[2]) > 255)
+        failures.push(`${rel(file)}:${one.line}: regex repetition ${bounds[0]} exceeds musl RE_DUP_MAX=255; enforce longer limits outside the regex`)
+    }
     const hit = one.body.match(REGEX_ESCAPES)
     if (!hit) continue
 
@@ -682,6 +899,335 @@ for (const file of walk(PACKAGES).filter((one) => one.endsWith('.uc'))) {
 }
 
 /**
+ * Nothing is used above the line that declares it - continued past module
+ * scope, into every closure nested inside a function body.
+ *
+ * The rule above only ever looks at column 0, which is deliberate for module
+ * scope - nothing at module scope is ever indented in this tree - but it
+ * means two functions sharing one ENCLOSING function are invisible to it:
+ * `declaredAt` above never sees `\tlet tick = null;`, and `functions` above
+ * never sees `\ttick = function() { ... };`. ucode does not care that the
+ * unhoisted name and its user are one level deeper; the failure is the same
+ * one, at the same cost.
+ *
+ * `packages/bm-agent/.../runtime/rejoin.uc` shipped exactly this into 2.5.0:
+ * inside `start()`, `tick()`'s body called `onRemove`, and `onRemove` was, at
+ * the time, defined below `tick`'s own text - a clean compile, and "access to
+ * undeclared variable onRemove" on every single tick thereafter, swallowed by
+ * `bm.api.loop.rearming`'s own try/catch, so the timer re-armed itself
+ * forever and never subscribed to anything. The fix - read that file's own
+ * "DECLARED BARE, BEFORE ANY OF THE FOUR IS DEFINED" comment - declares
+ * `tick`, `arm`, `onRemove` and `onLost` with one bare `let` above all four
+ * bodies, so the order they are ASSIGNED in stops mattering; only that the
+ * bare `let` line comes first. That shape has to stay green here.
+ *
+ * The rule is the same rule, applied once per enclosing function instead of
+ * once for the whole module: within the block that encloses it, a
+ * `function x` / `const x` / `let x` at line N makes `x` usable from line N
+ * down - in that block, and in every block nested inside it - never before.
+ * A name from an ENCLOSING function is already usable throughout everything
+ * nested inside it, because by the time any closure that function hands out
+ * is first CALLED, that function's own body - every line of it - has already
+ * finished running; that is `rejoin.uc`'s own fixed shape, one function up.
+ *
+ * Every function is found the same way regardless of depth or indentation -
+ * `function name(` or `name = function(`, `const`/`let` optional in front of
+ * the second form - and given an ENCLOSING function by brace-balanced
+ * containment: the tightest other function whose body spans its own start
+ * line. A name is only ever checked against the siblings declared directly
+ * in ITS OWN enclosing function; a name that came from further up was already
+ * proven safe when THAT function's own pass ran, and a module-scope name is
+ * the rule above's job, not this one's.
+ *
+ * A function's own body is not one thing, and two different checks run over
+ * it for that reason. Everything the check above compares is a DEFERRED
+ * closure - `fn.name = function() {...}` runs once, when fn is DEFINED, and
+ * is not CALLED until later, so every name its body reads is resolved once,
+ * against whatever fn's own enclosing scope had declared by fn's own start
+ * line, regardless of where inside fn the read actually sits. fn's OWN
+ * statements are the opposite: written directly in its body, not inside one
+ * of fn's own nested functions, they are not deferred at all - they run in
+ * the order they are written the moment fn ITSELF is called. A name fn
+ * declares for its own use has to be checked against them the way the
+ * module-scope rule above checks top-level code: line by line, not
+ * function-by-function - `arm(); let arm = function() {};` fails on the very
+ * first line, even though both live inside the one function `start()`, which
+ * is the same "callee above caller" mistake as the cycle above, one scope
+ * further out than either that check or the module rule reaches. Every
+ * nested function's own span is blanked out of the enclosing function's text
+ * before this second pass runs, so a name read inside one of fn's OWN nested
+ * functions is judged once, by the check above, and is never read again here.
+ *
+ * WHAT IT CANNOT SEE:
+ *   - a name declared for the first time inside an anonymous callback -
+ *     `caller(..., function(answer) { let seen = ...; })` - which is never a
+ *     function this rule can put a name to. Its body is still read by both
+ *     checks above: it is part of whichever NAMED function's text contains
+ *     it, so a sibling it reads that is declared later in that same function
+ *     is still caught there, and so is a read of one of that function's own
+ *     later declarations. But a name the callback itself introduces is
+ *     folded into the nearest NAMED enclosing function's own declarations,
+ *     one scope wider than ucode actually allows it - so a sibling, or that
+ *     enclosing function's own later code, that should not be able to see
+ *     it, and is not, is not flagged for that either.
+ *   - a name declared inside an `if`/`for`/`while`/`switch` body rather than
+ *     directly in a function's own body is not invisible - containment folds
+ *     it into the nearest enclosing FUNCTION exactly like the callback case
+ *     above, so it IS offered to that function's siblings and checked
+ *     against its own later code, from that line on. What this rule cannot
+ *     do is take availability back at the block's own closing brace: it
+ *     models the forward-declare hazard it exists for, not real block scope,
+ *     so it cannot catch a read of such a name from OUTSIDE the block it was
+ *     actually written in, if ucode itself would refuse that read.
+ *   - a function built across more than one statement, or handed a second
+ *     closure later in the same scope - only a line matching `name =
+ *     function(` (bare, or with a leading `const`/`let`) or `function
+ *     name(` is read as that function's one true declaration.
+ *   - shadowing means something different in each of the two checks, and
+ *     only the first is `bound` below: a nested function's WHOLE body may
+ *     still declare its own `let`/`const`/`for` of the same spelling as an
+ *     outer sibling and be judged safe for it, unchanged from before. A
+ *     function's OWN statements cannot use that same exclusion - a bare
+ *     `let`/`const` match there would exclude every one of that function's
+ *     own children from ever being checked, since that plain declaration IS
+ *     the thing under test - so only a PARAMETER or a `for`-loop variable
+ *     can shadow one of a function's own declarations for its own-body pass.
+ *   - a name whose own declaring line also reads it - a self-referential
+ *     `let x = x + 1;` - reads as already available rather than not yet: the
+ *     comparison is a strict "before", so a declaration is never counted as
+ *     a use that comes before itself.
+ *   - blanking a nested function's span erases its WHOLE lines, so a
+ *     statement of the enclosing function's own that happened to share a
+ *     line with a child's opening or closing brace would be erased with it
+ *     and never checked. True only if two statements ever share one line,
+ *     which nothing in this tree does today.
+ */
+function findBodyEnd(lines, startIndex) {
+  let depth = 0
+  let opened = false
+  let end = startIndex
+  for (; end < lines.length; end++) {
+    if (lines[end].includes('{')) opened = true
+    depth += (lines[end].match(/\{/g) ?? []).length - (lines[end].match(/\}/g) ?? []).length
+    if (opened && depth === 0) break
+  }
+  return end
+}
+
+const NAMED_FUNCTION = /^\s*(?:export\s+)?function\s+([A-Za-z_$][\w$]*)\s*\(/
+const ASSIGNED_FUNCTION = /^\s*(?:export\s+)?(?:(?:const|let)\s+)?([A-Za-z_$][\w$]*)\s*=\s*function\s*\(/
+const NESTED_DECLARATION = /^\s*(?:export\s+)?(?:function|const|let)\s+([A-Za-z_$][\w$]*)/
+
+for (const file of walk(PACKAGES).filter((one) => one.endsWith('.uc'))) {
+  const lines = blankNonCode(readFileSync(file, 'utf8')).split('\n')
+
+  /** Every function in the file, however deep, in source order. */
+  const allFunctions = []
+  lines.forEach((line, index) => {
+    const match = line.match(NAMED_FUNCTION) || line.match(ASSIGNED_FUNCTION)
+    if (!match) return
+    const endIndex = findBodyEnd(lines, index)
+    allFunctions.push({ name: match[1], start: index + 1, end: endIndex + 1, startIndex: index, endIndex })
+  })
+
+  /** The tightest function OTHER than `self` whose body spans `line`. */
+  const enclosing = (line, self) => {
+    let best = null
+    for (const fn of allFunctions) {
+      if (fn === self) continue
+      if (fn.start < line && line <= fn.end && (!best || fn.start > best.start)) best = fn
+    }
+    return best
+  }
+
+  for (const fn of allFunctions) fn.parent = enclosing(fn.start, fn)
+
+  /** Every nested function's own siblings: name -> the line it is declared on. */
+  const siblingsOf = new Map()
+  lines.forEach((line, index) => {
+    const declaration = line.match(NESTED_DECLARATION)
+    if (!declaration) return
+    const scope = enclosing(index + 1, null)
+    if (!scope) return // module scope - the rule above already covers this
+    if (!siblingsOf.has(scope)) siblingsOf.set(scope, new Map())
+    if (!siblingsOf.get(scope).has(declaration[1])) siblingsOf.get(scope).set(declaration[1], index + 1)
+  })
+
+  for (const fn of allFunctions) {
+    const body = lines.slice(fn.startIndex, fn.endIndex + 1).join('\n')
+
+    // Parameters and locals shadow a same-spelled sibling, so they are not it.
+    const bound = new Set()
+    const signature = body.match(/^[^(]*\(([^)]*)\)/)
+    if (signature) {
+      for (const piece of signature[1].split(',')) {
+        const name = piece.trim().split(/[=\s]/)[0]
+        if (name) bound.add(name)
+      }
+    }
+    for (const match of body.matchAll(/\b(?:let|const|for)\s*\(?\s*(?:let\s+)?([A-Za-z_$][\w$]*)/g)) {
+      bound.add(match[1])
+    }
+
+    // fn is itself a deferred closure: everything in its body, at any depth,
+    // answers to the ONE line fn was declared on - so a sibling from fn's own
+    // enclosing function is checked once, against that one line.
+    const siblings = fn.parent && siblingsOf.get(fn.parent)
+    if (siblings) {
+      for (const [name, at] of siblings) {
+        if (at <= fn.start || bound.has(name) || name === fn.name) continue
+
+        const uses = new RegExp(`(^|[^.\\w$])${name}\\b(\\s*:)?`, 'g')
+        let match
+        while ((match = uses.exec(body)) !== null) {
+          if (match[2]) continue // `name:` is an object key
+          const offset = match.index + match[1].length
+          const at1 = fn.start + body.slice(0, offset).split('\n').length - 1
+          failures.push(
+            `${rel(file)}:${at1}: ${fn.name}() uses "${name}", which is not declared until line ${at} - ucode does not hoist, so this raises the first time the line runs`
+          )
+          break
+        }
+      }
+    }
+
+    // fn's OWN statements are not deferred - they run in the order they are
+    // written the moment fn is called, so a name fn declares for ITSELF is
+    // only checked against the exact line that reads it, not against fn's
+    // start: `arm(); let arm = function() {};` fails on the first line even
+    // though the whole thing is one function - the same "callee above
+    // caller" mistake as the cycle above, one scope further out than either
+    // that check or the module rule above reach: `start()`'s own body, not a
+    // closure it hands out. Every nested function's own span is blanked
+    // first, so its uses of a nested function it declares are already
+    // covered above and must not be read twice here.
+    const ownDecls = siblingsOf.get(fn)
+    if (ownDecls) {
+      const ownLines = lines.slice(fn.startIndex, fn.endIndex + 1)
+      for (const child of allFunctions) {
+        if (child.parent !== fn) continue
+        for (let i = child.startIndex; i <= child.endIndex; i++) ownLines[i - fn.startIndex] = ''
+      }
+      const ownBody = ownLines.join('\n')
+
+      // Only a parameter or a for-loop variable can shadow one of fn's own
+      // declarations here - a bare `let`/`const` match cannot, because that
+      // is what `ownDecls` already is, and excluding it would exclude every
+      // single case this check exists to catch.
+      const ownBound = new Set()
+      const ownSignature = ownBody.match(/^[^(]*\(([^)]*)\)/)
+      if (ownSignature) {
+        for (const piece of ownSignature[1].split(',')) {
+          const name = piece.trim().split(/[=\s]/)[0]
+          if (name) ownBound.add(name)
+        }
+      }
+      for (const match of ownBody.matchAll(/\bfor\s*\(\s*(?:let\s+)?([A-Za-z_$][\w$]*)/g)) {
+        ownBound.add(match[1])
+      }
+
+      for (const [name, at] of ownDecls) {
+        if (ownBound.has(name) || name === fn.name) continue
+
+        const uses = new RegExp(`(^|[^.\\w$])${name}\\b(\\s*:)?`, 'g')
+        let match
+        while ((match = uses.exec(ownBody)) !== null) {
+          if (match[2]) continue // `name:` is an object key
+          const offset = match.index + match[1].length
+          const at1 = fn.start + ownBody.slice(0, offset).split('\n').length - 1
+          // Matches run left to right, so the first one found is the
+          // earliest in the file - if IT is not early enough to be a
+          // violation, none after it can be either.
+          if (at1 < at) {
+            failures.push(
+              `${rel(file)}:${at1}: ${fn.name}() uses "${name}", which is not declared until line ${at} - ucode does not hoist, so this raises the first time the line runs`
+            )
+          }
+          break
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Every name called as a function is one this file can actually reach.
+ *
+ * ucode resolves names at run time, so `flag('force')` in a file that has no
+ * `flag` compiles clean and raises `Reference error: access to undeclared
+ * variable flag` the first time that line runs - which for a CLI subcommand or
+ * a catch handler is long after release. Two of those shipped in one release:
+ * `flag(...)` in `bmpppoe set`, which broke the whole subcommand, and
+ * `debug(...)` in a catch block of a file importing only `err` and `notice`,
+ * which turned a degraded read into an aborted ubus handler. Both compiled.
+ *
+ * The allowed set is deliberately generous - every name bound anywhere in the
+ * file, plus ucode's own globals - because a gate with false positives is a
+ * gate somebody switches off, and the two real cases are names that appear
+ * nowhere in their file at all.
+ */
+const UCODE_GLOBALS = new Set([
+  // `keys(global)` on the pinned ucode.
+  'ARGV', 'Infinity', 'NaN', 'REQUIRE_SEARCH_PATH', 'arrtoip', 'assert', 'b64dec', 'b64enc',
+  'call', 'chr', 'clock', 'die', 'exists', 'exit', 'filter', 'gc', 'getenv', 'global',
+  'gmtime', 'hex', 'hexdec', 'hexenc', 'include', 'index', 'int', 'iptoarr', 'join', 'json',
+  'keys', 'lc', 'length', 'loadfile', 'loadstring', 'localtime', 'ltrim', 'map', 'match',
+  'max', 'min', 'modules', 'ord', 'pop', 'print', 'printf', 'proto', 'push', 'regexp',
+  'render', 'replace', 'require', 'reverse', 'rindex', 'rtrim', 'shift', 'signal', 'sleep',
+  'slice', 'sort', 'sourcepath', 'splice', 'split', 'sprintf', 'substr', 'system', 'time',
+  'timegm', 'timelocal', 'trace', 'trim', 'type', 'uc', 'uchr', 'uniq', 'unshift', 'values',
+  'warn', 'wildcard',
+  // Keywords a call-shaped pattern also matches.
+  'if', 'for', 'while', 'switch', 'catch', 'return', 'function', 'delete', 'in', 'typeof'
+])
+
+for (const file of walk(PACKAGES).filter((one) => one.endsWith('.uc'))) {
+  const code = blankNonCode(readFileSync(file, 'utf8'))
+  const known = new Set(UCODE_GLOBALS)
+
+  const bind = (pattern, group) => {
+    for (const found of code.matchAll(pattern)) known.add(found[group])
+  }
+
+  bind(/(?:^|[^.\w$])(?:function|let|const)\s+([A-Za-z_$][\w$]*)/g, 1)
+  bind(/import\s+\*\s+as\s+([A-Za-z_$][\w$]*)/g, 1)
+  bind(/([A-Za-z_$][\w$]*)\s*=\s*function/g, 1)
+  bind(/([A-Za-z_$][\w$]*)\s*:\s*function/g, 1)
+  bind(/\(?\s*([A-Za-z_$][\w$]*)\s*\)?\s*=>/g, 1)
+
+  // `s` rather than `m`: an import list of twenty names is written over twenty
+  // lines in this tree, and a pattern that stopped at the newline saw none of them.
+  for (const found of code.matchAll(/import\s+\{([^}]*)\}\s+from/gs)) {
+    for (const piece of found[1].split(',')) {
+      const name = piece.trim().split(/\s+as\s+/).pop().trim()
+      if (name) known.add(name)
+    }
+  }
+  // Every parameter list, including the arrow functions with more than one.
+  for (const found of code.matchAll(/\(([^()]*)\)\s*(?:=>|\{)/g)) {
+    for (const piece of found[1].split(',')) {
+      const name = piece.trim().split(/[=\s]/)[0]
+      if (name) known.add(name)
+    }
+  }
+
+  code.split('\n').forEach((line, index) => {
+    // A lookbehind, not a leading class. A class CONSUMES the character before
+    // the name, so the scan resumed on the call's own `(` and could not match a
+    // name starting right there - which is `if (helper(...))`, the tree's most
+    // common call shape. It hid 947 of 12645 call sites, `rangeCidrs` and
+    // `readState` among them: dropping either import passed this gate clean.
+    for (const found of line.matchAll(/(?<![.\w$'"`])([A-Za-z_$][\w$]*)\s*\(/g)) {
+      const name = found[1]
+      if (known.has(name)) continue
+      failures.push(
+        `${rel(file)}:${index + 1}: calls "${name}(", which this file neither declares nor imports - ucode resolves names at run time, so this raises only when the line runs`
+      )
+    }
+  })
+}
+
+/**
  * Every `import` resolves, names something the other file exports, and - for
  * ucode's own modules - is paid for in the Makefile.
  *
@@ -718,8 +1264,22 @@ const ucodeDirs = names
 for (const name of names) {
   const dir = join(PACKAGES, name)
   const makefile = readFileSync(join(dir, 'Makefile'), 'utf8')
+  // Only the DEPENDS assignment counts, not the whole file. Read over the
+  // Makefile's full text this once matched a module named in a COMMENT, so
+  // bm-agent's own paragraph explaining the rule satisfied the rule: the
+  // +ucode-mod-digest entry could be deleted from DEPENDS and this gate still
+  // printed ok. Found while re-proving T26's own 'proven by removing this
+  // line' claim, which did not reproduce. A gate a comment can satisfy is a
+  // gate that answers about the prose instead of about the build.
+  //
+  // Continuation lines belong to the assignment, so they are folded in; a
+  // Makefile with no DEPENDS at all yields the empty set, which fails every
+  // C-module import loudly rather than passing them all silently.
+  const assignments = [...makefile.matchAll(/^[ \t]*DEPENDS[ \t]*[:+?]?=((?:[^\n\\]*\\\r?\n)*[^\n]*)/gm)]
+    .map((match) => match[1])
+    .join(' ')
   const depends = new Set(
-    [...makefile.matchAll(/\+ucode-mod-([a-z0-9]+)/g)].map((match) => match[1])
+    [...assignments.matchAll(/\+ucode-mod-([a-z0-9]+)/g)].map((match) => match[1])
   )
 
   for (const file of walk(dir).filter((one) => one.endsWith('.uc'))) {
@@ -761,47 +1321,55 @@ for (const name of names) {
 }
 
 /**
- * The LuCI app's three files agree with each other and with the daemons.
+ * The LuCI app's files agree with each other.
  *
- * A LuCI view is loaded by a browser, from a router, by somebody who is
- * probably there because the app could not reach it - so the failures worth
- * catching here are the ones that are invisible until then. A menu entry
- * pointing at a view that does not exist is a blank page. A `require` naming a
- * class that is not there is a blank page. And an ACL granting a method the
- * daemon does not publish - or missing one a view calls - is a page that draws
- * and then refuses one button, with "Permission denied" in a console nobody has
- * open.
+ * Since 2.7.0 luci-app-bm is one menu entry and one view that links to the
+ * router UI at /bm/ (design §6b) - but a LuCI view is still loaded by a
+ * browser, from a router, by somebody who may be there because nothing else
+ * reached it, so the failures worth catching are the ones invisible until
+ * then. A menu entry pointing at a view that does not exist is a blank page. A
+ * `require` naming a class that is not there is a blank page. A menu entry
+ * that depends on an ACL group no package ships is an entry nobody ever sees.
+ * And an ACL missing a method a view calls is a page that draws and then
+ * refuses one button, with "Permission denied" in a console nobody has open.
  *
- * The published methods are read from the ucode itself, so this cannot drift:
- * renaming a ubus method fails the build in the ACL rather than at a click.
+ * Whether the ACL grants only methods a daemon actually publishes is
+ * scripts/check-contract.mjs's tie now (T04, check 2b): it reads the
+ * committed ACL directly and checks every grant's (object, method) against
+ * packages/contract/*.json's `access` field, in both directions - and,
+ * transitively through that file's check 2 (the same `export const methods
+ * = {` tables this file used to read through a `PUBLISHED` map, tied to the
+ * contract both ways), that reaches the daemon too. Strictly stronger than
+ * the one-directional, daemon-source-only check that map's one caller used
+ * to make here, not merely its replacement.
  */
 const LUCI_APPS = names.filter((name) => name.startsWith('luci-'))
+
+/** Every ACL group any package ships, and what each grants - a LuCI entry
+ * may depend on a group another package ships (luci-app-bm's on bm-ui's). */
+const ACL_GROUPS = new Map()
+for (const name of names) {
+  for (const prefix of ['files', 'root']) {
+    const aclDir = join(PACKAGES, name, prefix, 'usr', 'share', 'rpcd', 'acl.d')
+    if (!existsSync(aclDir)) continue
+    for (const entry of readdirSync(aclDir).filter((one) => one.endsWith('.json'))) {
+      let doc
+      try {
+        doc = JSON.parse(readFileSync(join(aclDir, entry), 'utf8'))
+      } catch {
+        failures.push(`${rel(join(aclDir, entry))}: is not valid JSON, so rpcd would skip every group in it`)
+        continue
+      }
+      for (const [group, grants] of Object.entries(doc)) ACL_GROUPS.set(group, grants)
+    }
+  }
+}
 
 /** What luci-base ships, as `require` names. Only what these views use. */
 const LUCI_BASE_CLASSES = new Set([
   'baseclass', 'dom', 'form', 'fs', 'network', 'poll', 'request',
   'rpc', 'ui', 'uci', 'validation', 'view'
 ])
-
-/** `export const methods = { name: method(...) }` in one daemon's service. */
-function publishedMethods(file) {
-  if (!existsSync(file)) return null
-  const source = readFileSync(file, 'utf8')
-  const block = source.slice(source.indexOf('export const methods = {'))
-  return new Set([...block.matchAll(/^\t([A-Za-z_][\w]*):\s*method\(/gm)].map((m) => m[1]))
-}
-
-const PUBLISHED = {
-  'bm.agent': publishedMethods(
-    join(PACKAGES, 'bm-agent', 'files/usr/share/ucode/bm/agent.uc'.split('/').join(sep))
-  ),
-  'bm.wanbind': publishedMethods(
-    join(PACKAGES, 'bm-wanbind', 'files/usr/share/ucode/bm/wanbind/service.uc'.split('/').join(sep))
-  ),
-  'bm.pppoe': publishedMethods(
-    join(PACKAGES, 'bm-pppoe-pool', 'files/usr/share/ucode/bm/pppoe/service.uc'.split('/').join(sep))
-  )
-}
 
 for (const name of LUCI_APPS) {
   const dir = join(PACKAGES, name)
@@ -836,21 +1404,25 @@ for (const name of LUCI_APPS) {
     }
   }
 
-  // 3. Every menu entry points at a view that exists, and declares the ACL.
+  // 3. Every menu entry points at a view that exists, and every ACL group an
+  //    entry depends on is shipped by some package - its own, or (since T75)
+  //    bm-ui's, which is the group the pages luci-app-bm opens need.
   const menu = join(dir, 'root', 'usr', 'share', 'luci', 'menu.d', `${name}.json`)
-  const acl = join(dir, 'root', 'usr', 'share', 'rpcd', 'acl.d', `${name}.json`)
 
   if (!existsSync(menu)) {
     failures.push(`${rel(dir)}: has no menu.d/${name}.json, so nothing would appear in LuCI`)
     continue
   }
-  if (!existsSync(acl)) {
-    failures.push(`${rel(dir)}: has no acl.d/${name}.json, so every call would be refused`)
-    continue
-  }
 
   const entries = JSON.parse(readFileSync(menu, 'utf8'))
+  const dependedOn = new Set()
   for (const [path, node] of Object.entries(entries)) {
+    for (const group of node.depends?.acl ?? []) {
+      dependedOn.add(group)
+      if (!ACL_GROUPS.has(group)) {
+        failures.push(`${rel(menu)}: "${path}" depends on the ACL group "${group}", which no package ships - LuCI would never show the entry`)
+      }
+    }
     if (node.action?.type !== 'view') continue
     const view = join(resources, 'view', ...node.action.path.split('/')) + '.js'
     if (!existsSync(view)) {
@@ -858,114 +1430,188 @@ for (const name of LUCI_APPS) {
     }
   }
 
-  // 4. The ACL names only methods the daemons publish, and every method the
-  //    views call is in it.
-  const grants = JSON.parse(readFileSync(acl, 'utf8'))[name] ?? {}
+  // 4. Every method a view calls is granted by a group its menu depends on
+  //    (below, by the `declare(` scan). Whether an ACL grants only methods a
+  //    daemon publishes is scripts/check-contract.mjs's tie (check 2b) - see
+  //    the comment above.
   const granted = new Map()
-  for (const side of ['read', 'write']) {
-    for (const [object, methods] of Object.entries(grants[side]?.ubus ?? {})) {
-      if (!granted.has(object)) granted.set(object, new Set())
-      for (const method of methods) granted.get(object).add(method)
-    }
-  }
-
-  for (const [object, methods] of granted) {
-    const published = PUBLISHED[object]
-    if (!published) continue
-    for (const method of methods) {
-      if (!published.has(method)) {
-        failures.push(
-          `${rel(acl)}: grants ${object} ${method}, which that daemon does not publish`
-        )
+  for (const group of dependedOn) {
+    const grants = ACL_GROUPS.get(group) ?? {}
+    for (const side of ['read', 'write']) {
+      for (const [object, methods] of Object.entries(grants[side]?.ubus ?? {})) {
+        if (!granted.has(object)) granted.set(object, new Set())
+        for (const method of methods) granted.get(object).add(method)
       }
     }
   }
 
-  // 5. The catalogue matches the source.
-  //
-  //    A string wrapped in `_()` that is not in the template is a string that
-  //    ships untranslated however complete the .po looks, and a msgid the
-  //    scanner no longer finds is one somebody is still maintaining a
-  //    translation for. Neither shows up anywhere else: `msgfmt --check` is
-  //    happy with both.
-  //
-  //    A leading or trailing space inside `_()` is called out on its own,
-  //    because it produces a msgid that differs from the one every other
-  //    catalogue has by an invisible character.
-  const pot = join(dir, 'po', 'templates', `${name.replace(/^luci-[a-z]+-/, '')}.pot`)
-
-  if (existsSync(pot)) {
-    const literals = new Map()
-
-    for (const file of scripts) {
-      const source = readFileSync(file, 'utf8')
-      for (const match of source.matchAll(/\b_\(\s*(['"])((?:\\.|(?!\1)[^\\])*)\1/g)) {
-        const raw = match[2]
-          .replace(/\\n/g, '\n')
-          .replace(/\\t/g, '\t')
-          .replace(/\\(['"\\])/g, '$1')
-
-        if (raw !== raw.trim()) {
-          failures.push(
-            `${rel(file)}: _('${raw}') has a space at one end, which makes a msgid nothing else matches`
-          )
-        }
-
-        const collapsed = raw.replace(/[\t\n]+/g, ' ').replace(/ {2,}/g, ' ').trim()
-        if (collapsed) literals.set(collapsed, rel(file))
-      }
-    }
-
-    const ids = new Set()
-    const potText = readFileSync(pot, 'utf8')
-
-    for (const block of potText.split(/\n\n+/)) {
-      const match = block.match(/^msgid ((?:"(?:[^"\\]|\\.)*"\s*)+)/m)
-      if (!match) continue
-      const joined = [...match[1].matchAll(/"((?:[^"\\]|\\.)*)"/g)]
-        .map((one) => one[1].replace(/\\n/g, '\n').replace(/\\(["\\])/g, '$1'))
-        .join('')
-      if (joined) ids.add(joined.replace(/[\t\n]+/g, ' ').replace(/ {2,}/g, ' ').trim())
-    }
-
-    for (const [text, where] of literals) {
-      if (!ids.has(text)) {
-        failures.push(
-          `${rel(pot)}: does not carry "${text.slice(0, 60)}" from ${where} - re-run i18n-scan.pl`
-        )
-      }
-    }
-
-    for (const lang of existsSync(join(dir, 'po')) ? readdirSync(join(dir, 'po')) : []) {
-      if (lang === 'templates') continue
-      const po = join(dir, 'po', lang, `${name.replace(/^luci-[a-z]+-/, '')}.po`)
-      if (!existsSync(po)) continue
-
-      const text = readFileSync(po, 'utf8')
-      let empty = 0
-
-      for (const block of text.split(/\n\n+/)) {
-        if (!/^msgid "/m.test(block)) continue
-        if (/^msgid ""\s*$/m.test(block) && /Project-Id-Version/.test(block)) continue
-        if (/^msgstr ""\s*$/m.test(block) && !/^msgstr ""\n"/m.test(block)) empty += 1
-      }
-
-      if (empty > 0) {
-        console.warn(`warn  ${rel(po)}: ${empty} string(s) with no translation`)
-      }
-    }
-  }
-
+  // Two `declare(` styles read here, not one: the named constants the 2.5.0
+  // client used (`declare(AGENT, 'stats')`), and a quoted object name written
+  // straight into the call (`declare('bm.agent', 'info')`), which is how the
+  // generated LuCI client spelled it at T74. The views that used either
+  // retired at T75; the scan stays so a LuCI view that ever calls a method
+  // again is held to the ACL it depends on.
+  const DECLARE_CONST = { AGENT: 'bm.agent', WANBIND: 'bm.wanbind', PPPOE: 'bm.pppoe' }
   for (const file of scripts) {
     const source = readFileSync(file, 'utf8')
-    for (const match of source.matchAll(/declare\((AGENT|WANBIND|PPPOE),\s*'([\w]+)'/g)) {
-      const object = { AGENT: 'bm.agent', WANBIND: 'bm.wanbind', PPPOE: 'bm.pppoe' }[match[1]]
-      if (!granted.get(object)?.has(match[2])) {
+    for (const match of source.matchAll(/declare\(\s*(?:(AGENT|WANBIND|PPPOE)|'([\w.]+)')\s*,\s*'([\w]+)'/g)) {
+      const object = match[1] ? DECLARE_CONST[match[1]] : match[2]
+      const methodName = match[3]
+      if (!granted.get(object)?.has(methodName)) {
         failures.push(
-          `${rel(file)}: calls ${object} ${match[2]}, which ${name}'s ACL does not grant`
+          `${rel(file)}: calls ${object} ${methodName}, which no ACL group ${name}'s menu depends on grants`
         )
       }
     }
+  }
+}
+
+// Both checks below are appended here, after every other check in the file,
+// so that no `scripts/check-packages.mjs:N` line citation elsewhere in the
+// tree (`bm/version.uc:11`, `packages/docs/*`, several `.uc` comments) is
+// shifted by adding them. `createHash` is imported
+// here rather than at the top of the file for the same reason: an ES module
+// import is hoisted regardless of where it sits in the file, so this is not
+// a late import at runtime, only in the source text.
+import { createHash } from 'node:crypto'
+
+/**
+ * A feature descriptor's apiVersion has to match its own contract, not merely
+ * be present.
+ *
+ * Nothing ties the two today: `scripts/check-contract.mjs` ties each
+ * contract's `apiVersion` to its own daemon's `export const API_VERSION`
+ * constant and never reads a descriptor, and the descriptor loop above checks
+ * only a descriptor's name, version and provides - never its apiVersion. That
+ * gap is exactly how bm-wanbind's descriptor stayed at apiVersion 3 and
+ * bm-pppoe-pool's at 5 while their contracts moved on to 4 and 6: nothing
+ * anywhere would have refused either drift.
+ *
+ * luci-app-bm's descriptor (`ubus: ""`) publishes no ubus object, so it has
+ * no `packages/contract/*.json` file to compare against and is skipped below
+ * - there is nothing for its apiVersion to agree or disagree with.
+ */
+for (const name of names) {
+  const features = ['files', 'root']
+    .map((prefix) => join(PACKAGES, name, prefix, 'usr', 'share', 'bm', 'features'))
+    .find((dir) => existsSync(dir))
+  if (!features) continue
+  for (const entry of readdirSync(features).filter((one) => one.endsWith('.json'))) {
+    const file = join(features, entry)
+    let descriptor
+    try {
+      descriptor = JSON.parse(readFileSync(file, 'utf8'))
+    } catch {
+      continue // the descriptor loop above already refuses invalid JSON
+    }
+    if (!descriptor.ubus) continue
+    const contractFile = join(PACKAGES, 'contract', `${descriptor.ubus}.json`)
+    if (!existsSync(contractFile)) {
+      failures.push(
+        `${rel(file)}: ubus is "${descriptor.ubus}", but ${rel(contractFile)} does not exist to check its apiVersion against`
+      )
+      continue
+    }
+    const contract = JSON.parse(readFileSync(contractFile, 'utf8'))
+    if (contract.apiVersion !== descriptor.apiVersion) {
+      failures.push(
+        `${rel(file)}: apiVersion is ${JSON.stringify(descriptor.apiVersion)}, but ${rel(contractFile)} says apiVersion ${JSON.stringify(contract.apiVersion)}`
+      )
+    }
+  }
+}
+
+/**
+ * Every shipped conffile is byte-identical to 2.5.0 [N3].
+ *
+ * 2.6.0 must not edit a single byte of what ships under /etc/config: an
+ * operator's own edits to a conffile survive an `apk` upgrade only when the
+ * package's own copy has not moved out from under them, and R22 says a new
+ * option ships as a code default, never by touching the shipped file itself.
+ * There is no `pkg-v2.5.0` tag to diff against - 2.5.0 was never committed -
+ * so `packages/contract/baseline/2.5.0-conffiles.json` is what "2.5.0" means
+ * here. It was written only after proving, byte for byte against the T43
+ * archive, that today's three conffiles already are 2.5.0's own bytes.
+ */
+const CONFFILES_BASELINE = join(PACKAGES, 'contract', 'baseline', '2.5.0-conffiles.json')
+if (!existsSync(CONFFILES_BASELINE)) {
+  failures.push(`${rel(CONFFILES_BASELINE)} is missing - nothing to compare shipped conffiles against`)
+} else {
+  const baseline = JSON.parse(readFileSync(CONFFILES_BASELINE, 'utf8'))
+  const declaredNow = new Set()
+
+  for (const name of names) {
+    const dir = join(PACKAGES, name)
+    const makefilePath = join(dir, 'Makefile')
+    const makefile = readFileSync(makefilePath, 'utf8')
+    const conffilesMatch = makefile.match(/^define\s+Package\/[^/\n]+\/conffiles\r?\n([\s\S]*?)^endef\b/m)
+    if (!conffilesMatch) continue
+
+    for (const confPath of conffilesMatch[1].split('\n').map((line) => line.trim()).filter(Boolean)) {
+      declaredNow.add(confPath)
+      const source = ['files', 'root']
+        .map((prefix) => join(dir, prefix, ...confPath.split('/').filter(Boolean)))
+        .find((candidate) => existsSync(candidate))
+      if (!source) {
+        failures.push(
+          `${rel(makefilePath)}: conffiles declares "${confPath}", which matches no file under files/ or root/`
+        )
+        continue
+      }
+      const entry = baseline[confPath]
+      if (!entry) {
+        failures.push(
+          `${confPath}: declared in ${rel(makefilePath)}'s conffiles, but ${rel(CONFFILES_BASELINE)} has no entry for it`
+        )
+        continue
+      }
+      const bytes = readFileSync(source)
+      const sha256 = createHash('sha256').update(bytes).digest('hex')
+      if (bytes.length !== entry.bytes || sha256 !== entry.sha256) {
+        failures.push(
+          `${rel(source)}: does not match the 2.5.0 baseline (${rel(CONFFILES_BASELINE)}) - a shipped conffile must stay byte-identical to 2.5.0 [N3] (now ${bytes.length} bytes, sha256 ${sha256}; baseline ${entry.bytes} bytes, sha256 ${entry.sha256})`
+        )
+      }
+    }
+  }
+
+  for (const confPath of Object.keys(baseline)) {
+    if (!declaredNow.has(confPath)) {
+      failures.push(
+        `${rel(CONFFILES_BASELINE)}: records "${confPath}", but no Makefile's conffiles block declares it any more`
+      )
+    }
+  }
+}
+
+/**
+ * The one LuCI view hosts bm-ui and reads only the current session and RPC
+ * endpoint from LuCI. Router operations belong to the generated React client.
+ * Extra views, I/O dependencies and daemon RPC calls in this host are refused.
+ */
+const THIN = join(PACKAGES, 'luci-app-bm')
+if (existsSync(THIN)) {
+  const thinMenu = join(THIN, 'root', 'usr', 'share', 'luci', 'menu.d', 'luci-app-bm.json')
+  const thinEntries = existsSync(thinMenu) ? Object.entries(JSON.parse(readFileSync(thinMenu, 'utf8'))) : []
+  if (thinEntries.length !== 1) {
+    failures.push(`${rel(thinMenu)}: has ${thinEntries.length} menu entries - since 2.7.0 luci-app-bm is the one entry that opens view/bm/open, and the pages are bm-ui's (design §6b)`)
+  } else if (thinEntries[0][1]?.action?.path !== 'bm/open') {
+    failures.push(`${rel(thinMenu)}: its one entry opens view/${thinEntries[0][1]?.action?.path} - since 2.7.0 it opens view/bm/open, and the pages are bm-ui's (design §6b)`)
+  }
+  const thinResources = join(THIN, 'htdocs', 'luci-static', 'resources')
+  const thinOpen = join(thinResources, 'view', 'bm', 'open.js')
+  for (const file of existsSync(thinResources) ? walk(thinResources).filter((one) => one.endsWith('.js')) : []) {
+    if (file !== thinOpen) {
+      failures.push(`${rel(file)}: luci-app-bm ships one view since 2.7.0, view/bm/open.js - a second script is the retired LuCI face coming back (design §6b)`)
+      continue
+    }
+    const source = readFileSync(file, 'utf8')
+    const reaching = [...source.matchAll(/^'require ([\w.]+)(?: as \w+)?';$/gm)].map((match) => match[1]).filter((one) => !['view', 'rpc'].includes(one))
+    if (reaching.length > 0) {
+      failures.push(`${rel(file)}: requires ${reaching.map((one) => `'${one}'`).join(', ')} - the LuCI host only embeds bm-ui and lends its session; router operations belong to bm-ui`)
+    }
+    const calls = [...source.matchAll(/\brpc\.(\w+)\s*\(/g)].map(match => match[1])
+    if (calls.some(method => !['getSessionID', 'getBaseURL'].includes(method))) failures.push(`${rel(file)}: the LuCI host may read the session and RPC path but cannot call daemon methods`)
   }
 }
 

@@ -45,25 +45,29 @@ start_service() {
 	# round to binding.
 	procd_set_param respawn 3600 5 0
 	# procd forwards stderr to syslog, which is where every notice() below ends
-	# up - `logread -e bm-agent` is the whole filter, the same as everything else
-	# in this project.
+	# up, tagged `bm-wanbind` since T67's `prefix('bm-wanbind')` at the top of
+	# `runtime/daemon.uc`'s `main()` - `logread -e bm-wanbind` is the filter.
 	procd_set_param stderr 1
-	# procd restarts the instance when this file's contents change, which is how
-	# an edit to an *instance* takes effect: an instance's pool and queue are
-	# this process's own memory, so it is built once at start and there is no
-	# half-reloaded state to get wrong.
-	#
-	# A one-to-one binding is not that. It is a `config direct` section, it is
-	# re-read from this file on every pass, and it is written into this file by
-	# `bmwan bind` and by the ubus `bind` method - so it takes effect at the
-	# next pass whether or not anything restarts anything. That matters here for
-	# one reason: this line means a `uci commit` somebody follows with
-	# /sbin/reload_config, or a Save & Apply in LuCI, restarts the daemon and
-	# therefore runs the flush below. Bindings survive it the same way instances
-	# do - the first thing start does is a full pass that writes them all back -
-	# but for the second or two in between, every bound address falls back to
-	# the router's ordinary routing rather than being held.
-	procd_set_param file /etc/config/bm_wanbind
+	# No conffile tracked with `procd_set_param` here on purpose, as of T66.
+	# An edit to an *instance* used to need the restart tracking it forced, because
+	# an instance's pool and queue are this process's own memory; a one-to-one
+	# binding never did, since `bmwan bind` and the ubus `bind` method both
+	# write straight into the file this daemon re-reads on every pass.
+	# `reload_service` below is what makes the instance restart unnecessary
+	# too: `bm.wanbind reload` reaches `ctl/reload.reloadConfig`
+	# (`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reload.uc`),
+	# whose own invariant is to take an instance's old rules off BEFORE the
+	# config stops describing them, then rebuild only what changed - the same
+	# work a restart's stop-then-start did, without the stop. Tracking the
+	# conffile bought nothing for that path and cost something: a tracked
+	# file makes `default_postinst`'s `start` compare its md5 on every `apk
+	# add`, and `Package/bm-wanbind/install` ships a fresh copy of
+	# `/etc/config/bm_wanbind` on every upgrade, so procd restarted the
+	# running daemon underneath the install whenever that copy's md5 moved -
+	# a restart nothing else asked for, on a router carrying however many
+	# instances and bindings this daemon holds in memory. `bm-pppoe`'s init
+	# script documents the identical trap for the identical reason
+	# (`packages/bm-pppoe-pool/files/etc/init.d/bm-pppoe:42-56`).
 	procd_close_instance
 }
 
@@ -94,7 +98,24 @@ start_service() {
 # `bmwan flush` is a separate process that reads the configuration and the
 # router rather than asking the daemon, so this works whether or not the daemon
 # was still answering when it was killed.
+#
+# UPGRADE IS THE ONE STOP THAT SKIPS THIS. This package's own postinst defers
+# a restart three seconds after every `apk add`, install or upgrade alike
+# (`packages/bm-wanbind/Makefile:171`: `(sleep 3; /etc/init.d/bm-wanbind
+# restart) >/dev/null 2>&1 &`), and rc.common's `restart` is a real
+# stop-then-start at the shell level - unlike a procd-internal restart, which
+# runs only the `running` verb and never reaches this function at all
+# (`bm/api/procd.uc`'s header, "A PROCD-INTERNAL RESTART RUNS ONLY THE
+# `running` VERB"). Without the guard, every upgrade flushed every client's
+# route three seconds after apk finished, on a router that changed nothing an
+# administrator asked it to; `start_service`'s full pass putting the rules
+# straight back a moment later hid it from anyone not watching `logread`.
+# `Makefile:195`'s own prerm carries the same guard for a real removal; this
+# is the second place the same accident could happen, from the other
+# direction.
 service_stopped() {
+	[ "$PKG_UPGRADE" = "1" ] && { logger -t bm-wanbind 'skipping flush on upgrade'; return; }
+
 	/usr/sbin/bmwan flush >/dev/null 2>&1 || true
 }
 

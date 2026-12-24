@@ -1,9 +1,9 @@
-/** Live state parsed from one OpenWRT collection command. */
+/** Live state read off the router's own agent, over ubus. */
 import type { ValueBadge } from '@shared/module-ui'
 
 export interface RouterSystemState {
   uptimeSec: number
-  load1: number
+  load1: number | null
   memTotal: number
   memFree: number
 }
@@ -21,11 +21,10 @@ export interface IfaceState {
   l3Device: string
   up: boolean
   pending: boolean
-  autostart: boolean
   ipv4?: Ipv4Address
   uptimeSec: number
   errorCode?: string
-  /** Present on releases that include it in `network.interface dump`. */
+  /** Present on releases that include it in `bm.agent interfaces`. */
   ip4Table?: number
 }
 
@@ -33,53 +32,44 @@ export interface Lease {
   /** Absolute Unix expiry time in seconds, rebased onto the app's clock. Zero means a static/infinite lease. */
   expires: number
   /**
-   * True when the router could not say what time it thinks it is - `ubus call
-   * system info` without a `localtime`, which is what a router that has not
-   * reached NTP yet answers, and what a freshly booted one answers for the
-   * first minute or two. `expires` is then the router's own epoch and cannot
-   * be compared with anything here, so nothing does: the lease counts as
-   * active and its remaining time reads "unknown" rather than being turned
-   * into a number that is wrong by however far the two clocks are apart.
+   * True when there was no router clock to rebase this expiry against - no
+   * `bm.agent info` has answered with a usable `started`/`uptime` yet, the way
+   * a freshly booted agent or one still starting up does not. `expires` is
+   * then the router's own epoch and cannot be compared with anything here, so
+   * nothing does: the lease counts as active and its remaining time reads
+   * "unknown" rather than being turned into a number that is wrong by however
+   * far the two clocks are apart. See `service/model.ts` for where the clock
+   * itself comes from.
    */
   expiresUnknown?: boolean
   mac: string
   ip: string
   host: string
+  /**
+   * The WAN this lease currently goes out over, as the router's own join
+   * (`bm.agent devices` `wan`) - empty when nothing has bound it yet. It is
+   * `queries.ts`'s fallback for a device table asked before this module's own
+   * binder cache has answered.
+   */
+  wan?: string
 }
 
-export interface IpRule {
-  pref: number
-  /** Usually an IPv4 address or `<address>/32`; `all` is retained for catch-alls. */
-  from: string
-  table: number
-}
-
-export interface DeviceCounters {
-  rx: number
-  tx: number
-}
-
-export interface PoolDeviceCounters extends DeviceCounters {
-  count: number
-}
-
-export interface ProcNetDevSnapshot {
-  devices: Record<string, DeviceCounters>
-  poolDev: PoolDeviceCounters
-}
-
+/**
+ * One sample of the router, built from `bm.agent interfaces` and `bm.agent
+ * devices` (`service/model.ts`). It used to also carry the managed pool's own
+ * counters, the numeric rule table and per-device byte rates - `poolDev`,
+ * `rules` and `rates` - which were the fast shell sweep's own reading of
+ * `/proc/net/dev` and `ip -4 rule show`; T83 removed the shell sweep and, with
+ * it, the module's own copy of numbers the router now answers for directly
+ * (the pool counts on `bm.agent dashboard`'s `poolAgg`, an address's WAN on
+ * `bm.agent devices`' own `wan` join).
+ */
 export interface RouterModel {
   t: number
   sys: RouterSystemState
   ifaces: IfaceState[]
-  poolDev: PoolDeviceCounters
   leases: Lease[]
-  rules: IpRule[]
-  /** Bytes per second, keyed by Linux netdev. The aggregate pool uses `POOL_RATE_KEY`. */
-  rates: Record<string, DeviceCounters>
 }
-
-export const POOL_RATE_KEY = '__pool__'
 
 export interface PppoeInputRow {
   user: string
@@ -99,47 +89,21 @@ export interface PppoeListResult {
   duplicates: string[]
 }
 
-export type PppoeErrorCode =
-  | 'AUTH_FAILED'
-  | 'NO_PADO'
-  | 'PEER_TERMINATED'
-  | 'LINK_LOST'
-  | 'TIMEOUT'
-  | 'UNKNOWN'
-
-export interface OpenWrtSlowSample {
-  t: number
-  log: string
-  pppoeErrors: Record<string, PppoeErrorCode>
-  /** UCI section -> username, retained in RAM only (passwords are never read). */
-  pppoeUsers: Record<string, string>
-  /** UCI network section -> numeric routing table. */
-  uciTables: Record<string, number>
-  /**
-   * Whether `uci show network` actually answered on this tick. False means the
-   * map above is the last good one rather than what the router says now, so
-   * nothing may reconcile against it: an empty map is otherwise read as "every
-   * WAN has lost its routing table".
-   */
-  uciTablesOk: boolean
-  model: RouterModel | null
-}
-
 export interface OpenWrtSeriesPoint {
   t: number
   rx: number
   tx: number
   wanUp: number
   wanErr: number
-  devices: number
+  devices: number | null
   /**
    * What WAN Binding is actually achieving. Both numbers were computed and
    * published on every tick and then thrown away: with no point and no history
    * behind them, a pool that ran dry overnight left the two counters sitting at
    * their current values and no way to see when the waiting queue started.
    */
-  bound: number
-  waiting: number
+  bound: number | null
+  waiting: number | null
   /**
    * The rest of what the two automations are doing, kept beside the pair above
    * for the same reason: each of these is unreadable on its own. `wanFree`
@@ -149,13 +113,13 @@ export interface OpenWrtSeriesPoint {
    * hand-placed binding whose WAN went away, since holding it is the correct
    * behaviour and nothing else reports it.
    */
-  wanFree: number
-  wanErrBound: number
+  wanFree: number | null
+  wanErrBound: number | null
   pppDial: number
-  directOk: number
-  directHeld: number
+  directOk: number | null
+  directHeld: number | null
   /** Router health, so a throughput dip can be read against the load that caused it. */
-  load1: number
+  load1: number | null
   memPct: number
 }
 
@@ -171,20 +135,20 @@ export interface OpenWrtOverviewCounts {
   ifOmitted: number
   wanUp: number
   wanErr: number
-  devices: number
-  bound: number
-  waiting: number
+  devices: number | null
+  bound: number | null
+  waiting: number | null
   /**
    * The four the charts need and the tiles do not. They live here rather than
    * being derived where they are drawn because a spec cannot sum anything: a
    * `chart` block reads keys off a point, so every number a chart shows has to
    * exist as a key by the time the point is written.
    */
-  wanFree: number
-  wanErrBound: number
+  wanFree: number | null
+  wanErrBound: number | null
   pppDial: number
-  directOk: number
-  directHeld: number
+  directOk: number | null
+  directHeld: number | null
 }
 
 export interface PoolAggregate {
@@ -236,7 +200,7 @@ export interface OverviewSystem extends RouterSystemState {
 export interface CollectorHealth {
   fastOk: boolean
   slowOk: boolean
-  /** False while the interface dump keeps coming back unparseable. */
+  /** False while the last `bm.agent interfaces`/`devices` walk keeps failing. */
   dumpOk: boolean
   /** False when the automation reconcile threw on the last sample. */
   hookOk: boolean
@@ -249,7 +213,7 @@ export interface CollectorHealth {
 
 export interface OpenWrtOverview {
   t: number
-  /** When the slow probe (UCI tables, PPPoE log) last completed - 0 before the first one. */
+  /** When the slow tick (`tune_get`, `info`) last completed - 0 before the first one. */
   slowAt: number
   sys: OverviewSystem
   counts: OpenWrtOverviewCounts
@@ -257,24 +221,4 @@ export interface OpenWrtOverview {
   ifaces: OverviewIface[]
   poolAgg: PoolAggregate
   health: CollectorHealth
-}
-
-export interface BindingOverviewTotals {
-  bound: number
-  waiting: number
-  /**
-   * WANs in a pool that are healthy and carrying nobody. Summed across
-   * instances rather than reported per instance, because this is the number a
-   * chart draws beside the waiting queue.
-   */
-  wanFree: number
-  /**
-   * WANs in a pool that have failed. Not the same number as `wanErr`, which
-   * counts failed sessions in the PPPoE dialer's own pool: an instance can be
-   * bound to a carrier the dialer never touches, and a dialer pool can be
-   * failing while no instance uses it. Charting one against the other read as
-   * a flat zero on the first router and as somebody else's problem on the
-   * second.
-   */
-  wanErrBound: number
 }

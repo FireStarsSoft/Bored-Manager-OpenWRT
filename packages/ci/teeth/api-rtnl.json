@@ -1,0 +1,362 @@
+[
+	{
+		"label": "the +ucode-mod-rtnl dependency deleted from bm-agent DEPENDS - reds packages:check",
+		"file": "packages/bm-agent/Makefile",
+		"find": " +usign +ucode-mod-rtnl",
+		"replace": " +usign",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "imports 'rtnl' but bm-agent's Makefile does not DEPEND on +ucode-mod-rtnl"
+	},
+	{
+		"label": "the === false branch of complaint() removed - a kernel refusal that carries no words is read as a write that landed",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "return (answer === false) ? 'netlink gave no reason' : null;",
+		"replace": "return (false) ? 'netlink gave no reason' : null;",
+		"probe": "packages/ci/probes/api/rtnl_errors.uc",
+		"expect": "A REFUSAL WITH NO WORDS IS STILL A REFUSAL - this is the one road where the === false branch is the only thing that notices"
+	},
+	{
+		"label": "the socket not cleared before a write - the previous complaint is reported as this rule failing",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\tclearError();",
+		"replace": "\t// clearError();",
+		"probe": "packages/ci/probes/api/rtnl_writes.uc",
+		"expect": "A COMPLAINT NOBODY READ IS NOT THE NEXT WRITE'S FAILURE - every write clears the socket before it sends"
+	},
+	{
+		"label": "FRA_DST written as a host route - the mask a LAN escape needs is replaced with /32",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\t\tdst: dst,",
+		"replace": "\t\tdst: substr(dst, 0, index(dst, '/')) + '/32',",
+		"probe": "packages/ci/probes/api/rtnl_writes.uc",
+		"expect": "AND ITS MASK REACHES THE KERNEL AS GIVEN - FRA_DST is a prefix selector, not an address"
+	},
+	{
+		"label": "rules() widened to keep every rule - netifd's own entries would enter the reconcile pass",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "if (type(one.priority) != 'int' || type(one.src) != 'string' || type(one.table) != 'int')",
+		"replace": "if (false)",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "rules() keeps only what carries a source and a table"
+	},
+	{
+		"label": "hasBare stops testing that the rule has no selector at all",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "!length(one.cidr) && !length(one.dst)",
+		"replace": "true",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "a priority carrying a selector is not a bare rule"
+	},
+	{
+		"label": "the rule sort key unpadded - 300 sorts after 2000 under strcmp",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "%010d|%s|%s|%010d",
+		"replace": "%d|%s|%s|%d",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "THE SNAPSHOT IS ORDERED BY PRIORITY FROM A ZERO-PADDED KEY - the sort carries no comparator, so the padding is what makes 300 come before 2000"
+	},
+	{
+		"label": "a second dump per handle - the counter is what notices",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\tdumps++;",
+		"replace": "\tdumps += 2;",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "one handle costs one dump"
+	},
+	{
+		"label": "a failed dump reported as read - every write would be counted lost",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\t\treturn { read: false, present: [], missing: [] };",
+		"replace": "\t\treturn { read: true, present: [], missing: wanted };",
+		"probe": "packages/ci/probes/api/rtnl_writes.uc",
+		"expect": "and verifyPresent answers read false rather than reporting every write as lost"
+	},
+	{
+		"label": "an op apply cannot read answered as a write that worked",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\t\t\tpush(out, -1);",
+		"replace": "\t\t\tpush(out, 0);",
+		"probe": "packages/ci/probes/api/rtnl_writes.uc",
+		"expect": "and an op this file cannot read is -1 without a netlink round trip at all"
+	},
+	{
+		"label": "a route delete without RT_SCOPE_NOWHERE - the link-scoped connected route is never matched",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_routes.uc",
+		"find": "scope: scopeNowhere()",
+		"replace": "scope: 0",
+		"probe": "packages/ci/probes/api/rtnl_routes.uc",
+		"expect": "A LINK-SCOPED CONNECTED ROUTE IS REMOVED, which needs scope 255 on the delete"
+	},
+	{
+		"label": "a route device read from dev instead of oif - the mistake that cost a release",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_routes.uc",
+		"find": "oif: (type(one.oif) == 'string') ? one.oif : '',",
+		"replace": "oif: (type(one.dev) == 'string') ? one.dev : '',",
+		"probe": "packages/ci/probes/api/rtnl_routes.uc",
+		"expect": "THE DEVICE IS READ FROM oif - dev collects nothing at all, and an empty list looks like a router with no routes"
+	},
+	{
+		"label": "the 0.0.0.0/0 spelling of a default route no longer normalised",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_routes.uc",
+		"find": "dst == '0.0.0.0/0' || dst == 'default'",
+		"replace": "dst == 'default'",
+		"probe": "packages/ci/probes/api/rtnl_routes.uc",
+		"expect": "the 0.0.0.0/0 spelling normalises to that same empty string, so one test downstream rather than two"
+	},
+	{
+		"label": "the raw callback handed to rtnl.listener - the fence is gone and the exception escapes",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl.uc",
+		"find": "handle = mod.listener(wrapped, cmds, groups);",
+		"replace": "handle = mod.listener(cb, cmds, groups);",
+		"probe": "packages/ci/probes/api/rtnl_listen.uc",
+		"expect": "A CALLBACK THAT RAISES NEVER LEAVES api/rtnl.listen - nothing else in this tree covers an rtnl callback, so this fence is the only one there is"
+	},
+	{
+		"label": "cmds and groups swapped at the one rtnl.listener call site - every command reaches every listener",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl.uc",
+		"find": "mod.listener(wrapped, cmds, groups)",
+		"replace": "mod.listener(wrapped, groups, cmds)",
+		"probe": "packages/ci/probes/api/rtnl_listen.uc",
+		"expect": "THE COMMAND LIST REACHED THE cmds SLOT - a listener asking only for RTM_NEWADDR is not called for a link"
+	},
+	{
+		"label": "backend() answering bmfast on a router that has no bmfast",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl.uc",
+		"find": "? 'bmfast' : 'ucode';",
+		"replace": "? 'bmfast' : 'bmfast';",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "backend() answers the ucode string"
+	},
+	{
+		"label": "an absent bm_agent.main.native read as off - the native path disabled on every router that never wrote the line",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fast.uc",
+		"find": "\tif (flag == null || lc(trim('' + flag)) == 'auto')\n\t\treturn null;",
+		"replace": "\tif (false)\n\t\treturn null;",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "and says which module it did not find"
+	},
+	{
+		"label": "the two-element flags shape of a notify no longer read - every device looks down",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_links.uc",
+		"find": "if (type(value) == 'array' && length(value) > 0 && type(value[0]) == 'int')",
+		"replace": "if (false)",
+		"probe": "packages/ci/probes/api/rtnl_links.uc",
+		"expect": "THE TWO-ELEMENT flags SHAPE IS READ AS ITS FIRST ELEMENT - a notify carries [flags, mask] where a dump carries an integer"
+	},
+	{
+		"label": "an address kept whole where its address half was wanted - byIp would match nothing on every router",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_links.uc",
+		"find": "return (cut >= 0) ? substr(text, 0, cut) : text;",
+		"replace": "return text;",
+		"probe": "packages/ci/probes/api/rtnl_links.uc",
+		"expect": "AND ITS ADDRESS HALF IS SPLIT OUT HERE - a caller matching 10.0.0.1 against the raw field would match nothing on every router"
+	},
+	{
+		"label": "byIfindex taking an int as a device name - the answer becomes an empty list instead of a refusal",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_links.uc",
+		"find": "if (type(i) == 'string')",
+		"replace": "if (type(i) == 'string' || type(i) == 'int')",
+		"probe": "packages/ci/probes/api/rtnl_links.uc",
+		"expect": "BY-IFINDEX WITH A NUMBER IS REFUSED - the ucode backend never sees an ifindex at all"
+	},
+	{
+		"label": "the RuleSet page total counting the page instead of the match - a caller could never say one of N",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "return { rows: out, offset: from, total: seen };",
+		"replace": "return { rows: out, offset: from, total: length(out) };",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "with the whole count beside it, so a caller can say one of N"
+	},
+	{
+		"label": "the RuleSet page filter dropped - every rule comes back whatever was asked for",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "if (text != null && index(one.cidr, text) < 0 && index(one.dst, text) < 0)",
+		"replace": "if (false)",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "and a filter narrows the count as well as the rows"
+	},
+	{
+		"label": "the RouteSet page total counting the page instead of the table",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_routes.uc",
+		"find": "return { rows: rows, offset: from, total: seen };",
+		"replace": "return { rows: rows, offset: from, total: length(rows) };",
+		"probe": "packages/ci/probes/api/rtnl_routes.uc",
+		"expect": "with that table's whole count beside it"
+	},
+	{
+		"label": "the RuleSet snapshot keyed on a non-unique sort key - two rules sharing a key become one rule twice",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "push(inOrder, shift(byKey[k]));",
+		"replace": "push(inOrder, byKey[k][0]);",
+		"probe": "packages/ci/probes/api/rtnl_sets.uc",
+		"expect": "AND ALL THREE ARE STILL THERE AFTER THE SORT - one sort key held by three rules must not become one rule three times"
+	},
+	{
+		"label": "the RouteSet snapshot keyed on a non-unique sort key - a second nexthop is lost",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_routes.uc",
+		"find": "push(inOrder, shift(byKey[k]));",
+		"replace": "push(inOrder, byKey[k][0]);",
+		"probe": "packages/ci/probes/api/rtnl_sets.uc",
+		"expect": "TWO NEXTHOPS OUT OF ONE DEVICE SURVIVE THE SNAPSHOT - table, destination and device are not an identity"
+	},
+	{
+		"label": "the AddrSet snapshot keyed on a non-unique sort key - a row the dump carried is dropped",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_links.uc",
+		"find": "push(inOrder, shift(byKey[k]));",
+		"replace": "push(inOrder, byKey[k][0]);",
+		"probe": "packages/ci/probes/api/rtnl_sets.uc",
+		"expect": "with the two scopes still told apart, which is the field no key reads"
+	},
+	{
+		"label": "the band dropped from diff() - extra names the kernel own rules and a delete loop would take the routing off",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\t\t\t\tif (banded && (one.pref < low || one.pref > high))\n\t\t\t\t\tcontinue;",
+		"replace": "\t\t\t\tif (false)\n\t\t\t\t\tcontinue;",
+		"probe": "packages/ci/probes/api/rtnl_sets.uc",
+		"expect": "AND NOTHING THE KERNEL PUT THERE IS CALLED extra - a delete loop fed an unbanded extra would take the router's routing off"
+	},
+	{
+		"label": "verifyPresent reading rules() again - a destination rule is missing on every pass for ever",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\tlet held = allRules();",
+		"replace": "\tlet held = rules();",
+		"probe": "packages/ci/probes/api/rtnl_sets.uc",
+		"expect": "A DESTINATION RULE THE KERNEL IS HOLDING IS VERIFIED PRESENT - the reader behind verifyPresent keeps both selectors"
+	},
+	{
+		"label": "band(lo) with a zero upper bound again - the range inverts and the answer is silently empty",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "hi : 4294967295;\n\n\t\t\treturn where(",
+		"replace": "hi : 0;\n\n\t\t\treturn where(",
+		"probe": "packages/ci/probes/api/rtnl_sets.uc",
+		"expect": "band(lo) with no upper bound means from lo upwards, not the empty list a zero ceiling made of it"
+	},
+	{
+		"label": "the socket read twice again - a null answer with a complaint in it loses the sentence and apply cannot name the errno",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\tlet text = mod.error();\n\n\tif (type(text) == 'string' && length(text) > 0)\n\t\treturn text;\n\n\treturn (answer === false) ? 'netlink gave no reason' : null;",
+		"replace": "\tif (answer !== false)\n\t\treturn null;\n\n\tlet text = mod.error();\n\n\treturn (type(text) == 'string' && length(text) > 0) ? text : 'netlink gave no reason';",
+		"probe": "packages/ci/probes/api/rtnl_errors.uc",
+		"expect": "THE SENTENCE SURVIVES A null ANSWER - the socket is read ONCE, so an argument error still names what it was"
+	},
+	{
+		"label": "the EINVAL row taken out of ERRNOS - a rule the kernel cannot parse answers -1",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\t[ 'Invalid argument', 22 ]",
+		"replace": "\t[ 'Invalid argument', -1 ]",
+		"probe": "packages/ci/probes/api/rtnl_errors.uc",
+		"expect": "the kernel refusing a rule it cannot parse comes back as EINVAL and not as -1"
+	},
+	{
+		"label": "the dump counter moved to the success road - the expensive failures stop being counted",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\tdumps++;\n\n\ttry {\n\t\tdump = mod.request(C.RTM_GETRULE, C.NLM_F_DUMP, { family: C.AF_INET });\n\t}\n\tcatch (e) {\n\t\terr('cannot read the router\\'s ip rules: ' + e);\n\n\t\treturn null;\n\t}\n\n\tif (type(dump) != 'array') {\n\t\terr('cannot read the router\\'s ip rules: ' + reason());\n\n\t\treturn null;\n\t}\n\n\treturn dump;",
+		"replace": "\ttry {\n\t\tdump = mod.request(C.RTM_GETRULE, C.NLM_F_DUMP, { family: C.AF_INET });\n\t}\n\tcatch (e) {\n\t\terr('cannot read the router\\'s ip rules: ' + e);\n\n\t\treturn null;\n\t}\n\n\tif (type(dump) != 'array') {\n\t\terr('cannot read the router\\'s ip rules: ' + reason());\n\n\t\treturn null;\n\t}\n\n\tdumps++;\n\n\treturn dump;",
+		"probe": "packages/ci/probes/api/rtnl_errors.uc",
+		"expect": "AND STILL COUNTS - the round trip was paid for whether or not the socket answered"
+	},
+	{
+		"label": "a rule delete sent with the priority alone - it takes away whichever rule the kernel met first",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\t\tC.RTM_DELRULE, 0, payload(pref, cidr, table));",
+		"replace": "\t\tC.RTM_DELRULE, 0, { family: C.AF_INET, priority: pref, table: table, action: C.FR_ACT_TO_TBL });",
+		"probe": "packages/ci/probes/api/rtnl_writes.uc",
+		"expect": "and it is the one the delete did not name"
+	},
+	{
+		"label": "FR_ACT_TO_TBL dropped from the source payload - the kernel is asked for a rule with no action",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\t\tsrc: cidr,\n\t\ttable: table,\n\t\taction: C.FR_ACT_TO_TBL",
+		"replace": "\t\tsrc: cidr,\n\t\ttable: table",
+		"probe": "packages/ci/probes/api/rtnl_writes.uc",
+		"expect": "with FR_ACT_TO_TBL on it, without which the kernel takes no rule at all"
+	},
+	{
+		"label": "rules() no longer dropping a rule that carries no table - the other half of the filter",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": " || type(one.table) != 'int')",
+		"replace": ")",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "A RULE WITH A SOURCE AND NO TABLE IS NOT THE SHAPE THIS PACKAGE WRITES EITHER - the filter drops on both counts"
+	},
+	{
+		"label": "a route write that does not clear the socket - the previous complaint is reported as this route failing",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_routes.uc",
+		"find": "\tclearError();\n\n\ttry {\n\t\tanswer = mod.request(C.RTM_NEWROUTE, C.NLM_F_CREATE | C.NLM_F_REPLACE, message);",
+		"replace": "\ttry {\n\t\tanswer = mod.request(C.RTM_NEWROUTE, C.NLM_F_CREATE | C.NLM_F_REPLACE, message);",
+		"probe": "packages/ci/probes/api/rtnl_routes.uc",
+		"expect": "A COMPLAINT NOBODY READ IS NOT THE NEXT ROUTE WRITE'S FAILURE - a route write clears the socket before it sends"
+	},
+	{
+		"label": "the device selector dropped from a route delete - the route on the other device goes instead",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_routes.uc",
+		"find": "\tif (type(one.oif) == 'string' && length(one.oif))\n\t\tmessage.oif = one.oif;\n\n\tlet answer;\n\n\tclearError();\n\n\ttry {\n\t\tanswer = mod.request(C.RTM_DELROUTE, 0, message);",
+		"replace": "\tlet answer;\n\n\tclearError();\n\n\ttry {\n\t\tanswer = mod.request(C.RTM_DELROUTE, 0, message);",
+		"probe": "packages/ci/probes/api/rtnl_routes.uc",
+		"expect": "and it is the device the delete did not name"
+	},
+	{
+		"label": "a failed route dump answered as an empty list - a pass would read every table as emptied",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_routes.uc",
+		"find": "\tif (type(dump) != 'array') {\n\t\tdebug('cannot read the router\\'s routes: ' + reason());\n\n\t\treturn null;\n\t}",
+		"replace": "\tif (type(dump) != 'array') {\n\t\tdebug('cannot read the router\\'s routes: ' + reason());\n\n\t\treturn [];\n\t}",
+		"probe": "packages/ci/probes/api/rtnl_routes.uc",
+		"expect": "A ROUTE DUMP THAT DID NOT ANSWER IS null, NEVER AN EMPTY LIST"
+	},
+	{
+		"label": "the route sort key unpadded - table 2000 sorts before table 5 under strcmp",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_routes.uc",
+		"find": "'%010d|%s|%s'",
+		"replace": "'%d|%s|%s'",
+		"probe": "packages/ci/probes/api/rtnl_sets.uc",
+		"expect": "THE ROUTE SNAPSHOT IS ORDERED BY A ZERO-PADDED TABLE - the sort carries no comparator, so the padding is what puts 201 before 2000"
+	},
+	{
+		"label": "the link dump filtered by AF_INET - every device carrying no IPv4 disappears from it",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_links.uc",
+		"find": "(type(C.AF_UNSPEC) == 'int') ? C.AF_UNSPEC : 0, 'devices'",
+		"replace": "C.AF_INET, 'devices'",
+		"probe": "packages/ci/probes/api/rtnl_links.uc",
+		"expect": "THE LINK DUMP ASKS FOR AF_UNSPEC - a family filter on a link dump hides every device carrying no address of that family"
+	},
+	{
+		"label": "the address dump asking for the wrong family - every cidr comes back unreadable to this package",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_links.uc",
+		"find": "dump(C.RTM_GETADDR, C.AF_INET, 'addresses')",
+		"replace": "dump(C.RTM_GETADDR, C.AF_INET6, 'addresses')",
+		"probe": "packages/ci/probes/api/rtnl_links.uc",
+		"expect": "and the address dump asks for AF_INET, because this package is IPv4 throughout and cannot read a v6 cidr"
+	},
+	{
+		"label": "the listener fence disarming itself after the first raise - contained once, then deaf for ever",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl.uc",
+		"find": "\t\t\terr('rtnl: the listener callback raised",
+		"replace": "\t\t\tcb = function(x) { return null; };\n\t\t\terr('rtnl: the listener callback raised",
+		"probe": "packages/ci/probes/api/rtnl_listen.uc",
+		"expect": "A LATER EMISSION STILL REACHES THE WRAPPER THAT RAISED - the fence contains an exception without disarming itself"
+	},
+	{
+		"label": "the iif dropped from the allRules record - netifd own bare rule becomes indistinguishable from the kernel own",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "\t\t\tiif: (type(one.iif) == 'string') ? one.iif : '',",
+		"replace": "\t\t\tiif: '',",
+		"probe": "packages/ci/probes/api/rtnl.uc",
+		"expect": "AND IT KEEPS THE iif THE BARE RULE CARRIES - netifd's own rule has no source and no destination, but it is not unreadable"
+	},
+	{
+		"label": "diff() banding only when BOTH ends are given - a lower bound alone stops banding and extra goes router-wide",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "let banded = (type(lo) == 'int' || type(hi) == 'int');",
+		"replace": "let banded = (type(lo) == 'int' && type(hi) == 'int');",
+		"probe": "packages/ci/probes/api/rtnl_sets.uc",
+		"expect": "and a lower bound alone bands it the way band(lo) does - two spellings of a band in one file is how they drift"
+	},
+	{
+		"label": "the diff band upper default zeroed - a lower bound alone inverts the range and extra is silently empty",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "hi : 4294967295;\n\t\t\tlet want = {};",
+		"replace": "hi : 0;\n\t\t\tlet want = {};",
+		"probe": "packages/ci/probes/api/rtnl_sets.uc",
+		"expect": "and a lower bound alone bands it the way band(lo) does - two spellings of a band in one file is how they drift"
+	}
+]

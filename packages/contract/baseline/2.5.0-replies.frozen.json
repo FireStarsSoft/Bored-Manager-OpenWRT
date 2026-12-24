@@ -1,0 +1,525 @@
+{
+	"bm.agent": {
+		"capacity": [
+			"at",
+			"cachedAt",
+			"ceiling",
+			"constants",
+			"estimate",
+			"fresh",
+			"hardware",
+			"issues",
+			"load",
+			"needed",
+			"ok",
+			"reason",
+			"requirements",
+			"software",
+			"stability",
+			"stale",
+			"tiers"
+		],
+		"config_delete": [
+			"ok",
+			"reason"
+		],
+		"config_diff": [
+			"at",
+			"changes",
+			"id",
+			"ok",
+			"packages",
+			"reason"
+		],
+		"config_export": [
+			"id",
+			"ok",
+			"reason",
+			"text"
+		],
+		"config_list": [
+			"snapshots"
+		],
+		"config_restore": [
+			"changes",
+			"dryRun",
+			"id",
+			"ok",
+			"packages",
+			"reason",
+			"reloaded",
+			"restored"
+		],
+		"config_show": [
+			"at",
+			"baseline",
+			"id",
+			"ok",
+			"packages",
+			"reason",
+			"release",
+			"schema"
+		],
+		"config_snapshot": [
+			"id",
+			"ok",
+			"packages",
+			"reason"
+		],
+		"guard_arm": [
+			"deadline",
+			"ok",
+			"reason",
+			"snapshot",
+			"timeout"
+		],
+		"guard_cancel": [
+			"ok",
+			"reason",
+			"restored",
+			"snapshot",
+			"why"
+		],
+		"guard_confirm": [
+			"ok",
+			"reason",
+			"snapshot"
+		],
+		"guard_status": [
+			"armed",
+			"armedAt",
+			"deadline",
+			"reason",
+			"remaining",
+			"snapshot"
+		],
+		"info": [
+			"apiVersion",
+			"dataSchema",
+			"enabled",
+			"features",
+			"guard",
+			"name",
+			"provides",
+			"release",
+			"schema",
+			"started",
+			"updateUrl",
+			"uptime"
+		],
+		"install_packages": [
+			"detail",
+			"dryRun",
+			"group",
+			"ok",
+			"packages",
+			"reason",
+			"updateOk"
+		],
+		"requirements": [
+			"asked",
+			"ok",
+			"rows"
+		],
+		"stats": [
+			"rssKb",
+			"served",
+			"uptime"
+		],
+		"tune_get": [
+			"file",
+			"ok",
+			"persisted",
+			"values"
+		],
+		"tune_set": [
+			"applied",
+			"file",
+			"flowOffload",
+			"ok",
+			"persisted",
+			"reason",
+			"reloaded"
+		],
+		"update_apply": [
+			"current",
+			"dryRun",
+			"from",
+			"guard",
+			"hint",
+			"latest",
+			"migrated",
+			"ok",
+			"packages",
+			"reason",
+			"running",
+			"to",
+			"verified"
+		],
+		"update_check": [
+			"caBundle",
+			"comparable",
+			"configSchema",
+			"current",
+			"hint",
+			"key",
+			"latest",
+			"manifestPath",
+			"minAgentVersion",
+			"newer",
+			"notes",
+			"ok",
+			"packages",
+			"reason",
+			"url"
+		],
+		"update_rollback": [
+			"guard",
+			"migrated",
+			"ok",
+			"packages",
+			"reason"
+		],
+		"update_status": [
+			"at",
+			"from",
+			"migrated",
+			"packages",
+			"to"
+		]
+	},
+	"bm.pppoe": {
+		"action": [
+			"action",
+			"ok",
+			"pool",
+			"reason",
+			"sections",
+			"skipped"
+		],
+		"carriers": [
+			"carriers",
+			"ok",
+			"reason"
+		],
+		"info": [
+			"apiVersion",
+			"blind",
+			"legacy",
+			"name",
+			"pools",
+			"release",
+			"router",
+			"settings",
+			"started",
+			"uptime"
+		],
+		"pool_add": [
+			"created",
+			"findings",
+			"id",
+			"ok",
+			"reason"
+		],
+		"pool_check": [
+			"findings",
+			"ok",
+			"reason",
+			"router"
+		],
+		"pool_create": [
+			"created",
+			"findings",
+			"id",
+			"ok",
+			"reason"
+		],
+		"pool_delete": [
+			"id",
+			"legacy",
+			"ok",
+			"reason",
+			"removed"
+		],
+		"pool_set": [
+			"changed",
+			"findings",
+			"id",
+			"ok",
+			"reason"
+		],
+		"reconcile": [
+			"ok",
+			"pools"
+		],
+		"sessions": [
+			"blind",
+			"limit",
+			"offset",
+			"sessions",
+			"total",
+			"truncated"
+		],
+		"settings_get": [
+			"counter_interval",
+			"enabled",
+			"redial_after",
+			"redial_batch"
+		],
+		"settings_set": [
+			"ok",
+			"reason",
+			"settings"
+		],
+		"stats": [
+			"eventsHandled",
+			"indexBuilds",
+			"indexSize",
+			"lastPassMs",
+			"pass",
+			"queueDepth",
+			"redials",
+			"rssKb",
+			"served",
+			"sessions",
+			"ticks",
+			"uptime"
+		]
+	},
+	"bm.wanbind": {
+		"assignments": [
+			"assignments"
+		],
+		"bind": [
+			"binding",
+			"due",
+			"ok",
+			"pending",
+			"reason"
+		],
+		"bind_check": [
+			"findings",
+			"ok"
+		],
+		"bind_many": [
+			"due",
+			"ok",
+			"pending",
+			"reason",
+			"refused",
+			"results",
+			"written"
+		],
+		"bindings": [
+			"band",
+			"bindings",
+			"counts",
+			"filtered",
+			"instances",
+			"maintained"
+		],
+		"flush": [
+			"bindings",
+			"forwardings",
+			"ok",
+			"reason",
+			"removed"
+		],
+		"info": [
+			"apiVersion",
+			"bindingsMaintained",
+			"configured",
+			"core",
+			"enabled",
+			"instances",
+			"interval",
+			"local",
+			"name",
+			"netifd",
+			"netlink",
+			"release",
+			"settings",
+			"started",
+			"uptime"
+		],
+		"instance_check": [
+			"allocated",
+			"effective",
+			"findings",
+			"moves",
+			"ok",
+			"pool",
+			"reason",
+			"scope"
+		],
+		"instance_delete": [
+			"forwardings",
+			"id",
+			"instance",
+			"ok",
+			"reason",
+			"removed"
+		],
+		"instance_set": [
+			"findings",
+			"flushed",
+			"instance",
+			"ok",
+			"pass",
+			"prepared",
+			"read",
+			"reason",
+			"unverified",
+			"verified"
+		],
+		"layout": [
+			"interfaces",
+			"ok",
+			"reason",
+			"stated"
+		],
+		"lease": [
+			"action",
+			"handled",
+			"ok",
+			"reason"
+		],
+		"pin": [
+			"evicted",
+			"mac",
+			"ok",
+			"reason",
+			"wan"
+		],
+		"reassign": [
+			"from",
+			"mac",
+			"ok",
+			"reason",
+			"wan"
+		],
+		"reconcile": [
+			"core",
+			"due",
+			"folded",
+			"ok",
+			"passes",
+			"pending",
+			"reason"
+		],
+		"release": [
+			"mac",
+			"ok",
+			"queued",
+			"reason"
+		],
+		"reload": [
+			"due",
+			"instances",
+			"kept",
+			"ok",
+			"pending",
+			"rebuilt"
+		],
+		"rule_explain": [
+			"found",
+			"ok",
+			"read",
+			"rule"
+		],
+		"rules": [
+			"bands",
+			"capped",
+			"count",
+			"limit",
+			"main",
+			"offset",
+			"ok",
+			"raw",
+			"read",
+			"reasonsOmitted",
+			"rules",
+			"tables"
+		],
+		"settings_get": [
+			"band",
+			"catch_all_pref_base",
+			"catch_all_table",
+			"direct_pref_base",
+			"enabled",
+			"interval",
+			"lan_local",
+			"local",
+			"local_pref_base",
+			"release_grace",
+			"rule_pref_base",
+			"wan_error_grace",
+			"wan_table_base",
+			"wan_warn_uptime"
+		],
+		"settings_set": [
+			"ok",
+			"reason",
+			"settings"
+		],
+		"stats": [
+			"assigned",
+			"core",
+			"eventsHandled",
+			"lastPassMs",
+			"netifd",
+			"netlink",
+			"pass",
+			"queueDepth",
+			"released",
+			"rssKb",
+			"served",
+			"ticks",
+			"timings",
+			"uptime"
+		],
+		"unassign": [
+			"mac",
+			"ok",
+			"reason"
+		],
+		"unbind": [
+			"id",
+			"ok",
+			"reason",
+			"removed",
+			"swept"
+		],
+		"unbind_many": [
+			"due",
+			"ok",
+			"pending",
+			"reason",
+			"removed",
+			"results"
+		],
+		"verify": [
+			"checked",
+			"extra",
+			"missing",
+			"ok",
+			"present",
+			"read",
+			"reason"
+		],
+		"waiting": [
+			"capped",
+			"counts",
+			"limit",
+			"offset",
+			"total",
+			"waiting"
+		],
+		"wans": [
+			"carriers",
+			"ok",
+			"reason",
+			"wans"
+		]
+	}
+}

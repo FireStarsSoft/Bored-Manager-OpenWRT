@@ -4,14 +4,18 @@ import type { ModuleExecResult } from '@shared/modules'
 import type { OkResult } from '@shared/types'
 import activate from '../../openwrt/main/index'
 import type { JobsSnapshot } from '../../openwrt/main/jobs'
+import { fakeAgent, healthyReadiness, type AgentDaemon } from '../helpers/agent'
 import { moduleHarness, sharedModuleConfig, type ModuleHarness } from '../helpers/module-harness'
 
 /**
  * Installing what a router is missing.
  *
- * Everything here is one shape of the same worry: the only strings that reach a
- * shell come from `packages.ts`. The form contributes three booleans and
- * nothing else, and the check that produced a plan is the check the user read.
+ * Every package the user ticks is one `bm.agent install_package` call now,
+ * polled with `install_status` until the router says it is done or failed -
+ * `setup/install.ts` sends no shell command at all, which is most of what
+ * changed here. The check side is nearly the file it always was: the form
+ * still contributes three booleans and nothing else, and the plan a check
+ * produced is still the plan the apply spends.
  */
 
 const ok = (stdout: string, stderr = '', code = 0): ModuleExecResult => ({
@@ -19,9 +23,6 @@ const ok = (stdout: string, stderr = '', code = 0): ModuleExecResult => ({
   stdout,
   stderr
 })
-
-/** Mirrors `LOCK_RETRY_MS` in setup/install.ts. */
-const LOCK_RETRY_MS = 3_000
 
 const settle = async (rounds = 40): Promise<void> => {
   for (let index = 0; index < rounds; index++) {
@@ -31,12 +32,44 @@ const settle = async (rounds = 40): Promise<void> => {
 
 /**
  * The verify step asks the router a second time after a real delay, so a probe
- * that was already in flight when `apk add` returned cannot answer it. Nothing
- * here can be pumped with zero-length rounds; the wait has to be waited out.
+ * that was already in flight when the install finished cannot answer it.
+ * Nothing here can be pumped with zero-length rounds; the wait has to be
+ * waited out.
  */
 const settleVerifyRetry = async (): Promise<void> => {
   await new Promise((resolve) => setTimeout(resolve, 3_500))
   await settle()
+}
+
+/** A promise a test releases by hand, standing in for an `install_package` call still on the wire. */
+function gate(): { held: Promise<void>; release: () => void } {
+  let release = (): void => {}
+  const held = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  return { held, release }
+}
+
+/**
+ * What `bm.agent info` answers for every router below unless a test says
+ * otherwise. `methods` names the three verbs a 2.6.0 router publishes that
+ * this file's cases reach: `readiness` is what `probe/road.ts readRouter`
+ * checks for before it asks the question at all, and `install_package`/
+ * `install_status` are the install door itself. apiVersion 3 is the floor
+ * both of the latter are declared at (`packages/contract/bm.agent.json`); a
+ * fixture below it would have the fake's own policy refuse them with "Not
+ * found", which a router genuinely that old would too.
+ */
+const USABLE_AGENT: Record<string, unknown> = {
+  name: 'bm-agent',
+  release: '2.6.0',
+  apiVersion: 3,
+  schema: 2,
+  dataSchema: 2,
+  provides: [],
+  features: [],
+  guard: { armed: false },
+  methods: ['readiness', 'install_package', 'install_status']
 }
 
 interface Router {
@@ -48,17 +81,8 @@ interface Router {
   managers: string[]
   release: string
   freeKb: number
-  defaultRoute: boolean
-  /** Commands the router refused, by prefix. */
-  fail: string[]
-  /** stderr the refused command answers with, so a known failure can be told. */
-  failStderr: string
-  /**
-   * The `===IPRULE===` detail lines. Left alone this describes a router whose
-   * `ip` simply is iproute2; a test about the alternatives link supplies its
-   * own.
-   */
-  ipDetail: string[]
+  /** `bm.agent info`'s body, or `null` for a router with no agent at all. */
+  agent: Record<string, unknown> | null
 }
 
 function router(patch: Partial<Router> = {}): Router {
@@ -71,88 +95,111 @@ function router(patch: Partial<Router> = {}): Router {
     managers: ['/usr/bin/apk'],
     release: '25.12.5',
     freeKb: 8_192,
-    defaultRoute: true,
-    fail: [],
-    failStderr: 'ERROR: unable to select packages: kmod-pppoe (no such package)',
-    ipDetail: ['path /sbin/ip', 'real /sbin/ip'],
+    agent: USABLE_AGENT,
     ...patch
   }
 }
 
+/**
+ * The opening round trip's answer. Since T83 this is the whole of what a
+ * shell command tells the module about this router - no tools, no PPP, no
+ * space, no ip rule, because the readiness road answers every one of those
+ * over ubus instead (`readinessReplyFor` below).
+ */
 function probeOutput(state: Router): string {
   return [
     '===REL===',
     "DISTRIB_ID='OpenWrt'",
     `DISTRIB_RELEASE='${state.release}'`,
-    '===BOARD===',
-    JSON.stringify({ model: 'Test Router', release: { distribution: 'OpenWrt' } }),
-    '===TOOLS===',
-    '/sbin/ubus',
-    '/sbin/uci',
-    '/sbin/ip',
-    '/sbin/fw4',
-    '/usr/sbin/nft',
-    '/sbin/netifd',
-    '/sbin/logread',
-    ...(state.pppoe ? ['/usr/sbin/pppd'] : []),
-    ...(state.dnsmasq ? ['/usr/sbin/dnsmasq'] : []),
-    ...state.managers,
-    '===PPP===',
-    ...(state.pppoe ? ['plugin', 'kmod'] : []),
     '===PKG===',
     ...state.pkgDb,
     '===IDU===',
     state.uid,
-    '===SPACE===',
-    'Filesystem           1K-blocks      Used Available Use% Mounted on',
-    `/dev/loop0                8192      2048      ${state.freeKb}  25% /overlay`,
-    '===IPRULE===',
-    ...(state.ipRule ? ['ok'] : []),
-    ...state.ipDetail,
+    '===AGENT===',
+    ...(state.agent ? [JSON.stringify(state.agent)] : []),
     '===DONE==='
   ].join('\n')
 }
 
-function preflightOutput(state: Router): string {
-  return [
-    '===SPACE===',
-    'Filesystem           1K-blocks      Used Available Use% Mounted on',
-    `/dev/loop0                8192      2048      ${state.freeKb}  25% /overlay`,
-    '===ROUTE===',
-    ...(state.defaultRoute ? ['default via 192.168.1.1 dev eth0'] : [])
-  ].join('\n')
+/**
+ * `bm.agent readiness`'s reply for this router, read live off `state` so a
+ * capability a package install reveals (`REVEALS` below) is there the moment
+ * the verify step reprobes - a router really would answer differently the
+ * second time too.
+ */
+function readinessReplyFor(state: Router): Record<string, unknown> {
+  const hasApk = state.pkgDb.includes('apkdb') || state.pkgDb.includes('apkworld')
+  const hasOpkg = state.pkgDb.includes('opkgdb')
+  const uid = Number(state.uid)
+  const groups: Array<Record<string, unknown>> = []
+  if (!state.pppoe) {
+    groups.push({
+      key: 'pppoe',
+      title: 'PPPoE support',
+      packages: ['ppp', 'ppp-mod-pppoe', 'kmod-pppoe'],
+      purpose: 'Dialing PPPoE sessions'
+    })
+  }
+  if (!state.dnsmasq) {
+    groups.push({
+      key: 'dnsmasq',
+      title: 'DHCP leases',
+      packages: ['dnsmasq'],
+      purpose: 'Discovering LAN devices from DHCP leases'
+    })
+  }
+  const problem = !hasApk
+    ? hasOpkg
+      ? `This module needs OpenWrt 25.12 or newer. This router runs ${state.release || 'an unknown release'} and still uses opkg.`
+      : 'No apk package database on this router. This module needs OpenWrt 25.12 or newer, which replaced opkg with apk.'
+    : ''
+  const verdictState = problem ? 'blocked' : groups.length > 0 ? 'attention' : 'ready'
+
+  return healthyReadiness({
+    state: verdictState,
+    problem,
+    groups,
+    facts: {
+      release: state.release,
+      pkgDb: { apk: hasApk, opkg: hasOpkg },
+      uid: Number.isFinite(uid) ? uid : -1,
+      overlayFreeKb: state.freeKb,
+      policyRouting: state.ipRule,
+      ppp: { plugin: state.pppoe, kmod: state.pppoe, macvlan: false },
+      tools: [
+        'ubus',
+        'uci',
+        'ip',
+        'fw4',
+        'nft',
+        'netifd',
+        'logread',
+        ...(state.pppoe ? ['pppd'] : []),
+        ...(state.dnsmasq ? ['dnsmasq'] : [])
+      ],
+      services: { netifd: 'running', dnsmasq: state.dnsmasq ? 'running' : 'stopped', fw4: 'running' }
+    }
+  })
 }
 
-/** A router that answers the probe, the preflight and any package command. */
+/** A router that answers the opening round trip, `bm.agent readiness` and any other `bm.agent` ubus call. */
 function newRouter(
   state: Router,
-  options: { activeStreams?: string[] } = {}
-): { harness: ModuleHarness; runtime: ReturnType<typeof activate>; installs: string[] } {
-  const installs: string[] = []
+  options: { activeStreams?: string[]; beforeExec?: (command: string) => Promise<void> } = {}
+): { harness: ModuleHarness; runtime: ReturnType<typeof activate>; agent: AgentDaemon } {
+  const agent = fakeAgent({ apiVersion: 3, methods: ['readiness', 'install_package', 'install_status'] })
+  agent.on('readiness', () => readinessReplyFor(state))
   const harness = moduleHarness(
     'openwrt',
-    (command) => {
+    async (command) => {
+      if (options.beforeExec) await options.beforeExec(command)
       if (command.includes("echo '===REL==='")) return ok(probeOutput(state))
-      if (command.includes("echo '===ROUTE==='")) return ok(preflightOutput(state))
-      if (/^apk /.test(command)) {
-        installs.push(command)
-        if (state.fail.some((prefix) => command.startsWith(prefix))) {
-          // apk prints its progress to stdout and its reason to stderr, which
-          // is the whole point of reading them separately.
-          return ok('Downloading kmod-pppoe (6.6.104-r1)', state.failStderr, 1)
-        }
-        // The router really does gain the capability, so the verify step has
-        // something to find.
-        if (command.includes('kmod-pppoe')) state.pppoe = true
-        if (command.includes('ip-full')) state.ipRule = true
-        return ok('installed')
-      }
-      return ok('')
+      return agent.answer(command) ?? ok('')
     },
-    { config: sharedModuleConfig(null), ...options }
+    { config: sharedModuleConfig(null), activeStreams: options.activeStreams }
   )
   const runtime = activate(harness.ctx)
-  return { harness, runtime, installs }
+  return { harness, runtime, agent }
 }
 
 const check = async (
@@ -173,6 +220,85 @@ function lastJobs(harness: ModuleHarness): JobsSnapshot {
 const labels = (report: ModuleCheckReport, level: string): string[] =>
   report.findings.filter((finding) => finding.level === level).map((finding) => finding.label)
 
+interface InstallSim {
+  /** name -> refuse the call outright: `{ok:false, reason}`, no job starts. */
+  refuse?: Record<string, string>
+  /** name -> the job runs and settles `failed` with this reason. */
+  fail?: Record<string, string>
+  /** name -> `lockedRetry:true` on that job's ring entry. */
+  locked?: readonly string[]
+  /** The first package's own `update` step failed with this detail. */
+  updateFailDetail?: string
+  /**
+   * A package that answers success without the router ever gaining the
+   * capability - a kmod built for the wrong kernel looks exactly like this.
+   * Without it every successful install "reveals" the matching capability the
+   * way a real router would, via `REVEALS` below.
+   */
+  noReveal?: boolean
+}
+
+/** The one router fact each installable package is standing in for, once it lands. */
+const REVEALS: Record<string, (state: Router) => void> = {
+  'kmod-pppoe': (state) => {
+    state.pppoe = true
+  },
+  'ip-full': (state) => {
+    state.ipRule = true
+  },
+  dnsmasq: (state) => {
+    state.dnsmasq = true
+  }
+}
+
+/**
+ * `install_package`/`install_status`, answering the way every router this
+ * module ships against does today: `one()` still runs its steps inline
+ * (`packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc`, its own
+ * header comment at `:48-58`), so every job here settles in the same call and
+ * `install_status` is never asked for. The one test that drives a deferred
+ * reply scripts its own pair instead of this one.
+ */
+function installFake(agent: AgentDaemon, state: Router, sim: InstallSim = {}): void {
+  let seq = 0
+  agent.on('install_package', (args) => {
+    const name = typeof args.name === 'string' ? args.name : ''
+    if (sim.refuse?.[name]) return { ok: false, reason: sim.refuse[name] }
+    seq += 1
+    const failDetail = sim.fail?.[name] ?? null
+    const steps: Array<{ step: string; ok: boolean; detail: string }> = [
+      { step: 'space', ok: true, detail: `${state.freeKb} KB free` }
+    ]
+    if (args.update === true) {
+      const failedUpdate = typeof sim.updateFailDetail === 'string'
+      steps.push({
+        step: 'update',
+        ok: !failedUpdate,
+        detail: failedUpdate ? (sim.updateFailDetail as string) : 'index refreshed'
+      })
+    }
+    steps.push({ step: 'add', ok: !failDetail, detail: failDetail ?? 'installed' })
+    if (!failDetail && !sim.noReveal) REVEALS[name]?.(state)
+    return {
+      ok: !failDetail,
+      job: `install-${seq}`,
+      at: 1_700_000_000,
+      kind: 'one',
+      subject: name,
+      packages: [name],
+      state: failDetail ? 'failed' : 'done',
+      step: steps[steps.length - 1]?.step ?? '',
+      steps,
+      reason: failDetail ?? '',
+      freeKb: state.freeKb,
+      lockedRetry: sim.locked?.includes(name) ?? false,
+      name,
+      group: '',
+      started: true
+    }
+  })
+}
+
 describe('openwrt setup check: what would be installed, and whether it can be', () => {
   it('refuses when the login is not root, and says which login it is', async () => {
     const { harness, runtime } = newRouter(router({ uid: '1000' }))
@@ -191,7 +317,7 @@ describe('openwrt setup check: what would be installed, and whether it can be', 
     // an install flow that speaks a package manager this router does not have,
     // so it is refused here with the one thing the user can act on: which
     // release they are on, and which one this needs.
-    const { harness, runtime, installs } = newRouter(
+    const { harness, runtime, agent } = newRouter(
       router({ release: '24.10.2', pkgDb: ['opkgdb'], managers: ['/bin/opkg'] })
     )
     runtime.applyPollers?.()
@@ -203,7 +329,7 @@ describe('openwrt setup check: what would be installed, and whether it can be', 
     expect(report.findings[0].detail).toBe(
       'This module needs OpenWrt 25.12 or newer. This router runs 24.10.2 and still uses opkg.'
     )
-    expect(installs).toEqual([])
+    expect(agent.count('install_package')).toBe(0)
     runtime.dispose?.()
   })
 
@@ -220,6 +346,22 @@ describe('openwrt setup check: what would be installed, and whether it can be', 
     runtime.dispose?.()
   })
 
+  it('setup check refuses without a usable agent', async () => {
+    // Every install now ends at `bm.agent install_package`, so a router with
+    // no agent to answer it cannot run any of what follows - the SSH install
+    // path this page used to fall back to is exactly what this module gave up.
+    const { harness, runtime } = newRouter(router({ agent: null }))
+    runtime.applyPollers?.()
+    await settle(6)
+
+    const report = await check(harness, { pppoe: true })
+
+    expect(report.ok).toBe(false)
+    expect(report.findings[0].label).toBe('Installing packages needs the router packages')
+    expect(report.findings[0].detail).toContain('Router packages')
+    runtime.dispose?.()
+  })
+
   it('refuses an empty selection, and one that is already installed', async () => {
     const { harness, runtime } = newRouter(router({ pppoe: true }))
     runtime.applyPollers?.()
@@ -233,7 +375,7 @@ describe('openwrt setup check: what would be installed, and whether it can be', 
   })
 
   it('lists every package it would install and changes nothing while checking', async () => {
-    const { harness, runtime, installs } = newRouter(router())
+    const { harness, runtime, agent } = newRouter(router())
     runtime.applyPollers?.()
     await settle(6)
 
@@ -246,14 +388,16 @@ describe('openwrt setup check: what would be installed, and whether it can be', 
       'Install ppp-mod-pppoe',
       'Install kmod-pppoe'
     ])
-    expect(labels(report, 'info')[0]).toContain('Refresh the apk package index')
+    expect(labels(report, 'info')[0]).toContain('The router refreshes its package index first')
     // Refreshing the index is itself a change, and a slow one. It belongs to
     // the job the user confirms, not to the report they are reading.
-    expect(installs).toEqual([])
+    expect(agent.count('install_package')).toBe(0)
     runtime.dispose?.()
   })
 
-  it('blocks on an overlay with no room and warns on one that is nearly full', async () => {
+  it('setup check reads free space from the readiness facts', async () => {
+    // There is no dedicated preflight command any more: the same `===SPACE===`
+    // reading the capability probe already took is what this gate reads.
     const empty = newRouter(router({ freeKb: 200 }))
     empty.runtime.applyPollers?.()
     const tight = newRouter(router({ freeKb: 1_024 }))
@@ -271,87 +415,119 @@ describe('openwrt setup check: what would be installed, and whether it can be', 
     tight.runtime.dispose?.()
   })
 
-  it('warns about the two things that make an install fail on arrival', async () => {
-    const offline = newRouter(router({ defaultRoute: false }))
-    offline.runtime.applyPollers?.()
-    const snapshot = newRouter(router({ release: 'SNAPSHOT r28000' }))
-    snapshot.runtime.applyPollers?.()
+  it('warns when a kmod install targets a snapshot kernel', async () => {
+    // A kmod built for yesterday's snapshot kernel is refused by the manager,
+    // which is worth saying before the job rather than in step two of four.
+    const { harness, runtime } = newRouter(router({ release: 'SNAPSHOT r28000' }))
+    runtime.applyPollers?.()
     await settle(6)
 
-    const noRoute = await check(offline.harness, { pppoe: true })
-    const kernel = await check(snapshot.harness, { pppoe: true })
+    const kernel = await check(harness, { pppoe: true })
 
-    expect(noRoute.ok).toBe(true)
-    expect(labels(noRoute, 'warning')[0]).toContain('no default route')
-    // A kmod built for yesterday's snapshot kernel is refused by the manager,
-    // which is worth saying before the job rather than in step four of five.
+    expect(kernel.ok).toBe(true)
     expect(labels(kernel, 'warning')[0]).toContain('Kernel modules on a snapshot build')
-    offline.runtime.dispose?.()
-    snapshot.runtime.dispose?.()
+    runtime.dispose?.()
   })
 })
 
-describe('openwrt setup apply: the only commands it can produce', () => {
-  it('refreshes the index, installs each package and verifies the result', async () => {
-    const { harness, runtime, installs } = newRouter(router())
+describe('openwrt setup apply: install_package per package, and nothing else', () => {
+  it('setup install sends install_package per package and polls install_status to done', async () => {
+    const state = router()
+    const { harness, runtime, agent } = newRouter(state)
     runtime.applyPollers?.()
     await settle(6)
     const values = { pppoe: true }
     const report = await check(harness, values)
 
-    const started = await apply(harness, { token: report.token, values })
-    await settle()
+    // `ppp` is deferred once, the way a router running T43's executor would
+    // answer it - `running` first, `install_status` polled until `done`. The
+    // other two settle inline, which is what every router ships with today.
+    agent.on('install_package', (args) => {
+      const name = typeof args.name === 'string' ? args.name : ''
+      if (name !== 'ppp') {
+        // The verify step's reprobe has to find the capability now present,
+        // the way a real router would once every package actually landed.
+        if (name === 'kmod-pppoe') state.pppoe = true
+        return {
+          ok: true,
+          job: `job-${name}`,
+          state: 'done',
+          steps: [{ step: 'add', ok: true, detail: 'installed' }],
+          reason: '',
+          lockedRetry: false,
+          name
+        }
+      }
+      return { ok: true, job: 'job-ppp', state: 'running', steps: [], reason: '', name }
+    })
+    let polls = 0
+    agent.on('install_status', (args) => {
+      polls += 1
+      return {
+        ok: true,
+        jobs: [
+          {
+            job: args.job,
+            state: 'done',
+            steps: [{ step: 'add', ok: true, detail: 'installed' }],
+            reason: '',
+            lockedRetry: false,
+            name: 'ppp'
+          }
+        ],
+        running: '',
+        max: 20
+      }
+    })
 
+    const started = await apply(harness, { token: report.token, values })
     expect(started.ok).toBe(true)
-    expect(installs).toEqual([
-      'apk update',
-      "apk add 'ppp'",
-      "apk add 'ppp-mod-pppoe'",
-      "apk add 'kmod-pppoe'"
+    // One poll interval, waited out for real: the job runner's own `cancelled`
+    // check between polls has to see actual time pass.
+    await new Promise((resolve) => setTimeout(resolve, 1_300))
+    await settle(80)
+
+    expect(polls).toBe(1)
+    expect(agent.payloads('install_package').map((call) => call.name)).toEqual([
+      'ppp',
+      'ppp-mod-pppoe',
+      'kmod-pppoe'
     ])
     const job = lastJobs(harness).finished[0]
     expect(job.state).toBe('done')
-    expect(job.items.map((item) => item.status)).toEqual(['ok', 'ok', 'ok', 'ok', 'ok'])
-    expect(job.items[4].name).toContain('Verify')
+    expect(job.items.map((item) => item.status)).toEqual(['ok', 'ok', 'ok', 'ok'])
+    expect(job.items[3].name).toContain('Verify')
     runtime.dispose?.()
   })
 
-  it('produces no apk verb but update and add', async () => {
-    // `apk upgrade` is the one that matters: the OpenWRT documentation warns
-    // that upgrading every package on a running router can leave it unbootable,
-    // and nothing on this page has any business reaching for it. The package
-    // names are already allowlisted; this locks the verb in front of them.
-    const { harness, runtime, installs } = newRouter(router({ ipRule: false, dnsmasq: false }))
+  it('setup install refreshes the index only with the first package', async () => {
+    const state = router()
+    const { harness, runtime, agent } = newRouter(state)
     runtime.applyPollers?.()
     await settle(6)
-    const values = { pppoe: true, ipfull: true, dnsmasq: true }
+    installFake(agent, state)
+    const values = { pppoe: true }
     const report = await check(harness, values)
 
     await apply(harness, { token: report.token, values })
-    await settle()
+    await settle(80)
 
-    expect(installs).toEqual([
-      'apk update',
-      "apk add 'ppp'",
-      "apk add 'ppp-mod-pppoe'",
-      "apk add 'kmod-pppoe'",
-      "apk add 'ip-full'",
-      "apk add 'dnsmasq'"
+    expect(agent.payloads('install_package').map((call) => call.update)).toEqual([
+      true,
+      false,
+      false
     ])
-    const verbs = new Set(installs.map((command) => command.split(' ')[1]))
-    expect([...verbs].sort()).toEqual(['add', 'update'])
-    expect(harness.exec.mock.calls.map((call) => String(call[0])).join('\n')).not.toContain(
-      'apk upgrade'
-    )
     runtime.dispose?.()
   })
 
-  it('cannot be talked into running anything else', async () => {
+  it('setup install sends no shell command', async () => {
     // The checkboxes choose which frozen group runs; they are never part of a
-    // command. Anything that is not exactly a truthy checkbox is simply off.
-    const { harness, runtime, installs } = newRouter(router({ ipRule: false }))
+    // call. Anything that is not exactly a truthy checkbox is simply off.
+    const state = router()
+    const { harness, runtime, agent } = newRouter(state)
     runtime.applyPollers?.()
     await settle(6)
+    installFake(agent, state)
     const values = {
       pppoe: true,
       ipfull: '; rm -rf / #',
@@ -361,236 +537,145 @@ describe('openwrt setup apply: the only commands it can produce', () => {
     }
     const report = await check(harness, values)
 
-    await apply(harness, { token: report.token, values })
-    await settle()
+    const before = harness.exec.mock.calls.length
+    const started = await apply(harness, { token: report.token, values })
+    await settle(80)
 
-    expect(installs).toEqual([
-      'apk update',
-      "apk add 'ppp'",
-      "apk add 'ppp-mod-pppoe'",
-      "apk add 'kmod-pppoe'"
-    ])
-    // The name is only half the allowlist; the verb in front of it is the other
-    // half, and `apk upgrade` on a running router can leave it unbootable.
-    expect(new Set(installs.map((command) => command.split(' ')[1]))).toEqual(
-      new Set(['update', 'add'])
-    )
-    const everything = harness.exec.mock.calls.map((call) => String(call[0])).join('\n')
+    expect(started.ok).toBe(true)
+    // Every command the install phase sent, the general capability probe
+    // aside (the verify step's reprobe uses it too, and that is not a shell
+    // command this file builds - it is the same probe every other page runs).
+    const seen = harness.exec.mock.calls
+      .slice(before)
+      .map((call) => String(call[0]))
+      .filter((command) => !command.includes("echo '===REL==='"))
+    expect(seen.length).toBeGreaterThan(0)
+    for (const command of seen) {
+      expect(command.startsWith('ubus -S call bm.agent')).toBe(true)
+    }
+    const everything = seen.join(' ')
     expect(everything).not.toContain('rm -rf')
     expect(everything).not.toContain('reboot')
     expect(everything).not.toContain('evil-package')
-    expect(everything).not.toContain('apk upgrade')
+    expect(agent.payloads('install_package').map((call) => call.name)).toEqual([
+      'ppp',
+      'ppp-mod-pppoe',
+      'kmod-pppoe'
+    ])
+    const job = lastJobs(harness).finished[0]
+    expect(job.state).toBe('done')
     runtime.dispose?.()
   })
 
-  it('warns on a failed index refresh and installs anyway', async () => {
+  it('setup install warns when the index refresh fails, and installs anyway', async () => {
     // One unreachable feed used to cancel the whole job, including packages the
     // router already had cached. An index that is genuinely unusable is
     // reported by the install steps themselves, which are the ones that need it.
-    const { harness, runtime, installs } = newRouter(
-      router({ fail: ['apk update'], failStderr: 'ERROR: unable to fetch https://feed/x86_64' })
-    )
+    const state = router()
+    const { harness, runtime, agent } = newRouter(state)
     runtime.applyPollers?.()
     await settle(6)
+    installFake(agent, state, { updateFailDetail: 'unable to fetch https://feed/x86_64' })
     const values = { pppoe: true }
     const report = await check(harness, values)
 
     await apply(harness, { token: report.token, values })
-    await settle()
+    await settle(80)
 
-    expect(installs).toEqual([
-      'apk update',
-      "apk add 'ppp'",
-      "apk add 'ppp-mod-pppoe'",
-      "apk add 'kmod-pppoe'"
-    ])
     const job = lastJobs(harness).finished[0]
     expect(job.state).toBe('done')
     expect(job.items[0].status).toBe('warning')
-    // apk streams `Downloading ...` to stdout, so a reader that concatenated
-    // both streams and took the last line reported a download in flight as the
-    // reason the refresh failed.
     expect(job.items[0].message).toContain('unable to fetch')
-    expect(job.items[0].message).not.toContain('Downloading')
     expect(job.items.slice(1).every((item) => item.status === 'ok')).toBe(true)
     runtime.dispose?.()
   })
 
-  it('stops at the first package that will not install', async () => {
-    const { harness, runtime, installs } = newRouter(router({ fail: ["apk add 'ppp-mod-pppoe'"] }))
+  it('setup install mentions a retried database lock', async () => {
+    const state = router({ dnsmasq: false })
+    const { harness, runtime, agent } = newRouter(state)
     runtime.applyPollers?.()
     await settle(6)
+    installFake(agent, state, { locked: ['dnsmasq'] })
+    const values = { dnsmasq: true }
+    const report = await check(harness, values)
+
+    await apply(harness, { token: report.token, values })
+    await settle(80)
+
+    const job = lastJobs(harness).finished[0]
+    expect(job.state).toBe('done')
+    expect(job.items[0].status).toBe('ok')
+    expect(job.items[0].message).toContain('locked once')
+    runtime.dispose?.()
+  })
+
+  it('setup install stops at the first package that will not install', async () => {
+    const state = router()
+    const { harness, runtime, agent } = newRouter(state)
+    runtime.applyPollers?.()
+    await settle(6)
+    installFake(agent, state, {
+      refuse: { 'ppp-mod-pppoe': 'unable to select packages: kmod-pppoe (no such package)' }
+    })
     const values = { pppoe: true }
     const report = await check(harness, values)
 
     await apply(harness, { token: report.token, values })
-    await settle()
+    await settle(80)
 
-    expect(installs).toEqual(['apk update', "apk add 'ppp'", "apk add 'ppp-mod-pppoe'"])
+    expect(agent.payloads('install_package').map((call) => call.name)).toEqual([
+      'ppp',
+      'ppp-mod-pppoe'
+    ])
     const job = lastJobs(harness).finished[0]
     expect(job.state).toBe('partial')
-    expect(job.items[2].status).toBe('error')
-    // The reason lives only in apk's own output, and the command it came from
-    // was built here - there is no credential anywhere near it.
-    expect(job.items[2].message).toContain('unable to select packages')
-    expect(job.items.slice(3).every((item) => item.status === 'skipped')).toBe(true)
+    expect(job.items[0].status).toBe('ok')
+    expect(job.items[1].status).toBe('error')
+    // The reason lives only in the router's own answer, repeated back exactly.
+    expect(job.items[1].message).toContain('unable to select packages')
+    expect(job.items.slice(2).every((item) => item.status === 'skipped')).toBe(true)
     runtime.dispose?.()
   })
-
-  it('translates the two apk failures that have a next step, and retries the lock once', async () => {
-    // Both read as apk internals otherwise, and both have a next step that is
-    // not "try again": one is a page the user has open in another tab, the
-    // other is a package state this module deliberately will not repair.
-    const locked = newRouter(
-      router({
-        fail: ["apk add 'ppp'"],
-        failStderr: 'ERROR: Unable to lock database: Resource temporarily unavailable'
-      })
-    )
-    locked.runtime.applyPollers?.()
-    const broken = newRouter(
-      router({ fail: ["apk add 'ppp'"], failStderr: '  breaks: world[base-files=1.0-r3]' })
-    )
-    broken.runtime.applyPollers?.()
-    await settle(6)
-
-    for (const module of [locked, broken]) {
-      const values = { pppoe: true }
-      const report = await check(module.harness, values)
-      await apply(module.harness, { token: report.token, values })
-    }
-    // Long enough for the one lock retry, which is timed rather than polled.
-    await new Promise((resolve) => setTimeout(resolve, LOCK_RETRY_MS + 200))
-    await settle()
-
-    expect(lastJobs(broken.harness).finished[0].items[1].message).toContain(
-      'the package index and the installed system disagree after a sysupgrade'
-    )
-    // Retried exactly once: the lock belongs to a page the user can close in
-    // the seconds this waits, and apk does not queue behind it.
-    expect(locked.installs).toEqual(['apk update', "apk add 'ppp'", "apk add 'ppp'"])
-    expect(lastJobs(locked.harness).finished[0].items[1].message).toContain(
-      "LuCI's Software page is holding the package database"
-    )
-    locked.runtime.dispose?.()
-    broken.runtime.dispose?.()
-    // The three-second wait above is most of this test's wall time.
-  }, 15_000)
 
   it('fails the verify step when the router still cannot do it', async () => {
     const state = router()
-    const { harness, runtime } = newRouter(state)
+    const { harness, runtime, agent } = newRouter(state)
     runtime.applyPollers?.()
     await settle(6)
+    // Every install call succeeds and the capability never appears - a kmod
+    // that installed against the wrong kernel looks exactly like this.
+    installFake(agent, state, { noReveal: true })
     const values = { pppoe: true }
     const report = await check(harness, values)
-    // Every command succeeds and the capability never appears - a kmod that
-    // installed against the wrong kernel looks exactly like this.
-    state.pppoe = false
-    harness.exec.mockImplementation(async (command) => {
-      if (command.includes("echo '===REL==='")) return ok(probeOutput(state))
-      return ok('')
-    })
 
     await apply(harness, { token: report.token, values })
     await settleVerifyRetry()
 
     const job = lastJobs(harness).finished[0]
     expect(job.state).toBe('partial')
-    expect(job.items[4].status).toBe('error')
-    expect(job.items[4].message).toContain('PPPoE support still not available')
-    runtime.dispose?.()
-  })
-
-  it('blames the alternatives link, not a reboot, when ip-full is on and unused', async () => {
-    // The case that had no test and produced three identical `partial` jobs in
-    // a row on a real router: `apk add ip-full` succeeds, the binary is on disk
-    // and works when called by its own path, and `/sbin/ip` is still the
-    // BusyBox symlink - so the capability the verify step looks for is still
-    // missing and reinstalling will never bring it back.
-    const state = router({ ipRule: false })
-    const { harness, runtime } = newRouter(state)
-    runtime.applyPollers?.()
-    await settle(6)
-    const values = { ipfull: true }
-    const report = await check(harness, values)
-
-    harness.exec.mockImplementation(async (command: string) => {
-      if (command.includes("echo '===REL==='")) {
-        // Installed, working, and not what `ip` means.
-        state.ipDetail = ['path /sbin/ip', 'real /bin/busybox', 'libexec', 'libexecok']
-        return ok(probeOutput(state))
-      }
-      if (command.includes("echo '===ROUTE==='")) return ok(preflightOutput(state))
-      return ok('installed')
-    })
-
-    await apply(harness, { token: report.token, values })
-    await settleVerifyRetry()
-
-    const job = lastJobs(harness).finished[0]
-    expect(job.state).toBe('partial')
-    const verify = job.items[job.items.length - 1]
-    expect(verify.status).toBe('error')
-    expect(verify.message).toContain('/usr/libexec/ip-full')
-    expect(verify.message).toContain('ln -sf')
-    // The one remedy that cannot possibly help here, and the only one this
-    // step used to offer.
-    expect(verify.message).not.toContain('reboot')
-    runtime.dispose?.()
-  })
-
-  it('says no package can help when the kernel refuses the table', async () => {
-    const state = router({ ipRule: false })
-    const { harness, runtime } = newRouter(state)
-    runtime.applyPollers?.()
-    await settle(6)
-    const values = { ipfull: true }
-    const report = await check(harness, values)
-
-    harness.exec.mockImplementation(async (command: string) => {
-      if (command.includes("echo '===REL==='")) {
-        // iproute2 is what `ip` resolves to, and it still cannot do it.
-        state.ipDetail = ['path /sbin/ip', 'real /usr/libexec/ip-full', 'libexec']
-        return ok(probeOutput(state))
-      }
-      if (command.includes("echo '===ROUTE==='")) return ok(preflightOutput(state))
-      return ok('installed')
-    })
-
-    await apply(harness, { token: report.token, values })
-    await settleVerifyRetry()
-
-    const job = lastJobs(harness).finished[0]
-    const verify = job.items[job.items.length - 1]
-    expect(verify.status).toBe('error')
-    expect(verify.message).toContain('kernel')
-    expect(verify.message).not.toContain('reboot')
+    expect(job.items[3].status).toBe('error')
+    expect(job.items[3].message).toContain('PPPoE support still not available')
     runtime.dispose?.()
   })
 
   it('reads the router twice before calling a capability missing', async () => {
     // `refreshCapabilities` joins a probe that is already in flight, and the
     // readiness poller is guaranteed to be running while this page is open. A
-    // tick whose PROBE_COMMAND went out before `apk add` returned would answer
-    // the verify step with what was true before the install, so the step asks
-    // again rather than failing a job the router would disagree with.
-    const state = router({ pppoe: false })
-    const { harness, runtime } = newRouter(state)
+    // tick whose probe went out before the install finished would otherwise
+    // answer the verify step with what was true before it.
+    const state = router()
+    const { harness, runtime, agent } = newRouter(state)
     runtime.applyPollers?.()
     await settle(6)
+    installFake(agent, state, { noReveal: true })
     const values = { pppoe: true }
     const report = await check(harness, values)
 
     let probes = 0
-    harness.exec.mockImplementation(async (command: string) => {
-      if (command.includes("echo '===REL==='")) {
-        probes += 1
-        // Stale on the first read after the install, current on the second.
-        return ok(probeOutput({ ...state, pppoe: probes > 1 }))
-      }
-      if (command.includes("echo '===ROUTE==='")) return ok(preflightOutput(state))
-      return ok('installed')
+    agent.on('readiness', () => {
+      probes += 1
+      // Stale on the first read after the install, current on the second.
+      return readinessReplyFor({ ...state, pppoe: probes > 1 })
     })
 
     await apply(harness, { token: report.token, values })
@@ -603,9 +688,11 @@ describe('openwrt setup apply: the only commands it can produce', () => {
   it('will not apply a token twice, or one whose form changed', async () => {
     // Both groups are missing here, so ticking the second box is a real change
     // to what would run - and what runs must be what the report described.
-    const { harness, runtime, installs } = newRouter(router({ ipRule: false }))
+    const state = router({ ipRule: false })
+    const { harness, runtime, agent } = newRouter(state)
     runtime.applyPollers?.()
     await settle(6)
+    installFake(agent, state)
     const values = { pppoe: true }
 
     const first = await check(harness, values)
@@ -617,16 +704,16 @@ describe('openwrt setup apply: the only commands it can produce', () => {
 
     expect(first.ok).toBe(true)
     expect(tampered).toMatchObject({ ok: false })
-    expect(installs).toEqual([])
+    expect(agent.count('install_package')).toBe(0)
 
     const second = await check(harness, values)
     const started = await apply(harness, { token: second.token, values })
-    await settle()
+    await settle(80)
     const replay = await apply(harness, { token: second.token, values })
 
     expect(started.ok).toBe(true)
     expect(replay).toMatchObject({ ok: false })
-    expect(installs).toHaveLength(4)
+    expect(agent.count('install_package')).toBe(3)
     runtime.dispose?.()
   })
 })
@@ -641,7 +728,8 @@ describe('openwrt readiness poller', () => {
     expect(harness.pollers[2].start).toHaveBeenCalledWith(30_000)
     const before = harness.exec.mock.calls.length
     await harness.ticks[2]()
-    expect(harness.exec.mock.calls.length).toBe(before + 1)
+    // One readiness cycle: the opening round trip, then `bm.agent readiness`.
+    expect(harness.exec.mock.calls.length).toBe(before + 2)
     runtime.dispose?.()
   })
 
@@ -686,12 +774,8 @@ describe('openwrt readiness poller', () => {
   })
 })
 
-/**
- * The two things the install flow could not do: put a group back on a router
- * that reports it as present, and notice that the overlay filled up half way
- * through a group of three.
- */
-describe('openwrt setup: running the install again, and running out of room', () => {
+/** What is left of "running the install again" once the SSH preflight is gone. */
+describe('openwrt setup: running the install again', () => {
   it('refuses a present group without repair, and plans it with repair', async () => {
     const { harness, runtime } = newRouter(router({ pppoe: true }))
     runtime.applyPollers?.()
@@ -707,7 +791,8 @@ describe('openwrt setup: running the install again, and running out of room', ()
     expect(repaired.ok).toBe(true)
     // Named for what it is, and honest about which router it is talking to:
     // `--force-reinstall` genuinely unpacks the files again, and it arrived in
-    // OpenWrt 25.12.3, so the detail says what an older apk will do instead.
+    // OpenWrt 25.12.3, so the detail says what an older apk will do instead -
+    // on the router now, but still true of it.
     expect(labels(repaired, 'warning')).toContain(
       'Running the install again, including what is already present'
     )
@@ -720,60 +805,37 @@ describe('openwrt setup: running the install again, and running out of room', ()
     runtime.dispose?.()
   })
 
-  it('still emits nothing but add, and still cannot emit upgrade', async () => {
-    const { harness, runtime, installs } = newRouter(router({ pppoe: true }))
+  it('setup install passes force for run the install again', async () => {
+    const state = router({ pppoe: true })
+    const { harness, runtime, agent } = newRouter(state)
     runtime.applyPollers?.()
     await settle(6)
+    installFake(agent, state)
 
     const report = await check(harness, { pppoe: true, repair: true })
-    expect(await apply(harness, { token: report.token, values: { pppoe: true, repair: true } }))
-      .toMatchObject({ ok: true })
-    await settle(60)
+    const started = await apply(harness, {
+      token: report.token,
+      values: { pppoe: true, repair: true }
+    })
+    await settle(80)
 
-    // `--force-reinstall`, which OpenWrt patched into apk for 25.12.3, is what
-    // makes "install it again" mean anything at all: plain `apk add` on a
-    // package apk already lists does nothing.
-    expect(installs).toEqual([
-      'apk update',
-      "apk add --force-reinstall 'ppp'",
-      "apk add --force-reinstall 'ppp-mod-pppoe'",
-      "apk add --force-reinstall 'kmod-pppoe'"
+    expect(started.ok).toBe(true)
+    expect(agent.payloads('install_package')).toEqual([
+      { name: 'ppp', force: true, update: true },
+      { name: 'ppp-mod-pppoe', force: true, update: false },
+      { name: 'kmod-pppoe', force: true, update: false }
     ])
-    // The one command this module must never be able to produce, whatever a
-    // form sends: the OpenWRT documentation warns it can leave a running router
-    // unbootable.
-    expect(installs.join(' ')).not.toContain('upgrade')
+    const job = lastJobs(harness).finished[0]
+    expect(job.state).toBe('done')
     runtime.dispose?.()
   })
 
-  // A router on 25.12.0 to .2 has no --force-reinstall. It must not read as a
-  // failed install, and it must not read as a successful repair either.
-  it('falls back to a plain add when this apk has no --force-reinstall', async () => {
-    const { harness, runtime, installs } = newRouter(
-      router({
-        pppoe: true,
-        fail: ['apk add --force-reinstall'],
-        failStderr: "apk: unrecognized option '--force-reinstall'"
-      })
-    )
+  it('keeps the repair flag inside the token, not just the form', async () => {
+    const state = router({ pppoe: true })
+    const { harness, runtime, agent } = newRouter(state)
     runtime.applyPollers?.()
     await settle(6)
-
-    const report = await check(harness, { pppoe: true, repair: true })
-    expect(await apply(harness, { token: report.token, values: { pppoe: true, repair: true } }))
-      .toMatchObject({ ok: true })
-    await settle(60)
-
-    // Tried, refused, and then done the only way this router can do it.
-    expect(installs).toContain("apk add --force-reinstall 'ppp'")
-    expect(installs).toContain("apk add 'ppp'")
-    runtime.dispose?.()
-  })
-
-  it('keeps the repair flag out of the shell and inside the token', async () => {
-    const { harness, runtime, installs } = newRouter(router({ pppoe: true }))
-    runtime.applyPollers?.()
-    await settle(6)
+    installFake(agent, state)
 
     const report = await check(harness, { pppoe: true, repair: true })
     // The values the apply carries have to be the values that were checked, so
@@ -782,61 +844,94 @@ describe('openwrt setup: running the install again, and running out of room', ()
     expect(await apply(harness, { token: report.token, values: { pppoe: true } })).toMatchObject({
       ok: false
     })
-    expect(installs).toEqual([])
+    expect(agent.count('install_package')).toBe(0)
     runtime.dispose?.()
   })
 
-  it('stops between packages when the overlay filled up, and says what is done', async () => {
-    // The check reads free space once, before anything is written. A group of
-    // three on a router with a few megabytes spare can run it out on the second
-    // one, which apk then reports as a failed install on a router that is now
-    // also full.
-    const state = router({ freeKb: 8_192 })
-    const { harness, runtime, installs } = newRouter(state)
-    runtime.applyPollers?.()
-    await settle(6)
-
-    const report = await check(harness, { pppoe: true })
-    expect(report.ok).toBe(true)
-    // The first package goes on, and the overlay fills while it does.
-    state.freeKb = 64
-    expect(await apply(harness, { token: report.token, values: { pppoe: true } })).toMatchObject({
-      ok: true
+  it('setup install stops between packages when cancelled', async () => {
+    const state = router()
+    const firstInstall = gate()
+    let gated = false
+    const { harness, runtime, agent } = newRouter(state, {
+      beforeExec: async (command) => {
+        if (!gated && command.includes('install_package') && command.includes('"name":"ppp"')) {
+          gated = true
+          await firstInstall.held
+        }
+      }
     })
+    installFake(agent, state)
+    runtime.applyPollers?.()
+    await settle(6)
+    const values = { pppoe: true }
+    const report = await check(harness, values)
+
+    const started = await apply(harness, { token: report.token, values })
+    expect(started.ok).toBe(true)
+    await settle(5)
+    // The first package's call is held on the wire; cancel while it is still
+    // in flight, then let it land. Work already in flight is never killed.
+    harness.handlers.get('jobCancel')?.(started.data)
+    firstInstall.release()
     await settle(80)
 
-    expect(installs).toEqual(['apk update', "apk add 'ppp'"])
     const job = lastJobs(harness).finished[0]
-    // 'partial' rather than 'error': the index refresh and the first package
-    // both succeeded, and the job says so instead of reporting the whole run as
-    // a failure the user has to unpick.
-    expect(job?.state).toBe('partial')
-    const failed = job?.items.find((item) => item.status === 'error')
-    expect(failed?.message).toContain('stopped before installing ppp-mod-pppoe')
-    expect(failed?.message).toContain('64 KB')
-    // What is already on the router stays on it; nothing is rolled back.
-    expect(failed?.message).toContain('stays')
+    expect(job.state).toBe('cancelled')
+    expect(agent.count('install_package')).toBe(1)
+    expect(job.items.map((item) => item.status)).toEqual(['ok', 'cancelled', 'cancelled', 'cancelled'])
     runtime.dispose?.()
   })
 
-  it('does not pay for a second df before the first package', async () => {
-    const { harness, runtime } = newRouter(router())
+  it('setup install stops polling a package the job cancelled', async () => {
+    // The other cancel test stops the job between packages, which the runner
+    // itself does. This one is about the wait: the router took the install and
+    // is still working on it, so this side is inside its own poll loop, and a
+    // cancel has to end that loop rather than sit through the whole deadline.
+    const state = router()
+    const { harness, runtime, agent } = newRouter(state)
     runtime.applyPollers?.()
     await settle(6)
+    const values = { pppoe: true }
+    const report = await check(harness, values)
 
-    const report = await check(harness, { pppoe: true })
-    const before = harness.exec.mock.calls.filter((call) =>
-      String(call[0]).includes("echo '===ROUTE==='")
-    ).length
-    await apply(harness, { token: report.token, values: { pppoe: true } })
-    await settle(80)
+    agent.on('install_package', (args) => ({
+      ok: true,
+      job: 'job-ppp',
+      state: 'running',
+      steps: [],
+      reason: '',
+      name: typeof args.name === 'string' ? args.name : ''
+    }))
+    let polls = 0
+    agent.on('install_status', (args) => {
+      polls += 1
+      return {
+        ok: true,
+        jobs: [{ job: args.job, state: 'running', steps: [], reason: '', lockedRetry: false, name: 'ppp' }],
+        running: String(args.job ?? ''),
+        max: 20
+      }
+    })
 
-    // One reading per package after the first, and not one for the first:
-    // nothing has been written since the check took its own seconds ago.
-    const after = harness.exec.mock.calls.filter((call) =>
-      String(call[0]).includes("echo '===ROUTE==='")
-    ).length
-    expect(after - before).toBe(2)
+    const started = await apply(harness, { token: report.token, values })
+    expect(started.ok).toBe(true)
+    // One poll interval of real time, so the loop is inside its own wait.
+    await new Promise((resolve) => setTimeout(resolve, 1_300))
+    await settle(20)
+    const before = polls
+    expect(before).toBeGreaterThanOrEqual(1)
+
+    harness.handlers.get('jobCancel')?.(started.data)
+    await new Promise((resolve) => setTimeout(resolve, 1_300))
+    await settle(40)
+
+    const job = lastJobs(harness).finished[0]
+    expect(job.state).toBe('cancelled')
+    // The router is left installing - work already on the wire is never killed -
+    // but nothing here asks it again, and no later package is started.
+    expect(polls).toBeLessThanOrEqual(before + 1)
+    expect(agent.count('install_package')).toBe(1)
+    expect(job.items[0]?.status).toBe('cancelled')
     runtime.dispose?.()
   })
 })

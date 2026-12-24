@@ -46,27 +46,22 @@ import {
   WANBIND_API,
   type WanbindBindReply,
   type WanbindBindSpec,
-  type WanbindBindingsReply,
   type WanbindCheckReply,
   type WanbindInfo,
   type WanbindInstanceCheckReply,
   type WanbindInstanceDeleteReply,
   type WanbindInstanceSetReply,
   type WanbindInstanceSpec,
-  type WanbindLayoutReply,
   type WanbindSettings,
   type WanbindStats,
   type WanbindBindManyReply,
   type WanbindUnbindManyReply,
-  type WanbindUnbindReply,
-  type WanbindWansReply,
-  type WanbindAssignment,
+  type WanbindUnbindReply
 } from './wanbind-types'
 import type {
   WanbindRulesReply,
   WanbindVerifyReply,
-  WanbindRuleExplainReply,
-  WanbindWaitingReply
+  WanbindRuleExplainReply
 } from './wanbind-monitor-types'
 
 
@@ -142,79 +137,6 @@ export function wanbindSettingsGet(
   return call<WanbindSettings>(deps, 'settings_get')
 }
 
-/** Who is on which WAN. `id` empty means every instance. */
-export function wanbindAssignments(
-  deps: AgentDeps,
-  id = ''
-): Promise<AgentCallResult<{ assignments: WanbindAssignment[] }>> {
-  return call<{ assignments: WanbindAssignment[] }>(deps, 'assignments', { instance: id })
-}
-
-/** And who is not, with their place in the queue. */
-export interface WanbindWaitingOptions {
-  limit?: number
-  offset?: number
-  /**
-   * Devices an instance is deliberately leaving alone because a one-to-one
-   * binding already decides their address.
-   *
-   * Off by default on the router, and asked for here because the table shows
-   * them: they are not waiting for anything, and on a router with five hundred
-   * bindings under four instances they were most of the answer.
-   */
-  includeReserved?: boolean
-}
-
-export function wanbindWaiting(
-  deps: AgentDeps,
-  id = '',
-  options: WanbindWaitingOptions = {}
-): Promise<AgentCallResult<WanbindWaitingReply>> {
-  return call<WanbindWaitingReply>(deps, 'waiting', {
-    instance: id,
-    limit: Math.trunc(options.limit ?? 500),
-    offset: Math.trunc(options.offset ?? 0),
-    include_reserved: options.includeReserved === true
-  })
-}
-
-/**
- * Every binding the router has, refused and disabled ones included.
- *
- * The refused ones are why nothing is filtered here: a section the daemon will
- * not accept installs no rule and appears nowhere else at all, and a list that
- * quietly dropped it would be a binding the operator created, cannot see and
- * cannot delete.
- *
- * `source` narrows to `manual` or to one instance's derived seats.
- */
-export function wanbindBindings(
-  deps: AgentDeps,
-  id = '',
-  source = ''
-): Promise<AgentCallResult<WanbindBindingsReply>> {
-  return call<WanbindBindingsReply>(deps, 'bindings', { id, source })
-}
-
-/**
- * The router's own reading of its interfaces, with the evidence for each.
- *
- * Asked of the router rather than worked out here, and that is the whole point:
- * the two halves must not be able to reach different conclusions about which
- * side of the router an interface is on. This module used to decide it from the
- * device name, which is true of a stock build and of nothing else - a LAN on a
- * VLAN, a plain port or a radio was read as a WAN and every address behind it
- * was refused.
- */
-export function wanbindLayout(deps: AgentDeps): Promise<AgentCallResult<WanbindLayoutReply>> {
-  return call<WanbindLayoutReply>(deps, 'layout')
-}
-
-/** The interfaces a WAN port or a carrier could be, for the forms that ask. */
-export function wanbindWans(deps: AgentDeps): Promise<AgentCallResult<WanbindWansReply>> {
-  return call<WanbindWansReply>(deps, 'wans')
-}
-
 /**
  * Every ip rule on the router, and what the daemon makes of each one.
  *
@@ -236,6 +158,15 @@ export interface WanbindRulesOptions {
   reasons?: boolean
   /** netifd's three rules per interface as one row. On unless a caller says not. */
   collapse?: boolean
+  /**
+   * The routing-table panel, off unless a caller asks (O120, agent 3.0.0).
+   *
+   * It is not a page: the daemon builds it from every rule on the router
+   * before it windows anything, so one request carries every table any page
+   * could name - which is why asking for it on each page of a walk sent the
+   * same few thousand rows ten times over.
+   */
+  tables?: boolean
 }
 
 export function wanbindRules(
@@ -246,7 +177,8 @@ export function wanbindRules(
     limit: Math.trunc(options.limit ?? 0),
     offset: Math.trunc(options.offset ?? 0),
     reasons: options.reasons === true,
-    collapse: options.collapse !== false
+    collapse: options.collapse !== false,
+    tables: options.tables === true
   })
 }
 

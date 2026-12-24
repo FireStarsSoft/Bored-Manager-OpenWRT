@@ -1,0 +1,170 @@
+[
+	{
+		"label": "every failed update call read as 'may have started' - a router that refused the update outright is waited on for the whole five-minute guard window before anybody is told - reds openwrt-update-door",
+		"file": "openwrt/main/agent/update-door.ts",
+		"find": "  return result.exitCode === 7 || result.exitCode === 10 ||\n    /request timed out/i.test(said) || said.startsWith('Could not reach the agent')",
+		"replace": "  return true",
+		"probe": "tests/unit/openwrt-update-door.test.ts",
+		"expect": "the github source fails at once when the router refuses the update call outright"
+	},
+	{
+		"label": "the update started without a baseline record - an earlier update's finished record reads as this one finishing, and a router that has not begun is reported updated - reds openwrt-update-door",
+		"file": "openwrt/main/agent/update-door.ts",
+		"find": "  if (!status.ok) {\n    throw new Error(\n      `could not read the router's update record",
+		"replace": "  if (false) {\n    throw new Error(\n      `could not read the router's update record",
+		"probe": "tests/unit/openwrt-update-door.test.ts",
+		"expect": "the github source refuses to start when the update record cannot be read"
+	},
+	{
+		"label": "the wait ends on any record that is not failed - the old record, or none, reads as the update finishing, and the guard is confirmed around an update still running - reds openwrt-update-door",
+		"file": "openwrt/main/agent/update-door.ts",
+		"find": "            if (changed && onThisWalk && data.state === 'done') return",
+		"replace": "            if (onThisWalk && data.state !== 'failed') return",
+		"probe": "tests/unit/openwrt-update-door.test.ts",
+		"expect": "the github source treats a dropped update_apply reply as started and polls update_status to done"
+	},
+	{
+		"label": "update_check saying nothing is newer is ignored - the check offers an update to the release already installed - reds openwrt-update-door",
+		"file": "openwrt/main/agent/update-door.ts",
+		"find": "  if (newer === false) {",
+		"replace": "  if (newer === ('never' as unknown as boolean)) {",
+		"probe": "tests/unit/openwrt-update-door.test.ts",
+		"expect": "the github source checks update_check and refuses when nothing is newer"
+	},
+	{
+		"label": "the previous source drives update_apply - 'go back' installs the newest release instead - reds openwrt-update-door",
+		"file": "openwrt/main/agent/update-door.ts",
+		"find": "  method: 'update_rollback',",
+		"replace": "  method: 'update_apply',",
+		"probe": "tests/unit/openwrt-update-door.test.ts",
+		"expect": "the previous source drives update_rollback and confirms the guard"
+	},
+	{
+		"label": "a cancel during the wait is not honoured - the job keeps polling for the whole guard window after somebody pressed Cancel - reds openwrt-update-door",
+		"file": "openwrt/main/agent/update-door.ts",
+		"find": "          if (cancelled()) {\n            throw new Error(\n              `stopped watching",
+		"replace": "          if (false) {\n            throw new Error(\n              `stopped watching",
+		"probe": "tests/unit/openwrt-update-door.test.ts",
+		"expect": "cancelling while the router updates stops watching and sends no confirm"
+	},
+	{
+		"label": "every package refreshes the package index - a five-package install pulls the index five times over whatever uplink the router has - reds openwrt-setup",
+		"file": "openwrt/main/setup/install.ts",
+		"find": "            { name, force: plan.repair, update: index === 0 },",
+		"replace": "            { name, force: plan.repair, update: true },",
+		"probe": "tests/unit/openwrt-setup.test.ts",
+		"expect": "setup install refreshes the index only with the first package"
+	},
+	{
+		"label": "Run the install again sends no force - apk treats an installed package as done and a damaged one stays damaged - reds openwrt-setup",
+		"file": "openwrt/main/setup/install.ts",
+		"find": "            { name, force: plan.repair, update: index === 0 },",
+		"replace": "            { name, force: false, update: index === 0 },",
+		"probe": "tests/unit/openwrt-setup.test.ts",
+		"expect": "setup install passes force for run the install again"
+	},
+	{
+		"label": "the install's running reply taken as the end - the job moves on while apk is still working on the router - reds openwrt-setup",
+		"file": "openwrt/main/setup/install.ts",
+		"find": "        while (entry.state === 'running') {",
+		"replace": "        while (false) {",
+		"probe": "tests/unit/openwrt-setup.test.ts",
+		"expect": "setup install sends install_package per package and polls install_status to done"
+	},
+	{
+		"label": "the poll loop stops checking for a cancel - a job somebody cancelled keeps asking the router about a package it is still installing, for the whole eight-minute deadline - reds openwrt-setup",
+		"file": "openwrt/main/setup/install.ts",
+		"find": "          if (cancelled()) throw new CancelledError()\n          if (Date.now() >= deadline) {",
+		"replace": "          if (Date.now() >= deadline) {",
+		"probe": "tests/unit/openwrt-setup.test.ts",
+		"expect": "setup install stops polling a package the job cancelled"
+	},
+	{
+		"label": "free space never read - the check lets an install start on a full overlay, which apk then fails half way - reds openwrt-setup",
+		"file": "openwrt/main/setup/plan.ts",
+		"find": "  const freeKb = caps.overlayFreeKb",
+		"replace": "  const freeKb = -1",
+		"probe": "tests/unit/openwrt-setup.test.ts",
+		"expect": "setup check reads free space from the readiness facts"
+	},
+	{
+		"label": "rulesApply takes a numbering key - a hand-built payload moves a handover stamp nothing on the page can move back - reds openwrt-rules-editor",
+		"file": "openwrt/main/config/editor.ts",
+		"find": "      return { ok: false, error: `${numbering} is not editable` }",
+		"replace": "      void numbering",
+		"probe": "tests/unit/openwrt-rules-editor.test.ts",
+		"expect": "rulesApply refuses rulePrefBase and leaves the stored rules unchanged"
+	},
+	{
+		"label": "rulesCheck takes a numbering key - the check reports a save for a number the apply then refuses - reds openwrt-rules-editor",
+		"file": "openwrt/main/config/editor.ts",
+		"find": "      return { ok: false, findings: [{ level: 'error', label: `${numbering} is not editable` }] }",
+		"replace": "      void numbering",
+		"probe": "tests/unit/openwrt-rules-editor.test.ts",
+		"expect": "rulesCheck refuses each numbering key"
+	},
+	{
+		"label": "a blank table base filled in from the module's own default - the router is told a number this side merely remembered instead of picking its own - reds openwrt-pppoe-guards",
+		"file": "openwrt/main/pppoe/plan.ts",
+		"find": "  // \"leave it as it is\".\n  const base = numberField(values, 'table_base', 'Table base', 1, 65_535, findings)\n  if (base !== undefined) spec.table_base = base",
+		"replace": "  // \"leave it as it is\".\n  const base = numberField(values, 'table_base', 'Table base', 1, 65_535, findings)\n  spec.table_base = base ?? runtime.config.effectiveRules().tableBase",
+		"probe": "tests/unit/openwrt-pppoe-guards.test.ts",
+		"expect": "a pool created with a blank table base sends no table_base"
+	},
+	{
+		"label": "the handover's bind_many sent under the router's policy - under auto every restated binding arms a countdown that puts back a configuration that never changed - reds openwrt-handover",
+		"file": "openwrt/main/wanbind/handover-bindings.ts",
+		"find": "  const reply = await wanbindBindMany({ ...deps, guard: () => 'off' }, batch.map((one) => one.spec))",
+		"replace": "  const reply = await wanbindBindMany(deps, batch.map((one) => one.spec))",
+		"probe": "tests/unit/openwrt-handover.test.ts",
+		"expect": "the handover sends bind_many with guard off"
+	},
+	{
+		"label": "bm-ui missing from the router packages table - a 2.7.0 router's own pages are a package this module cannot see - reds openwrt-agent",
+		"file": "openwrt/main/agent/manager.ts",
+		"find": "      if (name === 'ui') known.add('bm-ui')\n",
+		"replace": "",
+		"probe": "tests/unit/openwrt-agent.test.ts",
+		"expect": "lists bm-ui beside the LuCI app it is replacing"
+	},
+	{
+		"label": "bm-ui dropped from the removal order - apk is asked to remove the agent while a package that depends on it stays - reds openwrt-agent",
+		"file": "openwrt/main/agent/uninstall.ts",
+		"find": "const ORDER = ['bm-wanbind', 'bm-pppoe-pool', 'luci-i18n-bm-vi', 'luci-app-bm', 'bm-ui', 'bm-native', 'bm-agent']",
+		"replace": "const ORDER = ['bm-wanbind', 'bm-pppoe-pool', 'luci-i18n-bm-vi', 'luci-app-bm', 'bm-native', 'bm-agent']",
+		"probe": "tests/unit/openwrt-agent.test.ts",
+		"expect": "removes in dependency order and leaves the prerm to undo the router"
+	},
+	{
+		"label": "router limits applied with no usable agent - the apply is sent into a router with nothing to answer it, and the page reports whatever the transport says - reds openwrt-limits",
+		"file": "openwrt/main/limits.ts",
+		"find": "    return agentAtLeast(this.deps.agentDeps.capability(), TUNE_AGENT_RELEASE)",
+		"replace": "    return true",
+		"probe": "tests/unit/openwrt-limits.test.ts",
+		"expect": "router limits refuse without a usable agent"
+	},
+	{
+		"label": "the pool spec file made under the shell's own umask - OpenWrt's 0022 gives a 0644 file, and the router refuses every pool this module creates - reds openwrt-pool-spec-push",
+		"file": "openwrt/main/agent/pppoe.ts",
+		"find": "  const made = await deps.ctx.exec('umask 077; mktemp /tmp/bm-pool.XXXXXX', { timeoutMs: 15_000 })",
+		"replace": "  const made = await deps.ctx.exec('mktemp /tmp/bm-pool.XXXXXX', { timeoutMs: 15_000 })",
+		"probe": "tests/unit/openwrt-pool-spec-push.test.ts",
+		"expect": "the pool spec is written as a 0600 file under umask 077 and travels on stdin"
+	},
+	{
+		"label": "an unreadable load average rendered as 0.00 - a router that did not say reads as an idle one - reds openwrt-capacity",
+		"file": "openwrt/main/capacity/normalize.ts",
+		"find": "  return typeof value === 'number' && Number.isFinite(value) ? value : null",
+		"replace": "  return typeof value === 'number' && Number.isFinite(value) ? value : 0",
+		"probe": "tests/unit/openwrt-capacity.test.ts",
+		"expect": "says unknown rather than zero where the router would not answer"
+	},
+	{
+		"label": "a stored priority range narrower than the router half runs is honoured on read - the Rules editor then refuses every save over a number nobody can edit any more - reds openwrt-rule-ranges",
+		"file": "openwrt/main/config/rules.ts",
+		"find": "    candidate.catchAllPrefBase - candidate.rulePrefBase < MIN_PREF_SPAN\n",
+		"replace": "    false\n",
+		"probe": "tests/unit/openwrt-rule-ranges.test.ts",
+		"expect": "is not honoured on read when it is narrower than the router half runs"
+	}
+]

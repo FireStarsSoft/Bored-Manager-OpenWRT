@@ -1,0 +1,86 @@
+{
+	"bm-ui": {
+		"description": "Read and drive the Bored Manager daemons: snapshots, the commit-confirm guard, the updater, the PPPoE Dialer and the WAN bindings. Reading the pools and their sessions returns the account name each one dials with (never a password), creating or editing a pool sends account credentials over this connection, and a session with this grant can put any client on any WAN or take every binding rule off the router, so grant it to the same people who would be given the router's root password.",
+		"read": {
+			"ubus": {
+				"bm.agent": [
+					"info",
+					"stats",
+					"config_list",
+					"config_diff",
+					"config_export",
+					"guard_status",
+					"update_status",
+					"capacity",
+					"tune_get",
+					"readiness",
+					"install_status",
+					"dashboard"
+				],
+				"bm.wanbind": [
+					"info",
+					"stats",
+					"waiting",
+					"events",
+					"bindings",
+					"layout",
+					"wans",
+					"settings_get",
+					"rules",
+					"rule_explain",
+					"verify"
+				],
+				"bm.pppoe": [
+					"info",
+					"stats",
+					"sessions",
+					"carriers"
+				],
+				"bm.status": [
+					"info",
+					"config"
+				]
+			}
+		},
+		"write": {
+			"ubus": {
+				"bm.agent": [
+					"config_restore",
+					"config_snapshot",
+					"config_delete",
+					"guard_confirm",
+					"guard_cancel",
+					"update_check",
+					"update_apply",
+					"update_rollback",
+					"tune_set",
+					"install_package"
+				],
+				"bm.wanbind": [
+					"pin",
+					"reassign",
+					"unassign",
+					"release",
+					"bind",
+					"unbind",
+					"bind_check",
+					"settings_set",
+					"instance_check",
+					"instance_set",
+					"instance_delete",
+					"reconcile",
+					"flush"
+				],
+				"bm.pppoe": [
+					"pool_check",
+					"pool_add",
+					"pool_set",
+					"pool_delete",
+					"action",
+					"settings_set",
+					"reconcile"
+				]
+			}
+		}
+	}
+}

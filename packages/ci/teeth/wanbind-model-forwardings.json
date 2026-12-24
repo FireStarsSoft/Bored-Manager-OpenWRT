@@ -1,0 +1,170 @@
+[
+	{
+		"label": "a slot number of any length accepted - `bmz_1234567` claims slot 1234567, so a router that once carried one keeps handing out numbers above every section it has and the sweep can never reach them - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\treturn match(rest, /^[0-9]{1,6}$/) ? int(rest) : -1;",
+		"replace": "\treturn match(rest, /^[0-9]+$/) ? int(rest) : -1;",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "nor does a number too long to be a slot"
+	},
+	{
+		"label": "the bare prefix read as a slot - `bmz_` answers NaN instead of -1, which is neither a slot nor a refusal, and every comparison against it is false - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\treturn match(rest, /^[0-9]{1,6}$/) ? int(rest) : -1;",
+		"replace": "\treturn match(rest, /^[0-9]{0,6}$/) ? int(rest) : -1;",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "the prefix alone claims nothing"
+	},
+	{
+		"label": "an instance id split at the FIRST underscore - `bmw_guest_iot_5` reads as instance `guest`, so one instance-s forwardings are attributed to another and withdrawing either deletes the other-s - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\t\tif (substr(rest, i, 1) == '_')\n\t\t\tcut = i;",
+		"replace": "\t\tif (substr(rest, i, 1) == '_' && cut < 0)\n\t\t\tcut = i;",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "splitting at the LAST underscore, because an id may hold one"
+	},
+	{
+		"label": "an instance-s own section read as somebody else-s - it becomes cover, so a binding across the same pair writes no path of its own and deleting the instance leaves it bound, verified and dropped by fw4 - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\tif (length(instanceForwardingId(name)))\n\t\treturn 'instance';\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "an instance section is its own kind"
+	},
+	{
+		"label": "what the module wrote over SSH read as somebody else-s - counted as cover this daemon writes no section of its own for that pair, so the row the sweep waits for never appears and the old sections are never removed - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\treturn match(text(name), LEGACY_SECTION) ? 'legacy' : 'foreign';",
+		"replace": "\treturn 'foreign';",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "what the module wrote over SSH for an instance is legacy"
+	},
+	{
+		"label": "the binding prefix tested without its underscore - `bmd0_1`, which an older module wrote over SSH, reads as one of ours and is swept as though this daemon had written it - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\tif (substr(one, 0, length(FORWARD_PREFIX)) != FORWARD_PREFIX)\n\t\treturn '';\n\n\treturn substr(one, length(FORWARD_PREFIX));",
+		"replace": "\tif (substr(one, 0, 3) != 'bmd')\n\t\treturn '';\n\n\treturn substr(one, 3);",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "and for a binding, which is the one a careless test reads as ours"
+	},
+	{
+		"label": "the zone limit off by one - a thirty-third forwarding is named `bmw_<id>_32`, which `withdrawInstance` never walks to, so it is left on the router when the instance goes - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\tif (!match(one, SAFE_ID) || type(n) != 'int' || n < 0 || n >= MAX_INSTANCE_ZONES)",
+		"replace": "\tif (!match(one, SAFE_ID) || type(n) != 'int' || n < 0 || n > MAX_INSTANCE_ZONES)",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "the number stops at the zone limit"
+	},
+	{
+		"label": "a section fw4 would skip counted as cover - the pair reads as forwarded, the binding writes nothing, its row reads bound and verified, and fw4 lets no packet through - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\t\t\tif (length(src) && length(dest) && section.render === true)\n\t\t\t\tpush(foreign, { section: name, src: src, dest: dest });",
+		"replace": "\t\t\tif (length(src) && length(dest))\n\t\t\t\tpush(foreign, { section: name, src: src, dest: dest });",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "nor does a section fw4 would skip"
+	},
+	{
+		"label": "one of our own sections switched off by hand counted as cover - nothing rewrites a section that already exists, so the pair reads as covered for ever - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\t\tif (one.render !== true)\n\t\t\tcontinue;\n\n\t\tlet key = pairKey(one.src, one.dest);\n\n\t\tif (!exists(out.pairs, key))\n\t\t\tout.pairs[key] = { section: one.section, src: one.src, dest: one.dest, legacy: false, ours: true };",
+		"replace": "\t\tlet key = pairKey(one.src, one.dest);\n\n\t\tif (!exists(out.pairs, key))\n\t\t\tout.pairs[key] = { section: one.section, src: one.src, dest: one.dest, legacy: false, ours: true };",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "one of ours switched off by hand covers nothing"
+	},
+	{
+		"label": "a slot claimed by a section fw4 skips handed out again - the next pass writes a second `bmz_N` over the first - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\t\tif (one.slot >= out.next)\n\t\t\tout.next = one.slot + 1;\n\n\t\tif (one.render !== true)\n\t\t\tcontinue;",
+		"replace": "\t\tif (one.render !== true)\n\t\t\tcontinue;\n\n\t\tif (one.slot >= out.next)\n\t\t\tout.next = one.slot + 1;",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "the next slot is past the highest one CLAIMED, rendered or not"
+	},
+	{
+		"label": "the older per-binding section reported over the numbered one - the numbered section is the one that makes the older sweepable, so reporting the old one keeps it on the router for ever - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\t\tif (!exists(out.pairs, key))\n\t\t\tout.pairs[key] = { section: one.section, src: one.src, dest: one.dest, legacy: true, ours: true };",
+		"replace": "\t\tout.pairs[key] = { section: one.section, src: one.src, dest: one.dest, legacy: true, ours: true };",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "a pair covered by all three is reported as the numbered one - which is what makes the other two sweepable"
+	},
+	{
+		"label": "somebody else-s section reported over ours - the sweep can no longer see the section it wrote for that pair, so its own work is neither kept nor tidied - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\t\tif (!exists(out.pairs, key))\n\t\t\tout.pairs[key] = { section: one.section, src: one.src, dest: one.dest, legacy: false, ours: false };",
+		"replace": "\t\tout.pairs[key] = { section: one.section, src: one.src, dest: one.dest, legacy: false, ours: false };",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "and with no numbered one, ours still wins over somebody else`s"
+	},
+	{
+		"label": "what the module wrote over SSH folded into the cover - the same failure as counting it foreign, reached from the other branch - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\t\t\tif (length(src) && length(dest))\n\t\t\t\tpush(legacy, { section: name, src: src, dest: dest });",
+		"replace": "\t\t\tif (length(src) && length(dest))\n\t\t\t\tpush(foreign, { section: name, src: src, dest: dest });",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "nor does what the module wrote over SSH, which is what makes it sweepable"
+	},
+	{
+		"label": "the slot not advanced when a pair is claimed - two bindings in one batch wanting two different pairs both write `bmz_<same>`, and the second overwrites the first - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\tstore.next = store.next + 1;",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "so a second pair in the same batch is a different section"
+	},
+	{
+		"label": "the claimed pair not recorded - two bindings across ONE pair each write a section, which is two sections and two commits of /etc/config/firewall for something fw4 needs telling once - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\tstore.pairs[pairKey(src, dest)] = {\n\t\tsection: section,\n\t\tsrc: text(src),\n\t\tdest: text(dest),\n\t\tlegacy: false,\n\t\tours: true\n\t};\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "and the pair is covered from that moment"
+	},
+	{
+		"label": "`usable` read as truthy rather than true - a binding carrying `usable: 1`, which is what a reader that has not decided yet leaves behind, is prepared as though the decision had been made - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\tif (type(one) == 'object' && one.usable === true)",
+		"replace": "\tif (type(one) == 'object' && one.usable)",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "usable has to be TRUE and not merely truthy"
+	},
+	{
+		"label": "every WAN with a verdict refused as a LAN - no binding on this router is ever prepared, and each is told its WAN is one of the router-s own LANs - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\tif (type(seen) != 'object' || seen.role != 'lan')\n\t\treturn null;",
+		"replace": "\tif (type(seen) != 'object')\n\t\treturn null;",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "a wan that is a wan is not refused"
+	},
+	{
+		"label": "the destination zone read off the LAN-s verdict - every binding looks like both ends in one zone, so no forwarding is ever written and every row still reads prepared - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\tlet wanSeen = seen[text(item.wan)];",
+		"replace": "\tlet wanSeen = seen[text(item.lan)];",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "to the wan`s"
+	},
+	{
+		"label": "a binding with no lan carried past the guard - it is refused for having no zone instead, which sends somebody to look at the firewall for a LAN that was never set - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\tif (!length(text(item.lan))) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "a binding with no lan has no source zone"
+	},
+	{
+		"label": "both ends in one zone reported as a pair to write - fw4 has no forwarding for traffic inside a zone, so a section is written for a pair that cannot exist and the slot is spent - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\treturn { ok: true, same: lanZone == wanZone, src: lanZone, dest: wanZone, reason: '' };",
+		"replace": "\treturn { ok: true, same: false, src: lanZone, dest: wanZone, reason: '' };",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "and says it is the same zone twice rather than a pair to write"
+	},
+	{
+		"label": "an instance-s section handed to the api as ours - the layer that reads fw4 would then let a sweep of ours reach it, and it belongs to `withdrawInstance` - reds wanbind/forwardings_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/forwardings.uc",
+		"find": "\tif (said == 'pair' || said == 'binding')\n\t\treturn 'ours';",
+		"replace": "\tif (said != 'legacy')\n\t\treturn 'ours';",
+		"probe": "packages/ci/probes/wanbind/forwardings_model.uc",
+		"expect": "and an instance has no fourth word to be, so it is foreign there"
+	}
+]

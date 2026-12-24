@@ -1,0 +1,10 @@
+[
+	{
+		"label": "the control-byte scrub removed - a newline in an interface name forging a whole rule line - reds agent/rtnl_text",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/rtnl_text.uc",
+		"find": "\treturn replace(text(value), /[[:cntrl:]]/g, '?');",
+		"replace": "\treturn text(value);",
+		"probe": "packages/ci/probes/agent/rtnl_text.uc",
+		"expect": "a newline in an interface name cannot forge a second rule line"
+	}
+]

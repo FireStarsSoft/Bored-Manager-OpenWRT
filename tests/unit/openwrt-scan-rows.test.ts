@@ -26,10 +26,11 @@ import { buildScanRows, tableLabel } from '../../openwrt/main/scan'
 function rule(over: Partial<WanbindRuleRow> & { owner: WanbindRuleOwner }): WanbindRuleRow {
   return {
     pref: 19000,
-    cidr: '12.10.10.10/32',
+    cidr: '198.51.100.10/32',
+    dst: '',
     table: 10001,
     action: 1,
-    selector: 'from 12.10.10.10/32',
+    selector: 'from 198.51.100.10/32',
     id: '',
     instance: '',
     reason: '',
@@ -57,7 +58,7 @@ function reply(over: Partial<WanbindRulesReply> = {}): WanbindRulesReply {
     capped: false,
     limit: 2000,
     rules: [],
-    bands: { direct: { base: 19000, top: 19999 }, instances: [] },
+    bands: { direct: { base: 19000, top: 19999 }, local: { base: 18000, top: 18063 }, instances: [] },
     main: { device: 'eth2', gateway: '192.168.1.1' },
     tables: [],
     ...over
@@ -100,6 +101,50 @@ describe('the rows the monitor page draws', () => {
     expect(built.summary.foreign).toBe(1)
     expect(built.summary.byOwner['outside this module']).toBe(1)
     expect(built.summary.byOwner['the router routing itself']).toBe(96)
+  })
+
+  it('names the daemon’s own LAN-local escapes and does not accuse them either', () => {
+    // The second instance of the same mistake, one release later. An escape is
+    // `to <one of this router's LANs> lookup main`, numbered below every
+    // binding on purpose so a bound machine still reaches the printer beside
+    // it - which makes it exactly the shape a preference-and-selector test
+    // accuses: low, and with no source to narrow it.
+    const escapes: WanbindRuleRow[] = []
+    for (let i = 0; i < 4; i += 1) {
+      escapes.push(
+        rule({
+          owner: 'local',
+          pref: 18000 + i,
+          cidr: '',
+          dst: `10.9.${i}.0/24`,
+          selector: `to 10.9.${i}.0/24`,
+          table: 254
+        })
+      )
+    }
+
+    const built = buildScanRows(
+      reply({
+        rules: [
+          ...escapes,
+          rule({ owner: 'manual', pref: 19000, cidr: '10.9.0.50/32', table: 10001 }),
+          rule({ owner: 'foreign', pref: 5000, cidr: '', selector: '', table: 900 })
+        ],
+        bands: {
+          direct: { base: 19000, top: 19999 },
+          local: { base: 18000, top: 18063 },
+          instances: []
+        }
+      })
+    )
+
+    expect(built.summary.byOwner['LAN-local escape']).toBe(4)
+    // One rule to act on, and it is the stranger's - not five.
+    expect(built.summary.foreign).toBe(1)
+    const escapeRows = built.rows.filter((row) => row.ownerKind === 'local')
+    expect(escapeRows).toHaveLength(4)
+    expect(escapeRows.every((row) => !row.outranksModule)).toBe(true)
+    expect(built.rows.find((row) => row.pref === 5000)?.outranksModule).toBe(true)
   })
 
   it('tells an address parked on purpose from a table that is simply broken', () => {

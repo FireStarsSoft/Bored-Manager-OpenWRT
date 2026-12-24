@@ -45,7 +45,7 @@ afterAll(() => {
 
 /** Whatever `packages/` currently holds, so a new package needs no edit here. */
 const PACKAGE_NAMES = readdirSync(join(ROOT, 'packages')).filter((name) =>
-  existsSync(join(ROOT, 'packages', name, 'Makefile'))
+  name !== 'bm-native' && existsSync(join(ROOT, 'packages', name, 'Makefile'))
 )
 
 /**
@@ -133,6 +133,21 @@ function readTar(tar: Buffer): TarEntry[] {
 }
 
 describe('the offline bundle', () => {
+  it('packs a payload larger than the old 2 MiB form limit', () => {
+    const dir = workspace()
+    const { bundle } = pack(dir, fakeArchives(dir, { 'bm-ui': 'x'.repeat(1_600_000) }))
+    expect(bundle.length).toBeGreaterThan(2 * 1024 * 1024)
+    expect(bundle.length).toBeLessThanOrEqual(4 * 1024 * 1024)
+    expect(readTar(Buffer.from(bundle.toString('utf8'), 'base64')).find(row => row.name.startsWith('bm-ui-'))?.size).toBe(1_600_000)
+  })
+
+  it('fails before writing release artifacts when the encoded upload exceeds 4 MiB', () => {
+    const dir = workspace()
+    const apk = fakeArchives(dir, { 'bm-ui': 'x'.repeat(3_200_000) })
+    expect(() => pack(dir, apk)).toThrow(/exceeding the 4096 KiB upload limit/)
+    expect(readdirSync(join(dir, 'out'))).toEqual([])
+  })
+
   it('is base64 text a form can carry, wrapped rather than one enormous line', () => {
     const dir = workspace()
     const { bundle } = pack(dir, fakeArchives(dir))
@@ -154,7 +169,8 @@ describe('the offline bundle', () => {
     expect(manifestEntry).toBeDefined()
     const manifest = JSON.parse(manifestEntry!.body.toString('utf8'))
 
-    expect(manifest.manifestSchema).toBe(1)
+    expect(manifest.manifestSchema).toBe(2)
+    expect(manifest.packages.every((entry: { arch: string }) => entry.arch === 'all')).toBe(true)
     expect(manifest.release).toBe(RELEASE)
     expect(manifest.packages.length).toBe(entries.length - 1)
 
@@ -228,5 +244,46 @@ describe('the offline bundle', () => {
     writeFileSync(join(doubled, `bm-agent-${RELEASE}-r2.apk`), 'a second build\n')
     // Picking one would be picking the version nobody meant.
     expect(() => pack(workspace(), doubled)).toThrow(/2 archives for bm-agent/)
+  })
+
+  it('carries separate native architectures as optional, while portable-only bundles still work', () => {
+    const dir = workspace()
+    const apk = fakeArchives(dir)
+    const metadata = ['x86_64', 'aarch64_generic'].map(arch => {
+      const file = `bm-native-${RELEASE}-r1_${arch}.apk`
+      writeFileSync(join(apk, file), `native ${arch}`)
+      return { file, arch }
+    })
+    writeFileSync(join(apk, 'apk-metadata.json'), JSON.stringify(metadata))
+    const { out, bundle } = pack(dir, apk)
+    const manifest = JSON.parse(readFileSync(join(out, 'bm-packages.json'), 'utf8'))
+    expect(manifest.minAgentVersion).toBe('3.0.0')
+    expect(manifest.packages.filter((entry: { name: string }) => entry.name === 'bm-native')).toEqual(
+      expect.arrayContaining(metadata.map(entry => expect.objectContaining({ ...entry, default: false })))
+    )
+    const entries = readTar(Buffer.from(bundle.toString('utf8'), 'base64'))
+    expect(metadata.every(row => entries.some(entry => entry.name === row.file))).toBe(true)
+  })
+
+  it('refuses a native archive without APK metadata, a portable native, and duplicate native architectures', () => {
+    const apk = fakeArchives(workspace())
+    const file = `bm-native-${RELEASE}-r1_x86_64.apk`
+    writeFileSync(join(apk, file), 'native')
+    expect(() => pack(workspace(), apk)).toThrow(/architecture metadata/)
+    writeFileSync(join(apk, 'apk-metadata.json'), JSON.stringify([{ file, arch: 'all' }]))
+    expect(() => pack(workspace(), apk)).toThrow(/architecture metadata/)
+    const second = `bm-native-${RELEASE}-r2_x86_64.apk`
+    writeFileSync(join(apk, second), 'other native')
+    writeFileSync(join(apk, 'apk-metadata.json'), JSON.stringify([file, second].map(file => ({ file, arch: 'x86_64' }))))
+    expect(() => pack(workspace(), apk)).toThrow(/duplicate architecture/)
+  })
+
+  it('refuses unrelated APKs and stale collector metadata', () => {
+    const apk = fakeArchives(workspace())
+    writeFileSync(join(apk, 'apk-metadata.json'), JSON.stringify([{ file: 'gone.apk', arch: 'all' }]))
+    expect(() => pack(workspace(), apk)).toThrow(/stale archive/)
+    writeFileSync(join(apk, 'apk-metadata.json'), '[]')
+    writeFileSync(join(apk, 'unrelated-1.0.0.apk'), 'not our package')
+    expect(() => pack(workspace(), apk)).toThrow(/unrecognized/)
   })
 })

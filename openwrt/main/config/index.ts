@@ -13,4 +13,4 @@ export {
   type OwrtRules
 } from './rules'
 export { ConfigStore } from './store'
-export { RulesEditor, type RulesTopology } from './editor'
+export { NUMBERING_KEYS, RulesEditor, type RulesTopology } from './editor'

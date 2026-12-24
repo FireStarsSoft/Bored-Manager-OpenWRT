@@ -1,0 +1,106 @@
+[
+	{
+		"label": "aggregate calibration ignores heuristics and derived costs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "let calibrated = length(model.uncalibrated()) == 0;",
+		"replace": "let calibrated = length(filter(CONSTANTS, one => one.source == 'measured' && !one.calibrated)) == 0;",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "measured rows alone cannot certify unmeasured heuristics or derived costs"
+	},
+	{
+		"label": "a caller DEFAULTED instead of refused - the daemon then makes the blocking call nobody handed it, and stops its own loop for up to four two-second timeouts waiting on the very daemons it is serving - reds agent/ctl_capacity",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "\tif (type(opts.caller) != 'function') {\n\t\tlet refused = { ok: false,",
+		"replace": "\tif (type(opts.caller) != 'function')\n\t\topts.caller = directCaller();\n\n\tif (false) {\n\t\tlet refused = { ok: false,",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "a compute with no caller refuses"
+	},
+	{
+		"label": "the gather counted down inside the reply callback instead of in settle - the first malformed reply from either daemon leaves the busy latch set for the life of the process, and every capacity call after it answers 'already being worked out' [U2] - reds agent/ctl_capacity",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "\t\tcaller(object, method, args, (answer) => take(dataOf(answer)), settle);",
+		"replace": "\t\tcaller(object, method, args, (answer) => { take(dataOf(answer)); settle(); }, function() {});",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "a reply callback that raised still produces a report"
+	},
+	{
+		"label": "the three follow-up calls made whether or not the daemon answered its first - a router with bm-wanbind stopped waits four timeouts instead of one, which is the difference between a page that is slow and one that looks hung - reds agent/ctl_capacity",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "\task('bm.wanbind', 'info', {}, (info) => {\n\t\tif (info == null)\n\t\t\treturn;\n",
+		"replace": "\task('bm.wanbind', 'info', {}, (info) => {\n\t\tif (info == null)\n\t\t\tinfo = {};\n",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "a daemon that is not there is asked once and then left alone"
+	},
+	{
+		"label": "the busy latch never set - two surfaces polling at once each start their own read of a dozen files and six ubus calls, and the second one's answer overwrites the first - reds agent/ctl_capacity",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "\tcache.busy = true;\n\n\tlet landed = null;",
+		"replace": "\tcache.busy = false;\n\n\tlet landed = null;",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "the latch is SET while the daemons are still out"
+	},
+	{
+		"label": "the ten-second cache gone - a page polling every thirty seconds and an app polling every minute each pay a dozen file reads and six ubus calls that the last one already answered - reds agent/ctl_capacity",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "const CACHE_TTL_S = 10;",
+		"replace": "const CACHE_TTL_S = 0;",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "the second is the same one"
+	},
+	{
+		"label": "a priority counted as claimed only where the section is enabled - the two counts stop being taken from different tests, the band clamp becomes unreachable and a switched-off binding's number reads as free (O70) - reds agent/ctl_capacity",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "\t\tif (number(one.options.pref, 0) >= 1)\n\t\t\tout.prefsClaimed++;",
+		"replace": "\t\tif (flag(one.options.enabled, true))\n\t\t\tout.prefsClaimed++;",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "and a switched-off section still HOLDS its priority"
+	},
+	{
+		"label": "a hand-edited wan_table_base of 0 taken at its word - both daemons fall back to the shipped default, so the report judges every pool against a band no writer on this router uses and prints pass where every bind is refused - reds agent/ctl_capacity",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "\tout.wanTableBase = (said >= 1) ? said : WAN_TABLE_BASE_DEFAULT;",
+		"replace": "\tout.wanTableBase = (said >= 0) ? said : WAN_TABLE_BASE_DEFAULT;",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "a wan_table_base of 0 falls back to the shipped default"
+	},
+	{
+		"label": "the live session count read off sysfs even where the pool daemon answered - the daemon knows which of its members are UP and /sys/class/net knows only which exist - reds agent/ctl_capacity",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "\t\t\tsessionsUp: pppoe.answered ? pppoe.up : pppoeDevices(),",
+		"replace": "\t\t\tsessionsUp: pppoeDevices(),",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "the live sessions are the pool daemon's"
+	},
+	{
+		"label": "the members counted off the pool sections rather than the member sections - a router with one pool of five hundred is sized for one session - reds agent/ctl_capacity",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "\tfor (let one in sectionsIn('bm_pppoe', 'member')) {\n\t\tlet id = text(one.options.pool);",
+		"replace": "\tfor (let one in sectionsIn('bm_pppoe', 'pool')) {\n\t\tlet id = text(one.options.pool);",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "the members are counted off the member sections"
+	},
+	{
+		"label": "an `option ip4table` no longer read as a claim on a routing table - the one place a pool's window and bm-wanbind's band are compared stops seeing half of what is spoken for - reds agent/ctl_capacity",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "\t\tif (table > 0)\n\t\t\tpush(out.claimed, { name: text(one.name), table: table });",
+		"replace": "\t\tif (table > 65536)\n\t\t\tpush(out.claimed, { name: text(one.name), table: table });",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "and a `option ip4table` is a claim on a routing table"
+	},
+	{
+		"label": "the deferred caller dropping the settle it was handed - every road out of api/ubus.callAsync stops reaching the gather's counter, so a refused defer or a lost connection hangs the report and the latch with it - reds agent/ctl_capacity",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "\t\tbusCallAsync(object, method, args, cb, { ...options, settle: settle });",
+		"replace": "\t\tbusCallAsync(object, method, args, cb, { ...options });",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "the deferred road answers through `done`"
+	},
+	{
+		"label": "capacity forgets the router UI package (T77) - the Maintenance page cannot say which release of its own pages runs, and reads a missing key as not installed - reds agent/capacity_legacy",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "\t\tif (one.name == 'bm-ui') packages.ui = text(one.version);\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/capacity_legacy.uc",
+		"expect": "THE ROUTER UI RELEASE IS AMONG THE PACKAGES (T77) - read off its feature descriptor like the other three"
+	}
+]

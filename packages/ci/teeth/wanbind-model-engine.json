@@ -1,0 +1,322 @@
+[
+	{
+		"label": "a state record from a schema this build does not know read anyway - the cost of discarding one is every client-s sticky WAN, one evening of drift, and the cost of believing one is ip rules pointing at routing tables that mean something else - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\tif (type(saved) == 'object' && saved.schema === STATE_SCHEMA) {",
+		"replace": "\tif (type(saved) == 'object') {",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "a record from a schema this build does not know is not believed"
+	},
+	{
+		"label": "a saved sticky map taken without checking it is a map - a truncated or hand-edited state file puts a string where every lookup expects an object, and the first seating walks it - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\t\tif (type(saved.sticky) == 'object')\n\t\t\tst.sticky = saved.sticky;",
+		"replace": "\t\tst.sticky = saved.sticky;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "the unreadable half is skipped"
+	},
+	{
+		"label": "the held set not read back out of the state file - a hold is the ONE decision no rule on the router records, so `bmwan unassign` would last only until the next restart, and a restart is routine: procd restarts the daemon whenever /etc/config/bm_wanbind changes - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\t\tif (type(saved.held) == 'object')\n\t\t\tst.held = saved.held;",
+		"replace": "\t\tif (false)\n\t\t\tst.held = saved.held;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "AND THE HOLD COMES BACK - the one decision no rule on the router records"
+	},
+	{
+		"label": "a flush leaving \"a pass has said which lines are usable\" set - the free-pool gate then reads a stale yes against an empty map and refuses every line, so the first reconcile after a flush seats nobody - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\tst.usableKnown = false;",
+		"replace": "\tst.usableKnown = true;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "AND THAT ANYTHING WAS EVER SAID ABOUT USABILITY - or the pool gate would read a stale yes"
+	},
+	{
+		"label": "a flush throwing the sticky map away - no rule on the router records which line a client had, so every client on the router is reseated somewhere else after one flush, and a site whose clients are pinned by habit loses all of it - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\tst.devices = {};",
+		"replace": "\tst.devices = {};\n\tst.sticky = {};",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "THE STICKY MAP SURVIVES - no rule on the router records it"
+	},
+	{
+		"label": "a flush throwing the held set away - a hold IS the absence of a rule, so a flush cannot re-derive it from the router, and every client somebody deliberately unassigned is seated again on the next pass - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\tst.wanCount = {};",
+		"replace": "\tst.wanCount = {};\n\tst.held = {};",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "THE HELD SET SURVIVES - a hold IS the absence of a rule"
+	},
+	{
+		"label": "a flush clearing the LAN subnet - it is the ONLY thing that tells one instance-s rules from a sibling-s, since every instance this package creates shares `rule_pref_base` 20000: the second flush of one instance becomes the wide flush `bmwan flush --instance` refuses to perform, and takes a sibling-s clients off the router - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\tst.reserved = {};",
+		"replace": "\tst.lanCidr = null;\n\tst.reserved = {};",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "AND SO DOES THE LAN SUBNET - it is the only thing telling this instance-s rules from a sibling-s"
+	},
+	{
+		"label": "the state file written on every pass whether anything moved or not - a settled router writes nothing at all today, which is the whole point on flash - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\tif (!st.dirty)\n\t\treturn false;",
+		"replace": "\tif (false)\n\t\treturn false;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "a state nothing has moved is not written, however long it has been"
+	},
+	{
+		"label": "a caller that insists made to wait out the interval anyway - the insisting caller is the daemon shutting down, and what it is insisting about is the holds that cannot be re-derived from the router - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\treturn force || (now - st.persistedAt >= PERSIST_INTERVAL);",
+		"replace": "\treturn (now - st.persistedAt >= PERSIST_INTERVAL);",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "and a caller that insists is answered at once"
+	},
+	{
+		"label": "the persist interval read as strictly greater rather than at-or-past - one second of drift per write, on the one path that runs on a timer - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": ">= PERSIST_INTERVAL);",
+		"replace": "> PERSIST_INTERVAL);",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "and exactly at the interval counts as passed, not as one second short of it"
+	},
+	{
+		"label": "the state file carrying which client holds which WAN - it is written on the router itself, in the rules, and read back from there; a second copy is only a chance for the two to disagree, and the file is the copy nothing checks - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\t\theld: st.held\n\t};",
+		"replace": "\t\theld: st.held,\n\t\twan: st.devices\n\t};",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "AND NOTHING ELSE - which WAN a client holds is written on the router, in the rules"
+	},
+	{
+		"label": "the state marked clean by a write that failed - nothing is owed, so nothing is written, and the holds are lost at the next restart with no error anywhere - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\tst.dirty = false;\n\tst.persistedAt = now;",
+		"replace": "\tst.persistedAt = now;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "once the write landed nothing is owed"
+	},
+	{
+		"label": "a lease that said no address erasing the one on file - a DHCP message with no address is routine, and this makes the next pass write a rule for the empty string - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\tif (length(ip))\n\t\tdevice.ip = ip;",
+		"replace": "\tdevice.ip = ip;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "a lease that said no address does not erase the one on file"
+	},
+	{
+		"label": "a lease with no hostname erasing the name on file - the name is what every surface shows instead of a MAC address, so a client an operator knows by name becomes a hex string - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\tif (length(host))\n\t\tdevice.host = host;",
+		"replace": "\tdevice.host = host;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "nor the name"
+	},
+	{
+		"label": "a fresh instance starting its priorities at the catch-all instead of its base - the very first client rule is written at the priority the fail-closed default holds - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\t\tprefNext: instance.rulePrefBase,",
+		"replace": "\t\tprefNext: instance.catchAllPref,",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "its first priority is the instance-s own base"
+	},
+	{
+		"label": "the arrival counter starting at zero - order zero is then both a real place in the queue and the value an absent record reads as, and the compaction sorts on it - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\t\tnextOrder: 1,",
+		"replace": "\t\tnextOrder: 0,",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "its arrival counter starts at one, so order zero is never a real place"
+	},
+	{
+		"label": "a fresh instance claiming a pass has already said which lines are usable - with an empty map that means NOTHING is usable, so the pool gate refuses every line before the first pass has run - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+		"find": "\t\tusableKnown: false,",
+		"replace": "\t\tusableKnown: true,",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "AND NO PASS HAS SAID WHICH LINES ARE USABLE - which is not the same as none being usable"
+	},
+	{
+		"label": "`clients_per_wan 0` read as a limit of zero clients rather than as no limit - the other thing a multi-WAN router is bought for is everybody out of one line, and this refuses the first of them - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\treturn (limit == 0) || (wanLoad(st, name) < limit);",
+		"replace": "\treturn (wanLoad(st, name) < limit);",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "a limit of zero is no limit - everybody out of that one line"
+	},
+	{
+		"label": "a client counted twice on the line it is already on - the count is what \"is there room\" is answered from, so one duplicated lease event takes a line out of the pool with one client on it - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\tif (st.wanOwners[name][mac] === true)\n\t\treturn;",
+		"replace": "\tif (false)\n\t\treturn;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "claiming twice is not two clients"
+	},
+	{
+		"label": "an emptied line left in the owner map with a count of zero - every walk of `wanOwners` then reports a line as carrying clients, and `assignments` is the row source the pin and unassign buttons hang off - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\tif (st.wanCount[name] < 1) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "and takes the line out of the owner map rather than leaving a zero behind"
+	},
+	{
+		"label": "the free pool-s membership test read as truthiness instead of \"is there a position\" - position 0 is a real place and reads as false, so the FRONT of the pool is invisible to every caller that asks whether a line is in it - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\treturn st.freePos[name] !== null;",
+		"replace": "\treturn !!st.freePos[name];",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "and the entry AT position zero is found by a null test, not a truth test"
+	},
+	{
+		"label": "a taken entry removed by shifting rather than by swapping the tail in - removal becomes linear in the size of the pool on the path that seats every client, and the position index goes stale for every entry after the hole - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\tif (last != name) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "THE TAIL WAS SWAPPED INTO THE HOLE, so removal is one operation and not a walk"
+	},
+	{
+		"label": "the gate on the free pool removed - a line the last pass deliberately kept out, a PPPoE session that is redialling, comes back the moment anybody moves off it AND comes back at the FRONT, so the next lease is bound onto a table with no default route - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\tif (st.usableKnown && st.usableWans[name] !== true)\n\t\treturn;",
+		"replace": "\tif (false)\n\t\treturn;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "A LINE IT WOULD NOT DOES NOT - a redialling session readmitted at the front is the next one handed out"
+	},
+	{
+		"label": "the gate asking `length(usableWans)` instead of whether a pass has spoken - that map is empty in TWO states, and the second one is a pool where every line is dialling, so the gate disarms itself on precisely the pass it was written for - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\tif (st.usableKnown && st.usableWans[name] !== true)",
+		"replace": "\tif (length(st.usableWans) && st.usableWans[name] !== true)",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "A PASS THAT FOUND NOTHING USABLE REFUSES EVERY LINE, though its map looks like the fresh one"
+	},
+	{
+		"label": "a line put back into the pool twice - one WAN in the free list twice is one WAN handed to two clients, which is the one thing one-to-one binding must never do - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\tif (poolHas(st, name))\n\t\treturn;",
+		"replace": "\tif (false)\n\t\treturn;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "putting a line back twice does not put it in twice"
+	},
+	{
+		"label": "remap handed back the very line it is moving away from - the WAN that just failed is the front of the pool the instant it is released, so a client moved off a dead line is put straight back on it - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\t\tif (avoid && st.freeWans[0] == avoid && length(st.freeWans) > 1)",
+		"replace": "\t\tif (false)",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "unless that is the one being moved away from"
+	},
+	{
+		"label": "the fullest line handed out instead of the emptiest - above one client per WAN a pool stacks everybody onto the first line until it is full, which is the opposite of what `clients_per_wan` is for - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\t\tif (best < 0 || load < bestLoad) {",
+		"replace": "\t\tif (best < 0 || load > bestLoad) {",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "the emptier line is the one handed out"
+	},
+	{
+		"label": "a returned ip rule priority never reused - the range walks upward for the life of the instance, so a router that has churned through its five thousand clients has run out of priorities while holding almost none - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\tif (length(st.prefFree))\n\t\treturn pop(st.prefFree);",
+		"replace": "\tif (false)\n\t\treturn pop(st.prefFree);",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "A RETURNED PRIORITY IS REUSED BEFORE A FRESH ONE - a dense range is what keeps a churning router inside it"
+	},
+	{
+		"label": "the priority range allowed past the catch-all - a client rule written at the priority the fail-closed default holds either replaces it or is shadowed by it, and both answers are wrong on a router that is carrying traffic - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\tif (st.prefNext >= st.instance.catchAllPref)\n\t\treturn null;",
+		"replace": "\tif (false)\n\t\treturn null;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "AND THEN NULL - never the catch-all-s own priority, which is the fail-closed default"
+	},
+	{
+		"label": "a priority from outside the instance-s range accepted back onto the free stack - the next client is then given a priority belonging to a sibling instance or to the catch-all - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\tif (type(pref) == 'int' && pref >= st.instance.rulePrefBase && pref < st.instance.catchAllPref)",
+		"replace": "\tif (type(pref) == 'int')",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "a priority outside the range is not accepted back"
+	},
+	{
+		"label": "a claimed priority left inside the fresh range - the router already holds a rule at it, so the next client is handed the same number and the two rules are one client-s worth of steering between them - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\tif (pref >= st.prefNext)\n\t\tst.prefNext = pref + 1;",
+		"replace": "\tif (false)\n\t\tst.prefNext = pref + 1;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "and nothing at or below it is fresh any more"
+	},
+	{
+		"label": "a claimed priority left on the free stack as well - it is handed out again to a second client while the first client-s rule is still at it - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_pool.uc",
+		"find": "\tfor (let i = 0; i < length(st.prefFree); i++) {",
+		"replace": "\tfor (let i = 0; i < 0; i++) {",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "claiming a priority that was on the free stack takes it off"
+	},
+	{
+		"label": "a client already waiting queued again on every lease renewal - the array grows without bound on a router whose pool is full, which is exactly the router that queues, and the compaction that would tidy it runs once a pass - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_queue.uc",
+		"find": "\tif (st.waiting[mac] || st.held[mac])\n\t\treturn;",
+		"replace": "\tif (st.held[mac])\n\t\treturn;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "somebody already in the queue does not join it twice"
+	},
+	{
+		"label": "a held client joining the waiting queue - a hold is a decision to leave a client unbound, and a queued client is seated by the next pass that has a line free, so every `bmwan unassign` undoes itself at the next lease - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_queue.uc",
+		"find": "\tif (st.waiting[mac] || st.held[mac])\n\t\treturn;",
+		"replace": "\tif (st.waiting[mac])\n\t\treturn;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "A HELD CLIENT NEVER JOINS THE QUEUE - a hold is a decision to leave it unbound"
+	},
+	{
+		"label": "leaving the queue made a linear scan of it - the queue may be thousands long and departures are the common case, so the cheap path becomes the expensive one for no gain: the entry left behind costs a string until the next compaction - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_queue.uc",
+		"find": "\tdelete st.waiting[mac];",
+		"replace": "\tdelete st.waiting[mac];\n\tst.waitOrder = filter(st.waitOrder, (one) => one != mac);",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "LEAVING THE QUEUE COSTS NOTHING - the array entry is left where it is"
+	},
+	{
+		"label": "the queue walk not checking whether the name it reached is still waiting - lazy deletion is what makes leaving free, so without this every client that left is offered a WAN and the one still waiting is passed over - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_queue.uc",
+		"find": "\t\tif (st.waiting[mac])\n\t\t\treturn mac;",
+		"replace": "\t\treturn mac;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "and is skipped when it is reached"
+	},
+	{
+		"label": "the queue array never started again once it is walked out - it grows for the life of the process on a router whose pool is full, which is the router this queue exists for - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_queue.uc",
+		"find": "\tst.waitOrder = [];\n\tst.waitHead = 0;\n\treturn null;",
+		"replace": "\treturn null;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "and the array is started again rather than growing for the life of the process"
+	},
+	{
+		"label": "the compaction rebuilding the queue from the ARRAY instead of from the map - the two drift in exactly one way, a client the drain loop took off the front and could not seat, and rebuilding from the array is the form of this that silently loses them - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_queue.uc",
+		"find": "\tfor (let mac in st.waiting)\n\t\tpush(kept, mac);",
+		"replace": "\tfor (let i = st.waitHead; i < length(st.waitOrder); i++)\n\t\tpush(kept, st.waitOrder[i]);",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "AND COMPACTION PUTS THEM BACK - they are still in the map, which is what waiting means"
+	},
+	{
+		"label": "the compacted queue sorted newest first - arrival order is the only fair answer when a pool has run out, and this hands the next free line to whoever asked most recently - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_queue.uc",
+		"find": "\tsort(kept, (a, b) => st.waiting[a].order - st.waiting[b].order);",
+		"replace": "\tsort(kept, (a, b) => st.waiting[b].order - st.waiting[a].order);",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "in arrival order"
+	},
+	{
+		"label": "the head cursor left where it was after a compaction - the rebuilt array is walked from the middle, so everybody the compaction just put back is skipped again - reds wanbind/engine_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine_queue.uc",
+		"find": "\tst.waitOrder = kept;\n\tst.waitHead = 0;",
+		"replace": "\tst.waitOrder = kept;",
+		"probe": "packages/ci/probes/wanbind/engine_model.uc",
+		"expect": "with the head at the front again"
+	}
+]

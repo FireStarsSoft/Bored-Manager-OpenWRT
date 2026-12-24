@@ -1,0 +1,66 @@
+[
+  {
+    "label": "an unread pass overwrites the independent seating reason and survives recovery",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+    "find": "st.readReason = state.netifd.reason;",
+    "replace": "st.lastReason = state.netifd.reason;",
+    "probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+    "expect": "a complete pass clears the transient unread reason for one"
+  },
+  {
+    "label": "read recovery is forgotten while assignment is disabled",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+    "find": "\tfor (let st in each())\n\t\tst.readReason = '';",
+    "replace": "\tfor (let st in each())\n\t\tst.readReason = st.readReason;",
+    "probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+    "expect": "disabled assignment does not retain an old unread reason for one"
+  },
+  {
+    "label": "recovery erases a seating failure without seating its queued client",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+    "find": "\tfor (let st in each())\n\t\tst.readReason = '';",
+    "replace": "\tfor (let st in each()) {\n\t\tst.readReason = '';\n\t\tst.lastReason = '';\n\t}",
+    "probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+    "expect": "recovery preserves the independent seating failure"
+  },
+  {
+    "label": "a named reconcile writes its transient audit reason into the seating history",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile.uc",
+    "find": "st.readReason = reason;",
+    "replace": "st.lastReason = reason;",
+    "probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+    "expect": "the named instance clears the recovered audit reason"
+  },
+  {
+    "label": "a named reconcile retains the previous audit warning after complete facts",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reconcile.uc",
+    "find": "\tst.readReason = '';\n\tlet list = facts.list;",
+    "replace": "\tlet list = facts.list;",
+    "probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+    "expect": "the named instance clears the recovered audit reason"
+  },
+  {
+    "label": "the public instance summary hides the current unread warning",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+    "find": "reason: length(text(st.readReason)) ? st.readReason",
+    "replace": "reason: false ? st.readReason",
+    "probe": "packages/ci/probes/wanbind/ctl_pass.uc",
+    "expect": "the named instance publishes the current audit reason"
+  },
+  {
+    "label": "a new instance invents an unread warning before observing any read",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+    "find": "readReason: '',",
+    "replace": "readReason: 'unread',",
+    "probe": "packages/ci/probes/wanbind/engine_model.uc",
+    "expect": "a fresh instance has no invented read failure"
+  },
+  {
+    "label": "flushing an instance retains the previous pass read warning",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/engine.uc",
+    "find": "\tst.readReason = '';",
+    "replace": "\tst.readReason = st.readReason;",
+    "probe": "packages/ci/probes/wanbind/engine_model.uc",
+    "expect": "a flush forgets the previous read failure"
+  }
+]

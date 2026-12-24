@@ -1,0 +1,74 @@
+[
+	{
+		"label": "the windowed reply losing `filteredCount` - a caller that filtered has no way to learn how many rows matched, and the key set every surface reads changes shape - reds wanbind/ctl_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\t\ttotal: w.total,\n\t\tfilteredCount: w.filtered,",
+		"replace": "\t\ttotal: w.total,",
+		"probe": "packages/ci/probes/wanbind/ctl_paging.uc",
+		"expect": "legacy bindings answers exactly today's key set"
+	},
+	{
+		"label": "assignments windowing over the wrong offset - every page comes back starting at the beginning, so `offset` in the reply is a number nobody can trust - reds wanbind/ctl_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc",
+		"find": "\tlet page = pageOf(opts, PAGE_ASSIGNMENTS);\n\tlet w = pageWindow(out, page, PAGE_ASSIGNMENTS.filterFields);",
+		"replace": "\tlet page = pageOf(opts, PAGE_ASSIGNMENTS);\n\n\tpage.offset = 0;\n\n\tlet w = pageWindow(out, page, PAGE_ASSIGNMENTS.filterFields);",
+		"probe": "packages/ci/probes/wanbind/ctl_paging.uc",
+		"expect": "assignments: an offset moves the window"
+	},
+	{
+		"label": "a free-text filter on bindings silently dropped before the window is cut - `filteredCount` reports the whole router while the caller believes it narrowed the list - reds wanbind/ctl_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\tlet page = pageOf(opts, PAGE);\n\tlet w = pageWindow(shown, page, PAGE.filterFields);",
+		"replace": "\tlet page = pageOf(opts, PAGE);\n\n\tpage.filter = '';\n\n\tlet w = pageWindow(shown, page, PAGE.filterFields);",
+		"probe": "packages/ci/probes/wanbind/ctl_paging.uc",
+		"expect": "a text filter narrows further: \"desk 1\" matches six of the fifteen"
+	},
+	{
+		"label": "waiting's filteredCount reporting the unfiltered total - a page showing \"1 of 4\" would instead say \"4 of 4\", which is the one number a surface trusts to tell a narrowed queue from a quiet one - reds wanbind/ctl_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc",
+		"find": "\t\twaiting: w.rows,\n\t\tcounts: counts,\n\t\ttotal: w.total,\n\t\tfilteredCount: w.filtered,",
+		"replace": "\t\twaiting: w.rows,\n\t\tcounts: counts,\n\t\ttotal: w.total,\n\t\tfilteredCount: w.total,",
+		"probe": "packages/ci/probes/wanbind/ctl_paging.uc",
+		"expect": "a filter on host narrows to the one client named"
+	},
+	{
+		"label": "`legacy` put back into the bindings paging spec - `normalize` reads it before `default`/`max`, so a three-thousand-binding router answers every row again while the contract still says five hundred - reds wanbind/ctl_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\tdefault: 500,\n\tmax: 500,\n\tfilterFields: [ 'id', 'name'",
+		"replace": "\tdefault: 500,\n\tmax: 500,\n\tlegacy: 'unbounded',\n\tfilterFields: [ 'id', 'name'",
+		"probe": "packages/ci/probes/wanbind/ctl_paging.uc",
+		"expect": "a 3,000-binding read with no paging key answers one page of them"
+	},
+	{
+		"label": "waiting's 2,000-row ceiling gone - a caller naming any `limit` at all gets exactly what it asked for, however large, on a verb whose whole `waiting` page is meant to be small - reds wanbind/ctl_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc",
+		"find": "\tmax: WAITING_LIMIT_MAX,",
+		"replace": "\tmax: 0,",
+		"probe": "packages/ci/probes/wanbind/ctl_paging.uc",
+		"expect": "a limit above the ceiling is capped at 2000"
+	},
+	{
+		"label": "events' 200-row ring ceiling gone - a caller naming `limit:500` gets five hundred back rather than the ring's own width, on a verb whose ring never holds more than two hundred - reds wanbind/ctl_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/events.uc",
+		"find": "\tmax: RING,",
+		"replace": "\tmax: 0,",
+		"probe": "packages/ci/probes/wanbind/ctl_paging.uc",
+		"expect": "a limit above the ring width is capped at 200, not at 500"
+	},
+	{
+		"label": "`asked()` reading a null limit as sent - a CLI that assigns every option it knows sends `limit:null` for one nobody typed, and this is the gate that must not cost it the legacy road for that alone - reds model/paging",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/paging.uc",
+		"find": "\treturn sent(args, 'offset') || sent(args, 'limit') || sent(args, 'filter') || sent(args, 'sort');",
+		"replace": "\treturn sent(args, 'offset') || exists(args, 'limit') || sent(args, 'filter') || sent(args, 'sort');",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "a limit sent as null is still nothing asked - the CLI-assigns-every-key case"
+	},
+	{
+		"label": "bindings' `filtered` bool turned into an int on the windowed road - every reader that tests it with `===true` starts reading a narrowed list as unnarrowed - reds wanbind/ctl_paging",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\t\tfiltered: reply.filtered,",
+		"replace": "\t\tfiltered: (reply.filtered ? 1 : 0),",
+		"probe": "packages/ci/probes/wanbind/ctl_paging.uc",
+		"expect": "bindings: filtered stays the bool it always was, on a windowed reply too"
+	}
+]

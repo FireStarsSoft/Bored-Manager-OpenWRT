@@ -1,0 +1,50 @@
+[
+	{
+		"label": "parse reading an unparseable version as 0.0.0 - older than everything, which is the wrong answer for a downgrade check - reds model/version",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/version.uc",
+		"find": "\treturn parts ? [ int(parts[1]), int(parts[2]), int(parts[3]) ] : null;",
+		"replace": "\treturn parts ? [ int(parts[1]), int(parts[2]), int(parts[3]) ] : [ 0, 0, 0 ];",
+		"probe": "packages/ci/probes/model/version.uc",
+		"expect": "an empty string is null, not 0.0.0"
+	},
+	{
+		"label": "the version regex left open at the end - 1.2.3-rc1 becomes 1.2.3 - reds model/version",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/version.uc",
+		"find": "\tlet parts = match(trim(text), /^([0-9]+)\\.([0-9]+)\\.([0-9]+)$/);",
+		"replace": "\tlet parts = match(trim(text), /^([0-9]+)\\.([0-9]+)\\.([0-9]+)/);",
+		"probe": "packages/ci/probes/model/version.uc",
+		"expect": "nor is a suffix - 1.2.3-rc1 is a build this cannot order"
+	},
+	{
+		"label": "parse no longer trimming - a version read out of a file with a newline on it is unparseable - reds model/version",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/version.uc",
+		"find": "\tlet parts = match(trim(text), /^([0-9]+)\\.([0-9]+)\\.([0-9]+)$/);",
+		"replace": "\tlet parts = match(text, /^([0-9]+)\\.([0-9]+)\\.([0-9]+)$/);",
+		"probe": "packages/ci/probes/model/version.uc",
+		"expect": "surrounding whitespace is trimmed"
+	},
+	{
+		"label": "compare answering -1 for what it could not parse - \"no idea\" becomes \"older\" - reds model/version",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/version.uc",
+		"find": "\tif (!a || !b)\n\t\treturn null;",
+		"replace": "\tif (!a || !b)\n\t\treturn -1;",
+		"probe": "packages/ci/probes/model/version.uc",
+		"expect": "an unparseable candidate is not older, it is unknown"
+	},
+	{
+		"label": "compare stopping after the major - 1.0.10 and 1.0.9 read as the same version - reds model/version",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/version.uc",
+		"find": "\tfor (let i = 0; i < 3; i++) {",
+		"replace": "\tfor (let i = 0; i < 1; i++) {",
+		"probe": "packages/ci/probes/model/version.uc",
+		"expect": "and so is patch"
+	},
+	{
+		"label": "isNewer loosened from === 1 - an unknown version installs over a newer one - reds model/version",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/version.uc",
+		"find": "\treturn compare(candidate, current) === 1;",
+		"replace": "\treturn compare(candidate, current) != -1;",
+		"probe": "packages/ci/probes/model/version.uc",
+		"expect": "an unparseable candidate is not newer"
+	}
+]

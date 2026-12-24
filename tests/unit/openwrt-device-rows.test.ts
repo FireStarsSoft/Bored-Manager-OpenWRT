@@ -34,7 +34,6 @@ const MODEL: RouterModel = {
       up: true,
       pending: false,
       ipv4: { addr: '10.0.0.1', mask: 24 },
-      autostart: true,
       uptimeSec: 100,
       errorCode: '',
       ip4Table: 0
@@ -47,7 +46,6 @@ const MODEL: RouterModel = {
       up: true,
       pending: false,
       ipv4: { addr: '203.0.113.5', mask: 32 },
-      autostart: true,
       uptimeSec: 100,
       errorCode: '',
       ip4Table: 101
@@ -56,10 +54,7 @@ const MODEL: RouterModel = {
   leases: [
     { mac: 'aa:bb:cc:dd:ee:01', ip: '10.0.0.11', host: 'workshop', expires: 1_900_000_000 },
     { mac: 'aa:bb:cc:dd:ee:02', ip: '10.0.0.12', host: 'desk', expires: 1_900_000_000 }
-  ],
-  rules: [],
-  poolDev: { rx: 0, tx: 0, count: 0 },
-  rates: {}
+  ]
 }
 
 async function rowsFrom(daemon: ReturnType<typeof fakeWanbind>) {
@@ -70,8 +65,6 @@ async function rowsFrom(daemon: ReturnType<typeof fakeWanbind>) {
   const store = new HostStore(client.harness.ctx, () => config.effectiveRules())
   const queries = new Queries(
     () => MODEL,
-    () => ({}),
-    config,
     store,
     {
       answered: () => client.manager.answered(),
@@ -133,5 +126,39 @@ describe('a device row says where that machine actually goes out', () => {
     // running, and this machine has not been given a WAN yet. Unmanaged means
     // nothing is even trying, which is a different page and a different button.
     expect(row?.bindingStatus).toBe('waiting')
+  })
+
+  it('falls back to the lease\'s own wan when the binder has not answered', async () => {
+    // The client is built but never ticked, so `manager.answered()` reads
+    // false - the state a router is in for the few seconds between
+    // activation and this module's first read of `bm.wanbind`. Before T83
+    // the fallback here was a window of `ip rule` priorities this module read
+    // off its own shell sweep; the router's own join on the lease
+    // (`bm.agent devices` `wan`) is what is left to fall back to.
+    const client = wanbindClient({ daemon: fakeWanbind() })
+    const config = new ConfigStore(client.harness.ctx)
+    const store = new HostStore(client.harness.ctx, () => config.effectiveRules())
+    const model: RouterModel = {
+      ...MODEL,
+      leases: [
+        { mac: 'aa:bb:cc:dd:ee:03', ip: '10.0.0.13', host: 'printer', expires: 0, wan: 'wan1' }
+      ]
+    }
+    const queries = new Queries(() => model, store, {
+      answered: () => client.manager.answered(),
+      deviceView: () => client.manager.deviceView(),
+      heldKeys: () => client.manager.heldKeys(),
+      instanceLans: () => client.manager.instanceLans()
+    })
+
+    const [row] = queries.deviceRows()
+
+    // `wan1` is up with a live address in `MODEL`, so the router's own join
+    // is enough to read this device as bound, the same as the daemon would
+    // answer it - before the daemon has ever been asked.
+    expect(row?.wan).toBe('wan1')
+    expect(row?.bindingStatus).toBe('bound')
+    store.dispose()
+    client.dispose()
   })
 })

@@ -1,0 +1,26 @@
+[
+	{
+		"label": "bm-agent's || restart dropped from reload_service, so a dead ubus bus leaves the daemon never restarted and Save & Apply silently does nothing - reds openwrt-init-agent-pppoe",
+		"file": "packages/bm-agent/files/etc/init.d/bm-agent",
+		"find": "\tubus -t 10 call bm.agent reload '{}' || restart\n",
+		"replace": "\tubus -t 10 call bm.agent reload '{}'\n",
+		"probe": "tests/unit/openwrt-init-agent-pppoe.test.ts",
+		"expect": "bm-agent reload_service reaches restart exactly once when ubus fails"
+	},
+	{
+		"label": "bm-pppoe's reload_service calls the wrong ubus object, so on a router the reload reaches no daemon and falls through to restart - reds openwrt-init-agent-pppoe because the ubus call it logs no longer names bm.pppoe",
+		"file": "packages/bm-pppoe-pool/files/etc/init.d/bm-pppoe",
+		"find": "\tubus -t 10 call bm.pppoe reload '{}' || restart\n",
+		"replace": "\tubus -t 10 call bm.pppoed reload '{}' || restart\n",
+		"probe": "tests/unit/openwrt-init-agent-pppoe.test.ts",
+		"expect": "bm-pppoe reload_service calls ubus -t 10 call bm.pppoe reload and does not reach restart when ubus answers 0"
+	},
+	{
+		"label": "a procd_set_param file line added inside bm-agent's start_service brings back the md5-compare restart on every apk add that R6 removed the tracking to avoid - reds openwrt-init-agent-pppoe",
+		"file": "packages/bm-agent/files/etc/init.d/bm-agent",
+		"find": "\tprocd_set_param stderr 1\n",
+		"replace": "\tprocd_set_param stderr 1\n\tprocd_set_param file /etc/config/bm_agent\n",
+		"probe": "tests/unit/openwrt-init-agent-pppoe.test.ts",
+		"expect": "bm-agent start_service has no procd_set_param file"
+	}
+]

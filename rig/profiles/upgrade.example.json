@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "role": "upgrade",
+  "name": "bm-upgrade-acceptance",
+  "host": "127.0.0.1",
+  "port": 2223,
+  "rigRoot": "/home/<user>/bm-upgrade-acceptance",
+  "http": "http://127.0.0.1:18081"
+}

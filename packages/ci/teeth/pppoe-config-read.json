@@ -1,0 +1,84 @@
+[
+  {
+    "label": "a failed network read impersonates an empty configuration",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc",
+    "find": "\tlet interfaces = type(reading) == 'object' ? reading.interfaces : sectionsMap('interface');\n\n\tif (interfaces === null)\n\t\treturn null;",
+    "replace": "\tlet interfaces = type(reading) == 'object' ? reading.interfaces : sectionsMap('interface');\n\n\tif (interfaces === null)\n\t\treturn out;",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "unread network retains the known up state"
+  },
+  {
+    "label": "a failed configuration read leaves the pool watchdog complete",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "\t\tst.writtenRead = false;\n\t\tsessionsModel.setComplete(st, false);",
+    "replace": "\t\tst.writtenRead = false;",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "unread configuration blocks pool completeness"
+  },
+  {
+    "label": "a netifd fill hides the configuration failure from the watchdog",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "sessionsModel.setComplete(st, state.complete && st.writtenRead !== false);",
+    "replace": "sessionsModel.setComplete(st, state.complete);",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "a good netifd fill keeps the pool watchdog gated"
+  },
+  {
+    "label": "unchanged mtime prevents retrying an unread configuration",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "\tif (!configurationRead())\n\t\treturn true;",
+    "replace": "\tif (!configurationRead())\n\t\treturn false;",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "unchanged mtime still permits configuration recovery"
+  },
+  {
+    "label": "configuration recovery prematurely enables a lost netifd watchdog",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "\tif (recovering)\n\t\tsessionsModel.setComplete(st, st.netifdRead === true);",
+    "replace": "\tif (recovering)\n\t\tsessionsModel.setComplete(st, true);",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "configuration recovery cannot enable a lost netifd watchdog"
+  },
+  {
+    "label": "session pages report read despite an unavailable configuration",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "\t\tread: state.complete && configRead,",
+    "replace": "\t\tread: state.complete,",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "unread network makes session pages stale"
+  },
+  {
+    "label": "the app loses the unread configuration reason before rendering",
+    "file": "openwrt/main/pppoe/view.ts",
+    "find": "  if (runtime.cache.stale && runtime.cache.error) parts.push(runtime.cache.error)\n",
+    "replace": "",
+    "probe": "tests/unit/openwrt-hot-path.test.ts",
+    "expect": "carries an unread configuration reason through the 3.0 summary and clears it after recovery"
+  },
+  {
+    "label": "the app shows unread state counts as current numbers",
+    "file": "openwrt/main/pppoe/view.ts",
+    "find": "  const read = runtime.cache.info?.read !== false",
+    "replace": "  const read = true",
+    "probe": "tests/unit/openwrt-hot-path.test.ts",
+    "expect": "carries an unread configuration reason through the 3.0 summary and clears it after recovery"
+  },
+  {
+    "label": "Pools shows unread network state counts as current readings",
+    "file": "packages/bm-ui/src/pages/pppoe/Pools.tsx",
+    "find": "  const read = info?.read !== false",
+    "replace": "  const read = true",
+    "probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "retains known pools, hides state counts and recovers on /pppoe"
+  },
+  {
+    "label": "Pool shows unread network state counts as current readings",
+    "file": "packages/bm-ui/src/pages/pppoe/Pool.tsx",
+    "find": "  const read = info?.read !== false",
+    "replace": "  const read = true",
+    "probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "retains known pools, hides state counts and recovers on /pppoe/fpt"
+  }
+]

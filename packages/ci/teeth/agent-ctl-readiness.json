@@ -1,0 +1,114 @@
+[
+	{
+		"label": "bm-wanbind read as installed off an empty section walk - api/uci answers [] both for a package with no sections and for one this router never had, so a router without the package counts every rule in the band as a competitor - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\t\tinstalled: (onDisk(WANBIND_CONFIG) === true),",
+		"replace": "\t\tinstalled: (type(sections) == 'array'),",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "with bm-wanbind not installed there are no bands to compete in"
+	},
+	{
+		"label": "a priority a direct SECTION claims counted as a stranger's - creating a one-to-one binding makes the router report a conflict and offer to delete the rule just asked for, which is the first instance of the bug conflict.ts was written for - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\t\tif (exists(config.claimed, sprintf('%d', one.pref)))\n\t\t\tcontinue;\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "two bindings at the priorities their sections claim are not competitors"
+	},
+	{
+		"label": "netifd's own two rules for an interface with a table of its own counted as competitors - on a router with thirty-four routed WANs every one of them is reported as somebody else's - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\t\tif (mine !== null && length(text(one.cidr)) && mine[hostOf(one.cidr)] === true)\n\t\t\tcontinue;\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "netifd's two rules for the router's own address are not competitors"
+	},
+	{
+		"label": "policy routing read off the route dump alone - a kernel built without CONFIG_IP_MULTIPLE_TABLES has no FIB rules to dump at all, and a router that cannot answer one is called capable - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\tlet seen = rules4();\n\n\tif (seen === null)\n\t\treturn null;\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "a rule dump that will not answer is unknown, not a failure"
+	},
+	{
+		"label": "the module glob handed back to lsdir - packages/ci/fakes/fs.uc ignores the pattern, so one module on disk reads as every module installed and the row nobody has says present - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\t\tfor (let file in (listed.entries !== null) ? listed.entries : []) {\n\t\t\tif (startsWith(file, name + '.ko'))\n\t\t\t\treturn true;\n\t\t}",
+		"replace": "\t\tlet files = listDir(dir, name + '.ko*');\n\n\t\tif (type(files) == 'array' && length(files))\n\t\t\treturn true;",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "a MISSING macvlan is a failed requirement"
+	},
+	{
+		"label": "moduleInstalled's unreadable-directory tracking dropped and the old `?: []` fold put back - an unreadable /lib/modules/<version> reads as a plain false again, so a router whose module tree merely would not open on one version gets told a kernel module is missing that it may already have (O55) - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\t\tlet listed = listDirRead(dir, null);\n\n\t\tif (listed.why == 'unreadable')\n\t\t\tunreadable = true;\n\n\t\tfor (let file in (listed.entries !== null) ? listed.entries : []) {\n\t\t\tif (startsWith(file, name + '.ko'))\n\t\t\t\treturn true;\n\t\t}",
+		"replace": "\t\tfor (let file in (type(listDir(dir, null)) == 'array') ? listDir(dir, null) : []) {\n\t\t\tif (startsWith(file, name + '.ko'))\n\t\t\t\treturn true;\n\t\t}",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "an unreadable per-version module directory answers unknown, not installed"
+	},
+	{
+		"label": "pppoePlugin's unreadable-directory tracking dropped and the old `?: []` fold put back - an unreadable /usr/lib/pppd/<version> reads as a plain false again, so a router whose plugin directory merely would not open gets told the rp-pppoe plugin is missing that it may already have (O55) - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\t\tlet listed = listDirRead(PPPD_PLUGINS + '/' + version, null);\n\n\t\tif (listed.why == 'unreadable')\n\t\t\tunreadable = true;\n\n\t\tfor (let file in (listed.entries !== null) ? listed.entries : []) {\n\t\t\tif (endsWith(file, 'pppoe.so'))\n\t\t\t\treturn true;\n\t\t}",
+		"replace": "\t\tlet files = listDir(PPPD_PLUGINS + '/' + version, null);\n\n\t\tfor (let file in (type(files) == 'array') ? files : []) {\n\t\t\tif (endsWith(file, 'pppoe.so'))\n\t\t\t\treturn true;\n\t\t}",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "an unreadable pppd plugin directory also answers unknown, not bad"
+	},
+	{
+		"label": "the release FILE dropped as a second source for what this firmware is - a router whose bus is not answering stops being OpenWRT, and nothing but the bus can say it is - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\telse if (type(release) == 'object' && text(release.source) == OPENWRT_RELEASE)\n\t\tisOpenwrt = true;\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "with no bus the release FILE is what says this is OpenWRT"
+	},
+	{
+		"label": "hookArmed dropped from the reply - whether dnsmasq is actually CALLING the lease hook is a different fact from dnsmasq running, and no row asks it [N8] - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\t\t\thookArmed: hookArmed()",
+		"replace": "\t\t\thookArmed: null",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "and hookArmed rides along rather than becoming a row"
+	},
+	{
+		"label": "the iprule row offering ip-full again - R21 retired the requirement because every rule is written over netlink, and a row that offers a package which changes nothing is worse than no row - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\t\tlegacyRow(byKey, 'iprule', 'policyrouting', 'Policy routing (numeric tables)', null, false),",
+		"replace": "\t\tlegacyRow(byKey, 'iprule', 'policyrouting', 'Policy routing (numeric tables)', 'ipfull', false),",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "offering no package, because none changes it"
+	},
+	{
+		"label": "every warning read as a failed requirement - a dnsmasq that is INSTALLED and stopped flips the 2.5.0 row from pass to fail on a router nothing changed on, and the old reply said so in its detail line instead - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\telse if (one.status == 'warn')\n\t\tmet = (warnOk === true && offered === null);",
+		"replace": "\telse if (one.status == 'warn')\n\t\tmet = false;",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "but dnsmasq INSTALLED and stopped still meets the requirement"
+	},
+	{
+		"label": "the tool list answered as an empty array where not one tool could be asked - every tool row then says MISSING on a router that was never asked, which is the invention the whole null rule exists to prevent - reds agent/ctl_requirements",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\treturn (answers > 0) ? out : null;",
+		"replace": "\treturn out;",
+		"probe": "packages/ci/probes/agent/ctl_requirements.uc",
+		"expect": "six rows rest on the tool list and stay unknown"
+	},
+	{
+		"label": "`asked` hardcoded true after FACTS_SCRIPT retired - the key is frozen, bmctl exits 1 on it and LuCI prints a sentence about it, so a router that could not be read is reported as one that was - reds agent/ctl_requirements",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\t\tasked: (type(core) == 'object' && core.status != 'unknown'),",
+		"replace": "\t\tasked: true,",
+		"probe": "packages/ci/probes/agent/ctl_requirements.uc",
+		"expect": "but says the tool list could not be read"
+	},
+	{
+		"label": "the facts the verdict was read off dropped from the reply - a caller has to ask the router a second time over a shell, and the two answers are of two different moments - reds agent/ctl_readiness",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc",
+		"find": "\t\t\thookArmed: hookArmed(),\n\t\t\tfacts: facts\n",
+		"replace": "\t\t\thookArmed: hookArmed()\n",
+		"probe": "packages/ci/probes/agent/ctl_readiness.uc",
+		"expect": "the facts the verdict was read off travel with it"
+	}
+]

@@ -1,0 +1,250 @@
+[
+	{
+		"label": "chosen reserve falsely claims a measurement",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_constants.uc",
+		"find": "name: 'RESERVE_PERCENT', value: 15, unit: '% of RAM', source: 'chosen', calibrated: false,",
+		"replace": "name: 'RESERVE_PERCENT', value: 15, unit: '% of RAM', source: 'chosen', calibrated: true,",
+		"probe": "packages/ci/probes/agent/capacity_constants.uc",
+		"expect": "no shipped constant claims rig evidence: RESERVE_PERCENT"
+	},
+	{
+		"label": "unmeasured conntrack structure cost falsely claims a measurement",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_constants.uc",
+		"find": "name: 'CONNTRACK_BYTES', value: CONNTRACK_BYTES, unit: 'B', source: 'derived', calibrated: false,",
+		"replace": "name: 'CONNTRACK_BYTES', value: CONNTRACK_BYTES, unit: 'B', source: 'derived', calibrated: true,",
+		"probe": "packages/ci/probes/agent/capacity_constants.uc",
+		"expect": "and the conntrack structure cost has no device measurement yet"
+	},
+	{
+		"label": "a dialled session costed at 384 KB instead of 320 - every memory figure in the reply moves twenty percent and nothing in the report says why - reds agent/capacity_constants",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_constants.uc",
+		"find": "\t{ name: 'KB_PER_SESSION', value: 320,",
+		"replace": "\t{ name: 'KB_PER_SESSION', value: 384,",
+		"probe": "packages/ci/probes/agent/capacity_constants.uc",
+		"expect": "a dialled session costs 320 KB of RAM"
+	},
+	{
+		"label": "the dump cost per interface marked calibrated on a rig run nobody made - the reply tells somebody an estimate is a measurement - reds agent/capacity_constants",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_constants.uc",
+		"find": "\t{ name: 'DUMP_BYTES_PER_IFACE', value: 900, unit: 'B', source: 'measured', calibrated: false,",
+		"replace": "\t{ name: 'DUMP_BYTES_PER_IFACE', value: 900, unit: 'B', source: 'measured', calibrated: true,",
+		"probe": "packages/ci/probes/agent/capacity_constants.uc",
+		"expect": "and the dump cost per interface"
+	},
+	{
+		"label": "values() handing back one shared table - a row builder's ctx.K.X = ... retunes the constants for every reader after it, which is a report that tuned itself from the router it was describing - reds agent/capacity_constants",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_constants.uc",
+		"find": "export function values() {\n\tlet out = {};",
+		"replace": "const SHARED = {};\n\nexport function values() {\n\tlet out = SHARED;",
+		"probe": "packages/ci/probes/agent/capacity_constants.uc",
+		"expect": "but the next reader gets the shipped number"
+	},
+	{
+		"label": "the member ceiling row carrying the offload threshold instead of the ceilings model's own number - the reply says a pool holds 64 members - reds agent/capacity_constants",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_constants.uc",
+		"find": "\t{ name: 'MEMBER_MAX', value: ceilings.MEMBER_MAX,",
+		"replace": "\t{ name: 'MEMBER_MAX', value: ceilings.FLOW_OFFLOAD_THRESHOLD,",
+		"probe": "packages/ci/probes/agent/capacity_constants.uc",
+		"expect": "the member ceiling is the ceilings one"
+	},
+	{
+		"label": "the offload threshold row writing its own 100 rather than carrying the ceilings model's - a reader who goes and looks finds two numbers that disagree - reds agent/capacity_constants",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_constants.uc",
+		"find": "\t{ name: 'FLOW_OFFLOAD_THRESHOLD', value: ceilings.FLOW_OFFLOAD_THRESHOLD, unit: 'sessions',",
+		"replace": "\t{ name: 'FLOW_OFFLOAD_THRESHOLD', value: 100, unit: 'sessions',",
+		"probe": "packages/ci/probes/agent/capacity_constants.uc",
+		"expect": "the offload threshold is the ceilings one"
+	},
+	{
+		"label": "the reserve floor turned into a cap - a 128 MB router keeps 19 MB back instead of 64 and every ceiling above it reads too generous - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\t\tif (reserveKb < K.RESERVE_MIN_KB)",
+		"replace": "\t\tif (reserveKb > K.RESERVE_MIN_KB)",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "a 128 MB router reserves the 64 MB floor"
+	},
+	{
+		"label": "the live session load no longer taken back out of the idle figure - the router is charged twice for every session it is already carrying - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\t\t\t- (load.live.sessionsUp * K.KB_PER_SESSION)\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "this router idles at 431,752 KB"
+	},
+	{
+		"label": "the session ceiling taken as the largest dimension rather than the smallest - the reply promises headroom the pool has already refused, and blames the wrong dimension for it - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\t\tif (out.sessions == null || value < out.sessions) {",
+		"replace": "\t\tif (out.sessions == null || value > out.sessions) {",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "the lowest session ceiling is the pool"
+	},
+	{
+		"label": "the binding band back to a remainder instead of a total - six hundred bindings read unstable under a tier line calling that size ordinary - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\tout.band = { sessions: null, bindings: K.DIRECT_PREF_SPAN - heldByOthers };",
+		"replace": "\tout.band = { sessions: null, bindings: K.DIRECT_PREF_SPAN - load.configured.prefsClaimed };",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "601 bindings against a 1,000-wide band still fit"
+	},
+	{
+		"label": "the session ceiling no longer charged for the bindings sharing the router - a box already holding five hundred of them is offered ten more sessions than it has - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\t\tlet forSessions = spare - (bindings * K.KB_PER_BINDING) - (clients * K.KB_PER_CLIENT);",
+		"replace": "\t\tlet forSessions = spare - (clients * K.KB_PER_CLIENT);",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "500 sessions, bindings and clients leave room for 3,480 more sessions"
+	},
+	{
+		"label": "the session ceiling no longer charged for the clients on the LAN - the same over-count from the other half of the load that memory figure exists to cover - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\t\tlet forSessions = spare - (bindings * K.KB_PER_BINDING) - (clients * K.KB_PER_CLIENT);",
+		"replace": "\t\tlet forSessions = spare - (bindings * K.KB_PER_BINDING);",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "500 sessions, bindings and clients leave room for 3,480 more sessions"
+	},
+	{
+		"label": "the binding ceiling no longer charged for the sessions already dialled - a router carrying 300 of them is offered 150,360 bindings instead of 138,360 - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\t\tlet forBindings = spare - (sessions * K.KB_PER_SESSION) - (clients * K.KB_PER_CLIENT);",
+		"replace": "\t\tlet forBindings = spare - (clients * K.KB_PER_CLIENT);",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "and 138,360 more bindings"
+	},
+	{
+		"label": "the binding ceiling no longer charged for the clients already holding leases - the one cross term the O70 row itself did not name, and it was as unguarded as the three that were - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\t\tlet forBindings = spare - (sessions * K.KB_PER_SESSION) - (clients * K.KB_PER_CLIENT);",
+		"replace": "\t\tlet forBindings = spare - (sessions * K.KB_PER_SESSION);",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "and 138,360 more bindings"
+	},
+	{
+		"label": "the clamp gone from a negative held-priority count - a binding whose priority has not been written yet WIDENS the band, and the report offers 1,030 seats in a band 1,000 wide - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\tif (heldByOthers < 0)\n\t\theldByOthers = 0;\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "30 bindings with no priority yet do not widen the band"
+	},
+	{
+		"label": "a CPU ceiling published while flow offload is on - a number invented for a cost that is per packet and per new flow, on a router that does not know what traffic it will carry - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\tif (software.flowOffload !== true || software.flowOffloadKernel === false) {",
+		"replace": "\tif (software.flowOffload === true || software.flowOffloadKernel === false) {",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "with offload on there is no CPU number"
+	},
+	{
+		"label": "floor10 rounding away from ten rather than down to it - nine sessions of room are reported as eighteen, and an estimate stops reading as an estimate - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\treturn n - (n % 10);",
+		"replace": "\treturn n + (n % 10);",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "nine sessions of room round to none"
+	},
+	{
+		"label": "the tier boundary made exclusive - a router at exactly 64 sessions is sent the 65-to-500 shopping list, two cores and offload it does not need - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\t\tif (type(one.upTo) == 'int' && n <= one.upTo)",
+		"replace": "\t\tif (type(one.upTo) == 'int' && n < one.upTo)",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "64 sessions is the first tier"
+	},
+	{
+		"label": "the next tier starting at the size the current one ends on - the reply says 'step up at 500' about a size 500 is already inside - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\t\t\t\tat: (type(sessions.upTo) == 'int') ? (sessions.upTo + 1) : 0,",
+		"replace": "\t\t\t\tat: (type(sessions.upTo) == 'int') ? sessions.upTo : 0,",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "the next session tier starts at 501"
+	},
+	{
+		"label": "the unknown-memory branch inverted - a router that would not say how much memory it has is called stable, and every sentence under it reads as grounded - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\tif (type(hardware.memTotalKb) != 'int') {",
+		"replace": "\tif (type(hardware.memTotalKb) == 'int') {",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "a router that would not say its memory size is unknown"
+	},
+	{
+		"label": "the at-risk line pushed out to the ceiling itself - a router four fifths of the way to its estimated ceiling reads stable, so the only warning comes after it has stopped fitting - reds agent/capacity_math",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc",
+		"find": "\tif (type(ceiling.sessions) == 'int' && sessions * 5 > ceiling.sessions * 4) {",
+		"replace": "\tif (type(ceiling.sessions) == 'int' && sessions * 5 > ceiling.sessions * 5) {",
+		"probe": "packages/ci/probes/agent/capacity_math.uc",
+		"expect": "401 of a 500 ceiling is four fifths gone"
+	},
+	{
+		"label": "finding() no longer checking fix.kind against the closed allowlist - a button on the page naming a verb nothing knows how to run, which does nothing and says nothing - reds agent/capacity_findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings_tables.uc",
+		"find": "\tif (type(fix) == 'object' && (fix.kind in FIX_KINDS))",
+		"replace": "\tif (type(fix) == 'object')",
+		"probe": "packages/ci/probes/agent/capacity_findings.uc",
+		"expect": "a fix kind outside the list is dropped"
+	},
+	{
+		"label": "a firewall this agent could not ask about reported as one that is missing - null collapsed into false, and somebody is told their firewall is gone on evidence nobody has - reds agent/capacity_findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings.uc",
+		"find": "\t\tfinding(out, 'fw4', 'info', 'Whether firewall4 is installed was not checked',",
+		"replace": "\t\tfinding(out, 'fw4', 'error', 'Whether firewall4 is installed was not checked',",
+		"probe": "packages/ci/probes/agent/capacity_findings.uc",
+		"expect": "a firewall nobody could ask about is info"
+	},
+	{
+		"label": "the conntrack fix offered even where the new table is smaller than the entries in use - one press drops every live connection over the new size - reds agent/capacity_findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings.uc",
+		"find": "\t\tif (type(ctx.load.live.conntrackCount) != 'int' || want >= ctx.load.live.conntrackCount) {",
+		"replace": "\t\tif (type(ctx.load.live.conntrackCount) != 'int' || want <= ctx.load.live.conntrackCount) {",
+		"probe": "packages/ci/probes/agent/capacity_findings.uc",
+		"expect": "a table smaller than what is in use has no fix"
+	},
+	{
+		"label": "the lease fix offered where there is no instance to name - the verb belongs to an instance, so the button calls it with an empty id and fails - reds agent/capacity_findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings.uc",
+		"find": "\tlet fix = length(text(ctx.load.instanceId))",
+		"replace": "\tlet fix = (length(text(ctx.load.instanceId)) >= 0)",
+		"probe": "packages/ci/probes/agent/capacity_findings.uc",
+		"expect": "with no instance there is nothing to press"
+	},
+	{
+		"label": "the table overlap test opened at both ends - a pool whose window starts on the band's last table reads as clear, and the collision is found by the router instead - reds agent/capacity_findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings_tables.uc",
+		"find": "\t\tif (pool.from <= tables.band.to && pool.to >= tables.band.from)",
+		"replace": "\t\tif (pool.from < tables.band.to && pool.to > tables.band.from)",
+		"probe": "packages/ci/probes/agent/capacity_findings.uc",
+		"expect": "a pool on the last table of the band overlaps"
+	},
+	{
+		"label": "freeBand stepping two thousand at a time - the lowest clear band is skipped, and a crowded table space runs off the end and offers no fix at all - reds agent/capacity_findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings_tables.uc",
+		"find": "\tfor (let base = 1000; base <= 25000; base = base + 1000) {",
+		"replace": "\tfor (let base = 1000; base <= 25000; base = base + 2000) {",
+		"probe": "packages/ci/probes/agent/capacity_findings.uc",
+		"expect": "a pool sitting on the bottom pushes the answer past it"
+	},
+	{
+		"label": "the interface-list warning deferred to the ceiling itself - the only notice a router gets is the error saying its own interface list has already stopped fitting in a ubus message - reds agent/capacity_findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings_tables.uc",
+		"find": "\telse if (have * 5 > ceiling * 4) {",
+		"replace": "\telse if (have * 5 > ceiling * 5) {",
+		"probe": "packages/ci/probes/agent/capacity_findings.uc",
+		"expect": "one interface past four fifths is a warning"
+	},
+	{
+		"label": "the pool loop returning out of the whole function again - a pool full at the ceiling is the router that most needs a second one and is the one router never told - reds agent/capacity_findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings.uc",
+		"find": "\t\t\t\t'Nothing is wrong with it. The next member needs a second pool, with its own prefix and its own table base.',\n\t\t\t\tnull, {});\n\t\t\tsaid = true;",
+		"replace": "\t\t\t\t'Nothing is wrong with it. The next member needs a second pool, with its own prefix and its own table base.',\n\t\t\t\tnull, {});\n\t\t\treturn;",
+		"probe": "packages/ci/probes/agent/capacity_findings.uc",
+		"expect": "a full pool still says a second one is wanted"
+	},
+	{
+		"label": "the neighbour table's pass row dropped - a requirement that is met says nothing, so a page showing only what is broken reads as though the rest was checked - reds agent/capacity_findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings.uc",
+		"find": "\tif (have >= want) {\n\t\tfinding(out, 'neigh-thresh', 'pass',",
+		"replace": "\tif (have >= want) {\n\t\tfinding(out, 'neigh-nothing', 'pass',",
+		"probe": "packages/ci/probes/agent/capacity_findings.uc",
+		"expect": "a neighbour table big enough still says so"
+	}
+]

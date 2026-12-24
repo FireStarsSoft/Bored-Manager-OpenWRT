@@ -10,16 +10,19 @@
  * reading them live off the slow sweep, recommending values sized to this
  * router's own scale, and applying them.
  *
- * Who writes them is decided per apply, never captured. With bm-agent 2.1.0+
- * the router's own `tune_set` does it - one allowlisted call that writes
- * /proc/sys, pins /etc/sysctl.d/60-bm-scale.conf and owns the file from then
- * on. Without it the module falls back to SSH and writes the *same file*, so
- * the two halves converge on one reboot story instead of fighting over two.
+ * The router's own `tune_set` is the only writer now - one allowlisted call
+ * that writes /proc/sys, pins /etc/sysctl.d/60-bm-scale.conf and owns the
+ * file from then on. Until T83 a router whose agent predated `tune_set` (or
+ * had none) got the same file written over SSH instead; that fallback is
+ * gone, along with the choice of which half owns the write, so an apply
+ * without a usable agent now refuses and names Router packages as the way to
+ * get one, rather than reaching for a shell to do the same job less safely.
  *
  * The check-then-apply shape is the same as the rules editor's, for the same
  * reason: these are router-wide values that affect every service on the box,
- * and the report the user reads - current, recommended, what will change, who
- * writes it - is frozen by the token the apply spends.
+ * and the report the user reads - current, recommended, what will change - is
+ * frozen by the token the apply spends. Who writes it no longer varies with
+ * what is frozen; it is always the router's own agent.
  */
 import { failedCheck, hasBlockingFinding, createCheckSession, type ModuleCheckFinding, type ModuleCheckReport } from '@shared/check'
 import type { ModuleContext } from '@shared/modules'
@@ -27,11 +30,12 @@ import type { OkResult } from '@shared/types'
 import { agentAtLeast, TUNE_AGENT_RELEASE, tuneSet, type AgentDeps, type TuneWanted } from './agent'
 import { isRecord, textField } from './util'
 
-/** Where both writers pin the values; replayed by OpenWrt's sysctl init at boot. */
+/** Where the agent pins the values; replayed by OpenWrt's sysctl init at boot. */
 export const LIMITS_FILE = '/etc/sysctl.d/60-bm-scale.conf'
 
-/** Writing four sysctls is instant; a fw4 reload behind flow offload is not. */
-const APPLY_TIMEOUT_MS = 60_000
+/** What an apply refuses with when there is no agent new enough to take it. */
+const NO_AGENT_MESSAGE =
+  'Router limits are written by the router packages; install or update them from Router packages, in Module settings.'
 
 interface LimitKey {
   field: 'conntrackMax' | 'gcThresh1' | 'gcThresh2' | 'gcThresh3'
@@ -171,7 +175,6 @@ export function recommendLimits(
 
 interface FrozenLimits {
   wanted: TuneWanted
-  source: 'agent' | 'ssh'
   changed: string[]
 }
 
@@ -189,7 +192,6 @@ export class LimitsManager {
     const out: Record<string, string | number | boolean> = {
       sampled: Object.keys(sysctl).length > 0,
       flowOffload: flowOffload === true,
-      source: this.source(),
       file: LIMITS_FILE,
       clients,
       sessions,
@@ -334,17 +336,16 @@ export class LimitsManager {
       detail: 'The placeholders carry the same numbers; a bigger deployment can go higher.'
     })
 
-    const source = this.source()
     if (!hasBlockingFinding(findings)) {
       findings.push({
         level: 'pass',
         label: changed.length
           ? `${changed.length} value(s) will change: ${changed.join(', ')}`
           : 'Nothing will change',
-        detail:
-          source === 'agent'
-            ? `Applied by the router's own bm-agent and pinned in ${LIMITS_FILE}, which survives reboots.`
-            : `Applied over SSH and pinned in ${LIMITS_FILE}, which survives reboots. With router packages ${TUNE_AGENT_RELEASE}+ the router's own agent takes this over.`
+        // Unconditional: the router's own bm-agent is the only writer left,
+        // whether or not this router happens to have a usable one right now -
+        // `apply` is what refuses on that, not this report.
+        detail: `Applied by the router's own bm-agent and pinned in ${LIMITS_FILE}, which survives reboots.`
       })
     }
 
@@ -360,12 +361,12 @@ export class LimitsManager {
 
     return {
       ok: true,
-      token: this.session.issue(raw, { wanted, source, changed }),
+      token: this.session.issue(raw, { wanted, changed }),
       findings
     }
   }
 
-  /** Spend the token and write, by whichever half owns the write right now. */
+  /** Spend the token and write, through the router's own agent. */
   async apply(raw: unknown): Promise<OkResult> {
     const payload = isRecord(raw) ? raw : {}
     const token = typeof payload.token === 'string' ? payload.token : ''
@@ -376,41 +377,41 @@ export class LimitsManager {
     if (!this.deps.ctx.connected) {
       return { ok: false, error: 'the router is not connected' }
     }
+    if (!this.agentUsable()) {
+      return { ok: false, error: NO_AGENT_MESSAGE }
+    }
 
     const frozen = taken.payload
-    const result = frozen.source === 'agent'
-      ? await this.applyThroughAgent(frozen.wanted)
-      : await this.applyOverSsh(frozen.wanted)
+    const result = await this.applyThroughAgent(frozen.wanted)
 
     if (result.ok) {
-      this.deps.ctx.log(
-        `openwrt: router limits applied via ${frozen.source}: ${frozen.changed.join(', ') || 'no-op'}`
-      )
+      this.deps.ctx.log(`openwrt: router limits applied: ${frozen.changed.join(', ') || 'no-op'}`)
       this.deps.afterApply()
     }
     return result
   }
 
   /**
-   * Write a set of tunables, by whichever half owns the write right now.
+   * Write a set of tunables through the router's own agent, refusing first
+   * when there is none new enough to take it.
    *
    * The one place a limit reaches the router. The form goes through `apply`,
    * which spends a token first; the pool page's one-touch button and the
    * capacity fixes come here directly, because there is no form to have gone
-   * stale. All three end up on the same two writers and log the same line.
+   * stale. All three end up on the same writer and log a line about it.
    */
   async applyWanted(wanted: TuneWanted, what: string): Promise<OkResult> {
     if (!this.deps.ctx.connected) {
       return { ok: false, error: 'the router is not connected' }
     }
+    if (!this.agentUsable()) {
+      return { ok: false, error: NO_AGENT_MESSAGE }
+    }
 
-    const source = this.source()
-    const result =
-      source === 'agent' ? await this.applyThroughAgent(wanted) : await this.applyOverSsh(wanted)
-
+    const result = await this.applyThroughAgent(wanted)
     if (!result.ok) return result
 
-    this.deps.ctx.log(`openwrt: ${what} via ${source}`)
+    this.deps.ctx.log(`openwrt: ${what}`)
     this.deps.afterApply()
 
     return result
@@ -426,8 +427,9 @@ export class LimitsManager {
    * sentence points at, so that the answer to "turn it on" is a click rather
    * than a shell.
    *
-   * It goes through the same writer the form does, so the router is changed one
-   * way and the reasoning about agent-or-SSH lives in one place.
+   * It goes through the same writer the form does, so the router is changed
+   * one way and the refusal for a router with no usable agent reads the same
+   * everywhere it can happen.
    */
   async enableFlowOffload(): Promise<OkResult> {
     if (!this.deps.ctx.connected) {
@@ -448,19 +450,30 @@ export class LimitsManager {
     this.session.clear()
   }
 
-  /** Who would write, if the apply ran now. */
-  private source(): 'agent' | 'ssh' {
-    return agentAtLeast(this.deps.agentDeps.capability(), TUNE_AGENT_RELEASE) ? 'agent' : 'ssh'
+  /**
+   * Whether the router has an agent new enough to take the write at all.
+   *
+   * The only gate left: there used to be a second answer to "who writes it",
+   * and now there is a refusal instead. `check` does not call this - its
+   * "who writes it" line is unconditional, because `apply` is where the
+   * question actually matters.
+   */
+  private agentUsable(): boolean {
+    return agentAtLeast(this.deps.agentDeps.capability(), TUNE_AGENT_RELEASE)
   }
 
   private async applyThroughAgent(wanted: TuneWanted): Promise<OkResult> {
+    // `tune_set`'s contract entry carries `guard: "never"` (design §5.2
+    // [P1]): a sysctl is undone by a second write, so there is nothing here
+    // for a guard to protect against, and this runs as a plain single write -
+    // no `guard` key is ever sent for it, whatever policy the router runs.
     const answer = await tuneSet(this.deps.agentDeps, wanted)
     if (!answer.ok) {
       const reason = answer.error ?? 'the agent did not answer'
       return {
         ok: false,
         error: /method not found/i.test(reason)
-          ? `This router's bm-agent predates tune_set. Update the router packages to ${TUNE_AGENT_RELEASE} or newer, or reconnect so the module falls back to SSH.`
+          ? `This router's bm-agent predates tune_set. Update the router packages to ${TUNE_AGENT_RELEASE} or newer from Router packages, in Module settings.`
           : reason
       }
     }
@@ -469,72 +482,5 @@ export class LimitsManager {
       return { ok: false, error: data.reason ?? 'the router refused the values' }
     }
     return { ok: true, data: `Applied and pinned in ${LIMITS_FILE} by the router's own agent.` }
-  }
-
-  /**
-   * The fallback writer: the same file, the same keys, over the connection
-   * the module already has. Values were validated integers before the token
-   * was issued, so nothing here interpolates anything a user typed.
-   */
-  private async applyOverSsh(wanted: TuneWanted): Promise<OkResult> {
-    const pairs: Array<[string, number]> = []
-    for (const key of KEYS) {
-      const value = wanted[key.field]
-      if (typeof value === 'number') pairs.push([key.sysctl, Math.trunc(value)])
-    }
-
-    const lines = ['set -eu', 'mkdir -p /etc/sysctl.d']
-
-    // Rewritten only when there is something to write into it.
-    //
-    // An apply that carries no sysctl at all is not hypothetical: it is exactly
-    // what the one-touch "Enable flow offload" button sends, and what a capacity
-    // fix for the offload sends. Redirecting an empty block over the file
-    // truncated it, silently un-pinning every limit the module had written - the
-    // values stayed live in the kernel until the next reboot and then went,
-    // which is the worst shape a fault like this can take. The agent's own
-    // writer never did this; only the SSH fallback did.
-    //
-    // Every key this module writes it rewrites whole, so the merge is: keep
-    // whatever is in the file that is not one of ours, then append ours.
-    if (pairs.length) {
-      const drop = pairs.map(([name]) => `-e '^${name}='`).join(' ')
-
-      lines.push(`touch ${LIMITS_FILE}`)
-      lines.push(`KEPT="$(grep -v ${drop} -e '^# Written by Bored Manager' ${LIMITS_FILE} || true)"`)
-      lines.push('{')
-      lines.push(
-        `printf '%s\\n' '# Written by Bored Manager. bm-agent ${TUNE_AGENT_RELEASE}+ owns this file when installed.'`
-      )
-      lines.push(`[ -n "$KEPT" ] && printf '%s\\n' "$KEPT" || true`)
-      for (const [name, value] of pairs) {
-        lines.push(`printf '%s\\n' '${name}=${value}'`)
-      }
-      lines.push(`} > ${LIMITS_FILE}.new`)
-      lines.push(`mv ${LIMITS_FILE}.new ${LIMITS_FILE}`)
-    }
-    for (const [name, value] of pairs) {
-      lines.push(`sysctl -w ${name}=${value} >/dev/null`)
-    }
-    if (typeof wanted.flowOffload === 'boolean') {
-      lines.push(
-        `uci set firewall.@defaults[0].flow_offloading='${wanted.flowOffload ? 1 : 0}'`,
-        'uci commit firewall',
-        '/etc/init.d/firewall reload >/dev/null 2>&1 || true'
-      )
-    }
-
-    const result = await this.deps.ctx.exec('sh -s', {
-      stdin: `${lines.join('\n')}\n`,
-      timeoutMs: APPLY_TIMEOUT_MS
-    })
-    if (result.code !== 0) {
-      const said = (result.stderr || result.stdout || '').replace(/\s+/g, ' ').trim().slice(0, 300)
-      return {
-        ok: false,
-        error: `the router refused the write (exit ${result.code})${said ? `: ${said}` : ''}. A kernel without conntrack loaded refuses its sysctl - check "lsmod | grep conntrack".`
-      }
-    }
-    return { ok: true, data: `Applied over SSH and pinned in ${LIMITS_FILE}.` }
   }
 }

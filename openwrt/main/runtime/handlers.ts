@@ -28,6 +28,7 @@
  */
 import type { ModuleCheckFinding, ModuleCheckReport } from '@shared/check'
 import type { OkResult } from '@shared/types'
+import { isPageQuery } from '../agent'
 import { isRecord } from '../util'
 import { installHint, requirementRefusal, requirementWarnings } from '../requirements'
 import { emitUi, type OpenWrtRuntime } from './container'
@@ -155,19 +156,23 @@ export function registerHandlers(runtime: OpenWrtRuntime): void {
   }
 
   // Reading methods never open SSH; visible tables may poll these frequently.
-  handle('selectOptions', (kind: unknown) => binding.options(kind))
-  handle('deviceRows', () => queries.deviceRows())
+  handle('selectOptions', (kind: unknown, query: unknown) => isPageQuery(query) ? binding.optionPage(kind, query) : binding.options(kind))
+  handle('deviceRows', (query: unknown) => isPageQuery(query) ? queries.devicePage(query) : queries.deviceRows())
   handle('pppoePools', () => pppoe.pools())
   // The second argument narrows the rows - `attention`, `up`, `down` - and is
   // decided by the folder that owns them, not here.
-  handle('pppoeRows', (poolId: unknown, scope: unknown) => pppoe.rows(poolId, scope))
+  handle('pppoeRows', (poolId: unknown, scope: unknown, query: unknown) =>
+    isPageQuery(scope) ? pppoe.page(poolId, 'all', scope) : isPageQuery(query) ? pppoe.page(poolId, scope, query) : pppoe.rows(poolId, scope))
   handle('pppoeLegacyRows', () => pppoe.legacyRows())
   // Async on purpose: the carrier list is one ubus call, made when a create
   // form opens rather than on every tick.
-  handle('pppoeCarriers', () => pppoe.carrierOptions())
+  handle('pppoeCarriers', (query: unknown) => isPageQuery(query) ? pppoe.carrierPage(query) : pppoe.carrierOptions())
   handle('pppoeSettingsGet', () => pppoe.settingsGet())
-  handle('bindingRows', (id: unknown, scope: unknown) => binding.rows(id, scope))
-  handle('bindingWaitingRows', (id: unknown) => {
+  handle('bindingRows', (id: unknown, scope: unknown, query: unknown) =>
+    isPageQuery(scope) ? binding.assignmentPage(id, scope) : isPageQuery(query) ? binding.assignmentPage(id, query, scope) : binding.rows(id, scope))
+  handle('bindingWaitingRows', (id: unknown, query: unknown) => {
+    if (isPageQuery(id)) return binding.waitingPage('', id)
+    if (isPageQuery(query)) return binding.waitingPage(id, query)
     const wanted = String(id ?? '').trim()
     if (wanted) return binding.waitingRows(wanted)
     // Asked with no instance by the dashboard. Why a device is waiting - held
@@ -183,8 +188,8 @@ export function registerHandlers(runtime: OpenWrtRuntime): void {
     )
   })
   handle('bindingEventRows', (id: unknown) => binding.eventRows(id))
-  handle('directRows', () => binding.directRows())
-  handle('scanRows', () => scan.rows())
+  handle('directRows', (query: unknown) => isPageQuery(query) ? binding.directPage(query) : binding.directRows())
+  handle('scanRows', (query: unknown) => isPageQuery(query) ? scan.page(query) : scan.rows())
   handle('eventRows', (source: unknown, limit: unknown) => events.rows(source, limit))
   handle('rulesEffective', () => rules.effective())
   // The one sentence that says which condition is actually stopping an install
@@ -249,7 +254,12 @@ export function registerHandlers(runtime: OpenWrtRuntime): void {
   // every other form-backed method on this list takes them.
   handle('poolSetCheck', (id: unknown, values: unknown) => pppoe.setCheck(id, values))
   handle('poolSetApply', (id: unknown, payload: unknown) => pppoe.setApply(id, payload))
-  handle('poolDelete', (id: unknown) => pppoe.delete(id))
+  // `force` passed through rather than dropped. Both gates a delete can hit -
+  // the daemon's, over a configured binding, and this side's, over a running
+  // instance - take it, and `bmpppoe` and LuCI can both send it; the app could
+  // not, so the refusal this release sharpened was a dead end on the one surface
+  // most people use.
+  handle('poolDelete', (id: unknown, force: unknown) => pppoe.delete(id, force))
   handle('pppoePoolAction', (id: unknown, action: unknown) => pppoe.poolAction(id, action))
   handle('pppoeConnAction', (names: unknown, action: unknown) =>
     pppoe.connAction(names, action)
@@ -334,11 +344,11 @@ export function registerHandlers(runtime: OpenWrtRuntime): void {
   handle('rulesApply', (payload: unknown) => rules.apply(payload))
   handle('rulesReset', () => rules.reset())
 
-  // The router-wide scale limits: read live off the slow sweep, applied by
-  // the agent when it is new enough and over SSH when it is not. The domain
-  // does its own gating - no router, no sweep answer yet - because raising
-  // conntrack is sometimes the fix for the very state a capability gate
-  // would refuse on.
+  // The router-wide scale limits: read live off the slow tick's `tune_get`,
+  // applied by the router's own agent, which is the only writer since T83.
+  // The domain does its own gating - no router, no slow tick answer yet -
+  // because raising conntrack is sometimes the fix for the very state a
+  // capability gate would refuse on.
   handle('limitsEffective', () => limits.effective())
   handle('limitsCheck', (values: unknown) => limits.check(values))
   handle('limitsApply', (payload: unknown) => limits.apply(payload))

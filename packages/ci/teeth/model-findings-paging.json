@@ -1,0 +1,130 @@
+[
+	{
+		"label": "the detail coercion dropped - the null a view renders as the word - reds model/findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/findings.uc",
+		"find": "detail: (type(detail) == 'string') ? detail : ''",
+		"replace": "detail: detail",
+		"probe": "packages/ci/probes/model/findings.uc",
+		"expect": "a null detail is the empty string, not null"
+	},
+	{
+		"label": "hasError judging on the first row only - an error at the end goes unseen - reds model/findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/findings.uc",
+		"find": "\t\tif (type(one) == 'object' && one.level == 'error')\n\t\t\treturn true;",
+		"replace": "\t\treturn (type(one) == 'object' && one.level == 'error');",
+		"probe": "packages/ci/probes/model/findings.uc",
+		"expect": "an error at the end is found"
+	},
+	{
+		"label": "merge pushing rows through unnormalised - the old spelling arrives beside this one - reds model/findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/findings.uc",
+		"find": "push(out, finding(one.level, one.label, one.detail));",
+		"replace": "push(out, one);",
+		"probe": "packages/ci/probes/model/findings.uc",
+		"expect": "and gains the detail key it never had"
+	},
+	{
+		"label": "refusal handing findings straight through - the key a view must test for first - reds model/findings",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/findings.uc",
+		"find": "out.findings = (type(findings) == 'array') ? merge([ findings ]) : [];",
+		"replace": "out.findings = findings;",
+		"probe": "packages/ci/probes/model/findings.uc",
+		"expect": "a refusal with no findings still has the key"
+	},
+	{
+		"label": "the legacy unbounded road windowed after all - 2.5.0 callers lose rows - reds model/paging",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/paging.uc",
+		"find": "\t\tpage.limit = 0;\n\t\tpage.windowed = false;",
+		"replace": "\t\tpage.limit = fallback;\n\t\tpage.windowed = false;",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "no limit key on an unbounded verb means every row"
+	},
+	{
+		"label": "limit:0 read as an absent limit - the [F11] confusion itself - reds model/paging",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/paging.uc",
+		"find": "page.limit = (asked > 0) ? asked : fallback;",
+		"replace": "page.limit = asked;",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "limit:0 is the default page, not every row"
+	},
+	{
+		"label": "a null limit counted as sent - a CLI that names every option loses the legacy road - reds model/paging",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/paging.uc",
+		"find": " && exists(args, key) && args[key] !== null)",
+		"replace": " && exists(args, key))",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "limit:null is an absent limit, not a zero"
+	},
+	{
+		"label": "the max clamp removed - a caller names 9000 and gets 9000 - reds model/paging",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/paging.uc",
+		"find": "\t\tif (ceiling > 0 && page.limit > ceiling)\n\t\t\tpage.limit = ceiling;",
+		"replace": "\t\tif (ceiling > 0 && page.limit > ceiling + 1000000)\n\t\t\tpage.limit = ceiling;",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "above max it is capped"
+	},
+	{
+		"label": "the filter left case-sensitive - a page that finds nothing for a capital letter - reds model/paging",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/paging.uc",
+		"find": "page.filter = lc(want);",
+		"replace": "page.filter = want;",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "filter is lower-cased, because the match is case-insensitive"
+	},
+	{
+		"label": "an unhonoured sort key echoed back as honoured - the reply claims an order it has not got - reds model/paging",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/paging.uc",
+		"find": "\tif (length(key) && (key in allowed)) {\n\t\tpage.sortKey = key;\n\t\tpage.descending = desc;\n\t\tpage.sort = asked;\n\t}",
+		"replace": "\tpage.sort = asked;\n\n\tif (length(key) && (key in allowed)) {\n\t\tpage.sortKey = key;\n\t\tpage.descending = desc;\n\t}",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "and the echo says so rather than lying"
+	},
+	{
+		"label": "total counted after the filter - \"12 of 12\" on a router with three thousand - reds model/paging",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/paging.uc",
+		"find": "\t\ttotal: total,",
+		"replace": "\t\ttotal: filtered,",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "total is counted BEFORE the filter"
+	},
+	{
+		"label": "sort() let loose on the caller's own array - a read that reorders the daemon's state - reds model/paging",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/paging.uc",
+		"find": "\t\tlet ordered = [];\n\n\t\tfor (let row in kept)\n\t\t\tpush(ordered, row);",
+		"replace": "\t\tlet ordered = kept;",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "the caller list is NOT reordered - sort() works in place"
+	},
+	{
+		"label": "the 512 KB guard applied to the legacy road - the [P8] refusal 2.5.0 has never parsed - reds model/paging",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/paging.uc",
+		"find": "\tif (opts.windowed === false)\n\t\treturn null;",
+		"replace": "\tif (opts.windowed === null)\n\t\treturn null;",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "it is passed through untouched on the legacy road"
+	},
+	{
+		"label": "limitHint handing back the page that was just refused - a re-ask refused again - reds model/paging",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/paging.uc",
+		"find": "hint = int((room * length(held)) / payload);",
+		"replace": "hint = length(held);",
+		"probe": "packages/ci/probes/model/paging.uc",
+		"expect": "smaller than the page that was refused"
+	},
+	{
+		"label": "the rules cap moved back up in the contract - the number model/paging reads, and R14 caps at 500 from 3.0.0 - reds the paging contract test",
+		"file": "packages/contract/bm.wanbind.json",
+		"find": "\"rows\": \"rules\",\n\t\t\t\t\"default\": 500,\n\t\t\t\t\"max\": 500,",
+		"replace": "\"rows\": \"rules\",\n\t\t\t\t\"default\": 2000,\n\t\t\t\t\"max\": 5000,",
+		"probe": "tests/unit/openwrt-paging-contract.test.ts",
+		"expect": "bm.wanbind rules answers an absent limit with its default page of 500"
+	},
+	{
+		"label": "a sort key dropped from `PAGE_WANLIST`, the literal named after its export because `ctl/info.uc` pages two verbs - the gate has to read that name, or `wans` is skipped as a controller with no PAGE and the drift passes - reds the paging contract test",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/info.uc",
+		"find": "\tsortKeys: [ 'name', 'state', 'table', 'instance' ]\n};",
+		"replace": "\tsortKeys: [ 'name', 'state', 'table' ]\n};",
+		"probe": "tests/unit/openwrt-paging-contract.test.ts",
+		"expect": "every paged controller reads the same two lists off the controller as the contract declares"
+	}
+]

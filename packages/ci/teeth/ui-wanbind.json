@@ -1,0 +1,191 @@
+[
+	{
+		"label": "Instances.tsx never cuts a page from the instances that arrive after it mounted - the table stays empty on a router with instances (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/Instances.tsx",
+		"find": "  useEffect(() => refresh(), [info, refresh])\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "lists every instance in the file with its seats as a bar, switched-off ones included"
+	},
+	{
+		"label": "SeatBar.tsx speaks held and waiting the wrong way round - a screen reader hears a different instance from the one drawn (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/SeatBar.tsx",
+		"find": "t('%s bound, %s held and %s waiting, of %s seats', formatNumber(bound), formatNumber(held), formatNumber(waiting), formatNumber(seats))",
+		"replace": "t('%s bound, %s held and %s waiting, of %s seats', formatNumber(bound), formatNumber(waiting), formatNumber(held), formatNumber(seats))",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "lists every instance in the file with its seats as a bar, switched-off ones included"
+	},
+	{
+		"label": "InstanceEditor.tsx writes an edit that moves rules without stopping to name the moves - bound clients lose their route unwarned (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/InstanceEditor.tsx",
+		"find": "{ hold: (reply) => movesOf(reply).length > 0, onWritten: (reply, args) => done(String(args.id), reply) }",
+		"replace": "{ hold: () => false, onWritten: (reply, args) => done(String(args.id), reply) }",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "reads an instance back into the editor, and stops to name what an edit moves before it writes"
+	},
+	{
+		"label": "InstanceConfirm.tsx lets Delete through before the instance is named - one press takes a LAN's worth of clients off their WANs (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/InstanceConfirm.tsx",
+		"find": "      verbDisabled={verb === 'delete' && typed.trim() !== row.id}\n",
+		"replace": "      verbDisabled={false}\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "stops an instance only through a dialog that names its bound clients, and deletes one only once its name is typed"
+	},
+	{
+		"label": "WanbindNotices.tsx never says the router is part-read - the pages draw the last pass above the dump ceiling as though it were now (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/WanbindNotices.tsx",
+		"find": "      {!factsRead(info) && (\n",
+		"replace": "      {false && (\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says the router has not read its interfaces whole yet, and how far the audit has got (scenario 5000)"
+	},
+	{
+		"label": "Instances.tsx drops the file's own instances when the binder is silent - the page that should say what the router was meant to do says nothing (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/Instances.tsx",
+		"find": "        </Notice>\n        <InstanceFallback />\n",
+		"replace": "        </Notice>\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "shows what the file configures when the binder is silent (scenario stopped)"
+	},
+	{
+		"label": "BindingEditor.tsx writes a binding without bind_check - the router is sent a spec nobody checked (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/BindingEditor.tsx",
+		"find": "    (args: Record<string, unknown>) => wanbind.bindCheck(args as unknown as BindCheckArgs),\n",
+		"replace": "    async (_args: Record<string, unknown>) => ({ ok: true, findings: [] }),\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "draws a control for every argument of bind but guard, and checks with bind_check before bind writes"
+	},
+	{
+		"label": "BindingsTable.tsx asks the router for fifty rows whatever page size was chosen - a 500-row page of 5000 bindings never arrives (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/BindingsTable.tsx",
+		"find": "{ ...narrowed, offset: query.offset, limit: query.limit, filter: query.filter, sort: query.sort }",
+		"replace": "{ ...narrowed, offset: query.offset, limit: Math.min(query.limit, 50), filter: query.filter, sort: query.sort }",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "pages five thousand bindings at 500, asking the router for each page (scenario 5000)"
+	},
+	{
+		"label": "PinDialog.tsx pins without naming the instance - on a router with two instances the daemon refuses every pin (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/PinDialog.tsx",
+		"find": "run(wanbind.pin, instance ? { instance, mac, wan } : { mac, wan })",
+		"replace": "run(wanbind.pin, { mac, wan })",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "pins an instance’s client to a WAN of its pool, saying who loses the WAN first"
+	},
+	{
+		"label": "WaitingTable.tsx asks the Held tab's question as the queue's - held and waiting clients land in one list (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/WaitingTable.tsx",
+		"find": "    const filter = held && !query.filter ? 'held' : query.filter\n",
+		"replace": "    const filter = query.filter\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps the queue and the held clients apart, and lets a held one back in"
+	},
+	{
+		"label": "EventsTable.tsx asks for events with no instance - a call per poll for a ring that cannot exist (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/EventsTable.tsx",
+		"find": "eventSource(instance, can && instance !== '')(query)",
+		"replace": "eventSource(instance, can)(query)",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "draws what happened to an instance’s clients from events, once an instance is chosen"
+	},
+	{
+		"label": "BindingConfirm.tsx lets a hand-placed binding be deleted before its name is typed (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/BindingConfirm.tsx",
+		"find": "      verbDisabled={verb === 'delete' && typed.trim() !== row.id}\n",
+		"replace": "      verbDisabled={false}\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "deletes a hand-placed binding only once its name is typed, and moves an instance’s client with reassign"
+	},
+	{
+		"label": "BindingConfirm.tsx moves a client without naming its instance (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/BindingConfirm.tsx",
+		"find": "run(wanbind.reassign, instance ? { instance, mac } : { mac })",
+		"replace": "run(wanbind.reassign, { mac })",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "deletes a hand-placed binding only once its name is typed, and moves an instance’s client with reassign"
+	},
+	{
+		"label": "BindingConfirm.tsx switches a binding with bind and no bind_check - the one write on the page nobody checks first (T79)",
+		"file": "packages/bm-ui/src/pages/wanbind/BindingConfirm.tsx",
+		"find": "    if (verb === 'enable' || verb === 'disable') {\n      const checked",
+		"replace": "    if (false) {\n      const checked",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "switches a hand-placed binding off through bind, after bind_check has seen the same spec"
+	},
+	{
+		"label": "PagedTable.tsx opens a row when one of its menu items is chosen - a portal click bubbles to the row through React (T79)",
+		"file": "packages/bm-ui/src/components/PagedTable.tsx",
+		"find": "                if (!event.currentTarget.contains(target) || target.closest('a, button, input, select, textarea')) return\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "does not open a row when one of its actions is chosen from the menu (T79)"
+	},
+	{
+		"label": "PagedTable.tsx draws a filter box for a list the router cannot filter - typing in it does nothing (T79)",
+		"file": "packages/bm-ui/src/components/PagedTable.tsx",
+		"find": "        {filterLabel !== undefined && <FilterBox label={filterLabel} placeholder={filterPlaceholder} source={source} />}\n",
+		"replace": "        <FilterBox label={filterLabel ?? 'Filter'} placeholder={filterPlaceholder} source={source} />\n",
+		"probe": "packages/bm-ui/src/components/PagedTable.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "draws no filter box for a list the router cannot filter (T79)"
+	},
+	{
+		"label": "PagedCombobox.tsx never offers a typed name - an interface about to exist cannot be chosen (T79)",
+		"file": "packages/bm-ui/src/components/PagedCombobox.tsx",
+		"find": "  const custom = freeText && typed && !options.some((option) => option.value === typed) ? freeText(typed) : null\n",
+		"replace": "  const custom = null as ReturnType<NonNullable<typeof freeText>> | null\n",
+		"probe": "packages/bm-ui/src/components/PagedCombobox.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "offers a name the router does not list when the page takes typed values, and hands it back as typed (T79)"
+	},
+	{
+		"label": "PagedCombobox.tsx drops the part-read notice - a picker passes the audit's part of the router off as all of it (T79)",
+		"file": "packages/bm-ui/src/components/PagedCombobox.tsx",
+		"find": "    setNotice(answer.data.notice ?? null)\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/components/PagedCombobox.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says above its options that the list is not the whole router yet (T79)"
+	},
+	{
+		"label": "useCheckThenWrite.ts writes a held check at once - a move is never shown before it happens (T79)",
+		"file": "packages/bm-ui/src/app/useCheckThenWrite.ts",
+		"find": "      if (extra.current.hold?.(checked.data)) {\n",
+		"replace": "      if (false) {\n",
+		"probe": "packages/bm-ui/src/app/useCheckThenWrite.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "holds a passing check the page has to show first, writes it only on proceed, and hands the written reply over (T79)"
+	},
+	{
+		"label": "useCheckThenWrite.ts keeps a held check after the form is edited - proceed writes a spec the reader has since changed (T79)",
+		"file": "packages/bm-ui/src/app/useCheckThenWrite.ts",
+		"find": "  const touch = useCallback(() => {\n    setChecked(null)\n",
+		"replace": "  const touch = useCallback(() => {\n",
+		"probe": "packages/bm-ui/src/app/useCheckThenWrite.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "drops a held check the moment the form is edited again (T79)"
+	},
+	{
+		"label": "refreshWanbind asks a binder the agent says is not installed - every binding page polls bm.wanbind every five seconds on a router without it (T81)",
+		"file": "packages/bm-ui/src/app/wanbind.ts",
+		"find": "    if (!(await worthAsking('binding'))) return\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/wanbind/Wanbind.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says so on Instances, and asks bm.wanbind nothing"
+	}
+]

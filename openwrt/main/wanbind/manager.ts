@@ -17,6 +17,7 @@
  * thing and the pages say so instead of quietly doing a worse job.
  */
 import { directRows as viewDirectRows } from './view'
+import { assignmentPage, directPage, waitingPage, optionPage } from './pages'
 import type { ModuleCheckReport } from '@shared/check'
 import type { FormFieldOption } from '@shared/module-ui'
 import type { OkResult } from '@shared/types'
@@ -39,8 +40,10 @@ import {
   stopInstance,
   updateInstance
 } from './instances'
-import { carrierOptions, lanOptions, wanPortOptions } from './options'
-import { checkBind, checkInstance } from './plan'
+import { bindingLanOptions,
+  carrierOptions, lanOptions, wanPortOptions } from './options'
+import { checkBind } from './plan-bind'
+import { checkInstance } from './plan'
 import {
   createBindingRuntime,
   disposeRuntime,
@@ -86,7 +89,7 @@ import type {
  * whose modem port is bridged, and refused every address behind a LAN that was
  * not.
  */
-export type BindingOptionKind = 'wan-ports' | 'lan-ifaces' | 'binding-carriers'
+export type BindingOptionKind = 'wan-ports' | 'lan-ifaces' | 'binding-lans' | 'binding-carriers'
 
 export class BindingManager {
   private runtime: BindingRuntime
@@ -209,6 +212,18 @@ export class BindingManager {
 
   directRows(): DirectRow[] {
     return viewDirectRows(this.runtime)
+  }
+
+  assignmentPage(id: unknown, query: unknown, scope?: unknown) {
+    return assignmentPage(this.runtime, id, query, scope)
+  }
+
+  waitingPage(id: unknown, query: unknown) {
+    return waitingPage(this.runtime, id, query)
+  }
+
+  directPage(query: unknown) {
+    return directPage(this.runtime, query)
   }
 
   /** Counts for the overview and its history. */
@@ -388,9 +403,15 @@ export class BindingManager {
   options(kind: unknown): Promise<FormFieldOption[]> {
     if (kind === 'wan-ports') return wanPortOptions(this.runtime)
     if (kind === 'lan-ifaces') return lanOptions(this.runtime)
+    // The same interfaces, with "let the router work it out" in front. A
+    // one-to-one binding may leave it empty; an instance names the LAN it
+    // hands leases out on and cannot.
+    if (kind === 'binding-lans') return bindingLanOptions(this.runtime)
     if (kind === 'binding-carriers') return carrierOptions(this.runtime)
     return Promise.resolve([])
   }
+
+  optionPage(kind: unknown, query: unknown) { return optionPage(this.runtime, kind, query) }
 
   /** The per-instance event ring a drawer reads. */
   eventRows(id: unknown) {

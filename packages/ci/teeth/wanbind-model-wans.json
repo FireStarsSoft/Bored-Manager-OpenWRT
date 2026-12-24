@@ -1,0 +1,170 @@
+[
+	{
+		"label": "a normalised interface carrying `table: 0` instead of null - `state()` tests `=== null`, so every WAN whose routing table netifd has not installed yet reads `available`, and the reconciler seats a client on a line whose rules point at table zero - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\t\ttable: table > 0 ? table : null",
+		"replace": "\t\ttable: table,",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "no ip4table at all is null, never zero"
+	},
+	{
+		"label": "the FIRST netifd error reported rather than the last - netifd appends, so every session that failed once and then failed differently is described by the stale reason, and an operator chases an authentication problem that stopped hours ago - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tfor (let i = length(entry.errors) - 1; i >= 0; i--) {",
+		"replace": "\tfor (let i = 0; i < length(entry.errors); i++) {",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "the newest error is the one reported"
+	},
+	{
+		"label": "`up` read as truthiness instead of `=== true` - netifd omits a key it has nothing to say about and ubus hands strings through untyped, so the string \"false\" reads as up and a down WAN keeps taking clients - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\t\tup: entry.up === true,",
+		"replace": "\t\tup: !!entry.up,",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "up is true only when netifd said true"
+	},
+	{
+		"label": "the `data.ip4table` fallback preferred over the table netifd is using now - on a reload the two disagree, and the rules would be written against the table the interface WILL have rather than the one its routes are in - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tif (!table && type(entry.data) == 'object')",
+		"replace": "\tif (type(entry.data) == 'object')",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "and the top-level one wins over it"
+	},
+	{
+		"label": "a missing routing table read as table 0 by `state()` - the same defect as the shape `api/netifd` produces, seen from the reader end: a WAN with no table at all is called available and a client is bound to nowhere - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tif (!wan.ipv4 || tableOf(wan) === null || wan.uptime < warnUptime)",
+		"replace": "\tif (!wan.ipv4 || wan.table === 0 || wan.uptime < warnUptime)",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "NO ROUTING TABLE IS A WARNING - the reading `api/netifd`-s `table: 0` would lose"
+	},
+	{
+		"label": "an error code on an interface that is up ignored - a PPPoE session that authenticated and then lost the peer stays `available` and keeps being handed to clients, which is the exact failure `errorCode` was added for - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tif (!wan.up || length(errorOf(wan)))",
+		"replace": "\tif (!wan.up)",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "and one carrying an error code is an error even while it is up"
+	},
+	{
+		"label": "`wan_warn_uptime` read as `<=` instead of `<` - a session exactly at the threshold is called a warning, so on a router whose uptime lands on the number every WAN is permanently unusable and the pool is empty - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tif (!wan.ipv4 || tableOf(wan) === null || wan.uptime < warnUptime)\n\t\treturn 'warning';",
+		"replace": "\tif (!wan.ipv4 || tableOf(wan) === null || wan.uptime <= warnUptime)\n\t\treturn 'warning';",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "one exactly at the threshold is not"
+	},
+	{
+		"label": "the [F16] completeness gate taken out of `usable()` - a store half filled by an audit sweep hands out the two WANs that happened to be read first, so a pass at boot moves every client in the pool onto them - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tif (type(facts) == 'object' && facts.complete !== true)\n\t\treturn false;",
+		"replace": "\tif (false)\n\t\treturn false;",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "AND IS STILL NOT USABLE, because nothing has read the store whole yet"
+	},
+	{
+		"label": "the completeness gate inverted - a store that HAS been read whole refuses every WAN, so a router that finished its sweep hands out nothing at all and every instance reports an empty pool - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tif (type(facts) == 'object' && facts.complete !== true)",
+		"replace": "\tif (type(facts) == 'object' && facts.complete === true)",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "once the store has been read whole it is usable"
+	},
+	{
+		"label": "loopback left in an instance-s pool - 127.0.0.1 is a WAN with an address and no error, so an instance whose carrier is a bridge member can seat a client on the router itself - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tif (type(one) != 'object' || one.name == instance.lan || one.name == 'loopback')",
+		"replace": "\tif (type(one) != 'object' || one.name == instance.lan)",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "and neither is loopback"
+	},
+	{
+		"label": "the one-to-one exclusion read as truthiness instead of `=== true` - a map carrying anything at all for a WAN takes it away from the instance, so a stale or half-built exclusion map silently empties a pool - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tif (type(excluded) == 'object' && excluded[one.name] === true)",
+		"replace": "\tif (type(excluded) == 'object' && excluded[one.name])",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "an exclusion that is not `true` excludes nothing"
+	},
+	{
+		"label": "the carrier matched on the netdev only, never on the l3 device - a PPPoE session is reached by `pppoe-wan1` while its carrier is `eth4`, so an instance on a dialling pool matches none of its own sessions and hands out an empty pool - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\treturn carrierMatches(one.device, instance.carrier) || carrierMatches(one.l3Device, instance.carrier);",
+		"replace": "\treturn carrierMatches(one.device, instance.carrier);",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "a WAN whose netdev does not match but whose l3 device does is still owned"
+	},
+	{
+		"label": "`setComplete` reading truthiness instead of `=== true` - the controller says `setComplete(st, progress)` once and a store that has read forty of five thousand interfaces calls itself whole - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tst.complete = (yes === true);",
+		"replace": "\tst.complete = !!yes;",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "completeness is `true` and nothing else - a string does not set it"
+	},
+	{
+		"label": "a fill marking the store complete - a bounded audit sweep fills the store every tick and finishes once, so this makes every tick claim a whole read and [F16] protects nothing at all - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tst.list = (type(list) == 'array') ? list : [];",
+		"replace": "\tst.list = (type(list) == 'array') ? list : [];\n\tst.complete = true;",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "FILLING IS NOT COMPLETING - a bounded sweep fills every tick and finishes once"
+	},
+	{
+		"label": "a fill taking completeness away - the 60 s dump audit below `DUMP_MAX` refills a store that is already whole, so a router would drop to `read:false` once a minute for no reason anybody could see - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tst.source = (type(source) == 'string' && length(source)) ? source : null;",
+		"replace": "\tst.source = (type(source) == 'string' && length(source)) ? source : null;\n\tst.complete = false;",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "and a later fill does not take completeness away either"
+	},
+	{
+		"label": "a finished sweep left as an empty object rather than null - `auditing` is what a surface renders as \"auditing n of m\", and an empty object is truthy, so every reply says a sweep is running forever - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tst.auditing = progress ? progress : null;",
+		"replace": "\tst.auditing = progress ? progress : {};",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "and a sweep that is over is null, not an empty object"
+	},
+	{
+		"label": "the envelope-s `read` hard-wired true - every door answers \"this was read\" while the store is dark, which is exactly the lie `read:false` exists to prevent - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\t\tread: st.complete,",
+		"replace": "\t\tread: true,",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "a store that has gone dark answers read:false"
+	},
+	{
+		"label": "a fill accepting whatever it was handed - a controller that passes the refusal object `api/netifd` answers with puts it in `list`, and every walk of the store then reads an object as an interface - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tst.list = (type(list) == 'array') ? list : [];",
+		"replace": "\tst.list = list;",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "a list that is not a list empties the store rather than corrupting it"
+	},
+	{
+		"label": "an address taken with a prefix length past 32 - netifd writes what the kernel gave it and a malformed entry becomes a subnet, which `lanFor` then matches addresses against - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\t\tif (length(addr) && mask >= 0 && mask <= 32)",
+		"replace": "\t\tif (length(addr) && mask >= 0)",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "an address with an impossible mask is skipped"
+	},
+	{
+		"label": "an interface normalised under an empty name - every index in this package is by name, so one nameless entry in a dump becomes a WAN called \"\" that pools, rules and bindings all disagree about - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tif (type(entry) != 'object' || type(name) != 'string' || !length(name))",
+		"replace": "\tif (type(entry) != 'object' || type(name) != 'string')",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "and neither is one with no name"
+	},
+	{
+		"label": "the carrier rule replaced by a plain prefix test - `eth4mesh` becomes a slot of `eth4`, which is the shape of the bug that had an instance hand out an empty pool on a router where every WAN was up - reds wanbind/wans_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\treturn naming.carrierMatches(device, carrier);",
+		"replace": "\treturn substr(device, 0, length(carrier)) == carrier;",
+		"probe": "packages/ci/probes/wanbind/wans_model.uc",
+		"expect": "a word that merely starts the same does not"
+	}
+]

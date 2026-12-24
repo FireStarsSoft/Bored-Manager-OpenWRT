@@ -1,0 +1,180 @@
+[
+	{
+		"label": "support silently raises the WAN target",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/support.uc",
+		"find": "export const WAN_LIMIT = 500;",
+		"replace": "export const WAN_LIMIT = 501;",
+		"probe": "packages/ci/probes/model_support.uc",
+		"expect": "501 WAN alone crosses the support target"
+	},
+	{
+		"label": "support silently raises the client target",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/support.uc",
+		"find": "export const LAN_IP_LIMIT = 1000;",
+		"replace": "export const LAN_IP_LIMIT = 1001;",
+		"probe": "packages/ci/probes/model_support.uc",
+		"expect": "1001 IP alone crosses the support target"
+	},
+	{
+		"label": "support substitutes zero for unread active data",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/support.uc",
+		"find": "active: activeRead ? length(active) : null,",
+		"replace": "active: activeRead ? length(active) : 0,",
+		"probe": "packages/ci/probes/model_support.uc",
+		"expect": "unread active counters are null, never zero"
+	},
+	{
+		"label": "support treats expired leases as current clients",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/support.uc",
+		"find": "\t\tif (lease.expires != 0 && lease.expires <= data.now) continue;",
+		"replace": "",
+		"probe": "packages/ci/probes/model_support.uc",
+		"expect": "expired leases and inactive statics do not become active"
+	},
+	{
+		"label": "support misses explicit static addresses",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/support.uc",
+		"find": "\tfor (let ip in directIps) addIp(clients, ip);",
+		"replace": "",
+		"probe": "packages/ci/probes/model_support.uc",
+		"expect": "static direct IP outside a DHCP scope is included"
+	},
+	{
+		"label": "support forecast mutates its cached input",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/support.uc",
+		"find": "let out = { ...input, configs: { ...objectOr(input.configs) } };",
+		"replace": "let out = input;",
+		"probe": "packages/ci/probes/model_support.uc",
+		"expect": "forecast cannot mutate the cached source snapshots"
+	},
+	{
+		"label": "support forecast turns a warning into a refusal",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/support.uc",
+		"find": "level: 'warning', label: 'support'",
+		"replace": "level: 'error', label: 'support'",
+		"probe": "packages/ci/probes/model_support.uc",
+		"expect": "exceeding the support target is never an error"
+	},
+	{
+		"label": "support truncates leases to one row before deduplication",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/support.uc",
+		"find": "held.page(0, held.count())",
+		"replace": "held.page(0, 1)",
+		"probe": "packages/ci/probes/ctl_support.uc",
+		"expect": "router-wide clients include the second dnsmasq"
+	},
+	{
+		"label": "support suppresses a missing lease file",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/support.uc",
+		"find": "if (held === null) { read = false; continue; }",
+		"replace": "if (held === null) { continue; }",
+		"probe": "packages/ci/probes/ctl_support.uc",
+		"expect": "one unread lease file makes the whole count unknown"
+	},
+	{
+		"label": "support omits static WAN device patterns",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/ctl/support.uc",
+		"find": "wanDevices: wanDevices(configs.firewall)",
+		"replace": "wanDevices: []",
+		"probe": "packages/ci/probes/ctl_support.uc",
+		"expect": "collector parses positive device patterns for static WAN accounting"
+	},
+	{
+		"label": "pool checks omit projected support warnings",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/support.uc",
+		"find": "if (verdict.ok)",
+		"replace": "if (false)",
+		"probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+		"expect": "pool preflight warns about the projected router total"
+	},
+	{
+		"label": "binding checks omit projected support warnings",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_check.uc",
+		"find": "for (let one in supportCtl.forecast(planned.section, 'direct', ctx.live, ctx.supportConfigs))",
+		"replace": "for (let one in [])",
+		"probe": "packages/ci/probes/wanbind/bind_agreement.uc",
+		"expect": "binding preflight reports the router-wide support warning"
+	},
+	{
+		"label": "wanbind support reports zero active WANs during audit",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/support.uc",
+		"find": "read: facts.read === true && facts.blind === null,",
+		"replace": "read: true,",
+		"probe": "packages/ci/probes/wanbind/ctl_info_paging.uc",
+		"expect": "support active WANs remain unknown during audit"
+	},
+	{
+		"label": "capacity never asks for advertised support data",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+		"find": "if (info.supportAvailable === true)",
+		"replace": "if (false)",
+		"probe": "packages/ci/probes/agent/ctl_capacity.uc",
+		"expect": "capacity explicitly requests support only after the capability was advertised"
+	},
+	{
+		"label": "CLI loses support integration",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli_print.uc",
+		"find": "\tprintSupport(found.support, io);",
+		"replace": "",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "capacity CLI prints the separate router-wide support target"
+	},
+	{
+		"label": "CLI prints cached active counts as current",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/cli_support.uc",
+		"find": "read === true && type(value) == 'int' ? sprintf('%d', value) : 'unknown'",
+		"replace": "type(value) == 'int' ? sprintf('%d', value) : '0'",
+		"probe": "packages/ci/probes/cli/bmctl.uc",
+		"expect": "capacity CLI keeps an unread active WAN count unknown"
+	},
+	{
+		"label": "router UI ignores support read flags",
+		"file": "packages/bm-ui/src/pages/overview/Support.tsx",
+		"find": "read === true && typeof value === 'number'",
+		"replace": "typeof value === 'number'",
+		"probe": "packages/bm-ui/src/pages/overview/Support.test.tsx",
+		"expect": "never presents cached values as known when the read flags are false",
+		"vitestConfig": "vitest.ui.config.ts"
+	},
+	{
+		"label": "router UI omits the support region",
+		"file": "packages/bm-ui/src/pages/overview/Capacity.tsx",
+		"find": "<Support data={answer.data.support} />",
+		"replace": "<div />",
+		"probe": "packages/bm-ui/src/pages/overview/Support.test.tsx",
+		"expect": "shows the server warning and untruncated counts inside the actual capacity card",
+		"vitestConfig": "vitest.ui.config.ts"
+	},
+	{
+		"label": "instance preflight omits its projected support warning",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_findings.uc",
+		"find": "for (let one in supportCtl.forecast(merged.spec, 'instance', list, supportConfigs)) push(found, one);",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/ctl_instance.uc",
+		"expect": "instance preflight reports the router-wide support warning"
+	},
+	{
+		"label": "app ignores support read flags",
+		"file": "openwrt/main/capacity/support.ts",
+		"find": "read === true && typeof value === 'number'",
+		"replace": "typeof value === 'number'",
+		"probe": "tests/unit/openwrt-support.test.ts",
+		"expect": "keeps older-agent and partial reads unknown, including cached numbers"
+	},
+	{
+		"label": "relative documentation link still rejects a missing file",
+		"file": "packages/docs/runbook.md",
+		"find": "../../openwrt/README.md#router-wide-support-target",
+		"replace": "../../openwrt/NO-SUPPORT.md#router-wide-support-target",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[file-missing] `../../openwrt/NO-SUPPORT.md#router-wide-support-target`: no such file"
+	},
+	{
+		"label": "relative documentation link still rejects a missing anchor",
+		"file": "packages/docs/runbook.md",
+		"find": "../../openwrt/README.md#router-wide-support-target",
+		"replace": "../../openwrt/README.md#no-such-support-target",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[anchor-unknown] `../../openwrt/README.md#no-such-support-target`: openwrt/README.md defines no anchor"
+	}
+]

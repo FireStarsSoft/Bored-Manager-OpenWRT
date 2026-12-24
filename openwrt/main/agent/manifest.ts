@@ -37,6 +37,9 @@ export interface PinnedPackage {
   file: string
   sha256: string
   size: number
+  /** Absent on legacy manifests; portable packages explicitly say all in schema 2. */
+  arch?: string
+  default?: boolean
 }
 
 /** The package release these hashes came from. Empty when nothing is pinned. */

@@ -1,0 +1,162 @@
+[
+	{
+		"label": "check-packages reverse install gate - a .uc under files/ that no install line copies",
+		"file": "packages/bm-wanbind/Makefile",
+		"find": "\t$(INSTALL_DATA) ./files/usr/share/ucode/bm/wanbind/runtime/*.uc $(1)/usr/share/ucode/bm/wanbind/runtime/",
+		"replace": "\t$(INSTALL_DATA) ./files/usr/share/ucode/bm/wanbind/runtime/daemon.uc $(1)/usr/share/ucode/bm/wanbind/runtime/",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "no \"./files/...\" operand in packages/bm-wanbind/Makefile installs it - apk would never copy it to a router"
+	},
+	{
+		"label": "check-packages reads install specs from the install recipe, not from the description block",
+		"file": "packages/bm-wanbind/Makefile",
+		"find": "define Package/bm-wanbind/install",
+		"replace": "define Package/bm-wanbind/nothing-runs-this",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "no \"./files/...\" operand in packages/bm-wanbind/Makefile installs it - apk would never copy it to a router"
+	},
+	{
+		"label": "check-packages forward install gate - an install line naming a file that is not there",
+		"file": "packages/bm-agent/Makefile",
+		"find": "\t$(INSTALL_BIN) ./files/usr/sbin/bmctl $(1)/usr/sbin/bmctl",
+		"replace": "\t$(INSTALL_BIN) ./files/usr/sbin/bmctl-gone $(1)/usr/sbin/bmctl",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "./files/usr/sbin/bmctl-gone"
+	},
+	{
+		"label": "check-packages holds PKG_VERSION to packages/version.json",
+		"file": "packages/bm-pppoe-pool/Makefile",
+		"find": "PKG_VERSION:=3.0.0",
+		"replace": "PKG_VERSION:=3.0.1",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "PKG_VERSION is 3.0.1, but packages/version.json says 3.0.0"
+	},
+	{
+		"label": "check-packages holds bm/version.uc's RELEASE to the same number",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/version.uc",
+		"find": "export const RELEASE = '3.0.0';",
+		"replace": "export const RELEASE = '3.0.1';",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "RELEASE is 3.0.1, but packages/version.json says 3.0.0"
+	},
+	{
+		"label": "the digest dependency moved out of DEPENDS into a comment - the gate must still refuse it",
+		"file": "packages/bm-agent/Makefile",
+		"find": "  DEPENDS:=+ucode +ucode-mod-digest +ucode-mod-fs +ucode-mod-ubus +ucode-mod-uci +ucode-mod-uloop +usign",
+		"replace": "  # named only in prose: +ucode-mod-digest\n  DEPENDS:=+ucode +ucode-mod-fs +ucode-mod-ubus +ucode-mod-uci +ucode-mod-uloop +usign",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "imports 'digest' but bm-agent's Makefile does not DEPEND on +ucode-mod-digest"
+	},
+	{
+		"label": "the dialect gate still reds a digit separator in a real NUMBER - the file it plants into is the one whose 'x86_64' it used to red (O67)",
+		"file": "packages/ci/probes/agent/manifest.uc",
+		"find": "const X86 = 'x86_64';",
+		"replace": "const X86 = 'x86_64';\nconst RETRY_MS = 120_000;",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "digit separators - ucode ends a number at the first non-digit"
+	},
+	{
+		"label": "the dialect gate still reds the keyword class in CODE - planted into the file whose '/sys/class/net' it used to red (O67)",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/sysfs.uc",
+		"find": "const SYS_NET = '/sys/class/net';",
+		"replace": "const SYS_NET = '/sys/class/net';\nclass Netdev {};",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "`class` - ucode has no classes"
+	},
+	{
+		"label": "the dialect gate reds template mode in a .uc file, which every reader here compiles with -R (O21)",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/hardware.uc",
+		"find": "const SYS_NET = '/sys/class/net';",
+		"replace": "const SYS_NET = '/sys/class/net';\nlet page = <% 1 %>;",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "template mode - every .uc in this tree is raw code"
+	},
+	{
+		"label": "check-packages no-hoist gate reaches a closure nested inside a function, not only module scope (O96) - one closure forward-references a sibling closure declared below it",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/rejoin.uc",
+		"find": "\tlet served = false;\n\tlet subscribed = false;",
+		"replace": "\tlet served = false;\n\n\tlet earlyCheck = function() { return laterHelper(); };\n\n\tfunction laterHelper() { return true; }\n\tlet subscribed = false;",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "earlyCheck() uses \"laterHelper\""
+	},
+	{
+		"label": "check-packages no-hoist gate reaches a three-function use-cycle nested in one closure (O96) - one link in the ring is still declared below its first use",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/rejoin.uc",
+		"find": "\tlet serveFailLogged = false;",
+		"replace": "\tlet serveFailLogged = false;\n\n\tlet cycleA = function() { return cycleC(); };\n\n\tfunction cycleB() { return cycleA(); }\n\n\tfunction cycleC() { return cycleB(); }",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "cycleA() uses \"cycleC\""
+	},
+	{
+		"label": "check-packages no-hoist gate reaches an enclosing function's OWN statements, not only the closures it hands out (O96 round 2) - a call above the declaration it uses, both direct in the same body",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/rejoin.uc",
+		"find": "\tlet timer = null;",
+		"replace": "\tlet timer = null;\n\n\townEarly();\n\n\tfunction ownEarly() { return true; }",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "start() uses \"ownEarly\""
+	},
+	{
+		"label": "check-packages ties a feature descriptor's apiVersion to its own contract - a descriptor drifting one number off the contract it describes",
+		"file": "packages/bm-wanbind/files/usr/share/bm/features/bm-wanbind.json",
+		"find": "\"apiVersion\": 4,",
+		"replace": "\"apiVersion\": 5,",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "apiVersion is 5, but packages/contract/bm.wanbind.json says apiVersion 4"
+	},
+	{
+		"label": "check-packages holds a shipped conffile to the 2.5.0 baseline [N3] - one byte changed inside a comment nobody would notice in a diff of the .apk",
+		"file": "packages/bm-agent/files/etc/config/bm_agent",
+		"find": "# Bored Manager agent.",
+		"replace": "# Bored Manager Agent.",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "packages/bm-agent/files/etc/config/bm_agent: does not match the 2.5.0 baseline"
+	},
+	{
+		"label": "check-packages catches a conffile dropped from a Makefile's conffiles block - the baseline still records it, so an operator's /etc/config/bm_agent edits would silently stop surviving an update",
+		"file": "packages/bm-agent/Makefile",
+		"find": "/etc/config/bm_agent\nendef",
+		"replace": "endef",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "records \"/etc/config/bm_agent\", but no Makefile's conffiles block declares it any more"
+	},
+	{
+		"label": "check-packages holds a LuCI view's calls to the ACL groups its menu depends on (T75: luci-app-bm's one entry depends on bm-ui's group; re-aimed at T77, which granted the stats it planted, onto selftest - a method design section 6a withholds from every browser)",
+		"file": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/open.js",
+		"find": "'require view';\n",
+		"replace": "'require view';\nvar planted = declare('bm.agent', 'selftest');\n",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "calls bm.agent selftest, which no ACL group luci-app-bm's menu depends on grants"
+	},
+	{
+		"label": "check-packages reads a directory copy as covering the files under it - and only under it (T75: bm-ui's built pages)",
+		"file": "packages/bm-ui/Makefile",
+		"find": "\t$(CP) ./files/www/bm/. $(1)/www/bm/\n",
+		"replace": "\t$(CP) ./files/www/bm/assets/. $(1)/www/bm/assets/\n",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "packages/bm-ui/files/www/bm/index.html: no \"./files/...\" operand in packages/bm-ui/Makefile installs it - apk would never copy it to a router"
+	},
+	{
+		"label": "check-packages refuses a LuCI menu entry that depends on an ACL group no package ships (T75)",
+		"file": "packages/luci-app-bm/root/usr/share/luci/menu.d/luci-app-bm.json",
+		"find": "\"depends\": { \"acl\": [ \"bm-ui\" ] }",
+		"replace": "\"depends\": { \"acl\": [ \"luci-app-bm\" ] }",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "packages/luci-app-bm/root/usr/share/luci/menu.d/luci-app-bm.json: \"admin/services/bm\" depends on the ACL group \"luci-app-bm\", which no package ships - LuCI would never show the entry"
+	},
+	{
+		"label": "check-packages lets luci-app-bm grow a second menu entry - a retired LuCI tab back under Services beside the link (T81)",
+		"file": "packages/luci-app-bm/root/usr/share/luci/menu.d/luci-app-bm.json",
+		"find": "\t\"admin/services/bm\": {\n",
+		"replace": "\t\"admin/services/bm/pppoe\": {\n\t\t\"title\": \"PPPoE Dialer\",\n\t\t\"action\": { \"type\": \"view\", \"path\": \"bm/open\" },\n\t\t\"depends\": { \"acl\": [ \"bm-ui\" ] }\n\t},\n\t\"admin/services/bm\": {\n",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "packages/luci-app-bm/root/usr/share/luci/menu.d/luci-app-bm.json: has 2 menu entries - since 2.7.0 luci-app-bm is the one entry that opens view/bm/open, and the pages are bm-ui's (design §6b)"
+	},
+	{
+		"label": "LuCI host attempts a daemon RPC instead of only lending its current session",
+		"file": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/open.js",
+		"find": "'require rpc';",
+		"replace": "'require rpc';\nrpc.declare({ object: 'bm.agent', method: 'info' });",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "the LuCI host may read the session and RPC path but cannot call daemon methods"
+	}
+]

@@ -1,0 +1,26 @@
+[
+	{
+		"label": "`legacy` put back into the bindings paging spec - the contract says 500 and the daemon answers every row, because normalize reads legacy before default/max and this spec is hand-written here rather than read from the contract (the defect T84 nearly shipped)",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\tdefault: 500,\n\tmax: 500,\n\tfilterFields: [ 'id', 'name'",
+		"replace": "\tdefault: 500,\n\tmax: 500,\n\tlegacy: 'unbounded',\n\tfilterFields: [ 'id', 'name'",
+		"probe": "packages/ci/probes/contract/absent_limit_2_5_0.uc",
+		"expect": "a filtered call with no limit is windowed like any other, not answered whole"
+	},
+	{
+		"label": "`total` dropped from the windowed bindings reply - a caller holding one page has no way to learn how many rows the router actually has, which is the whole point of windowing it - reds contract/absent_limit_2_5_0",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\t\ttotal: w.total,\n\t\tfilteredCount: w.filtered,",
+		"replace": "\t\tfilteredCount: w.filtered,",
+		"probe": "packages/ci/probes/contract/absent_limit_2_5_0.uc",
+		"expect": "paging envelope key total now appears on the no-longer-legacy road"
+	},
+	{
+		"label": "`sort` dropped from the windowed bindings reply - a caller that asked for an order has no way to see whether it got one, and the key set every surface reads changes shape - reds contract/absent_limit_2_5_0",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\t\tcapped: w.capped,\n\t\tsort: w.sort",
+		"replace": "\t\tcapped: w.capped",
+		"probe": "packages/ci/probes/contract/absent_limit_2_5_0.uc",
+		"expect": "the top-level key set is exactly 2point5point0 frozen bindings"
+	}
+]

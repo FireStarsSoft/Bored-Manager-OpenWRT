@@ -26,6 +26,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { validateManifest } from './package-manifest.mjs'
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const MANIFEST = resolve(ROOT, 'openwrt/main/agent/manifest.ts')
@@ -65,9 +66,7 @@ if (file) {
   manifest = await answer.json()
 }
 
-if (typeof manifest.release !== 'string' || !Array.isArray(manifest.packages)) {
-  fail('that is not a bm-packages.json: no release, or no package list')
-}
+try { validateManifest(manifest) } catch (error) { fail(error.message) }
 
 // Defaults to the release the manifest names, which is the only correct answer
 // when the hashes came from that release: a base pointing at `latest/download`
@@ -92,7 +91,9 @@ const packages = manifest.packages.map((entry) => {
     name: entry.name,
     file: entry.file,
     sha256: entry.sha256,
-    size: Number.isFinite(entry.size) ? entry.size : 0
+    size: Number.isFinite(entry.size) ? entry.size : 0,
+    ...(entry.arch ? { arch: entry.arch } : {}),
+    ...(typeof entry.default === 'boolean' ? { default: entry.default } : {})
   }
 })
 
@@ -103,11 +104,11 @@ const source = readFileSync(MANIFEST, 'utf8')
 function replaceConst(text, name, value) {
   const pattern = new RegExp(`(export const ${name}[^=]*= )[^\\n]*`)
   if (!pattern.test(text)) fail(`could not find ${name} in ${MANIFEST}`)
-  return text.replace(pattern, `$1${value}`)
+  return text.replace(pattern, (_match, prefix) => `${prefix}${value}`)
 }
 
-let next = replaceConst(source, 'PINNED_RELEASE', `'${manifest.release}'`)
-next = replaceConst(next, 'PINNED_BASE', `'${base}'`)
+let next = replaceConst(source, 'PINNED_RELEASE', JSON.stringify(manifest.release))
+next = replaceConst(next, 'PINNED_BASE', JSON.stringify(base))
 
 const listed = packages
   .map(
@@ -116,15 +117,16 @@ const listed = packages
       `    name: '${entry.name}',\n` +
       `    file: '${entry.file}',\n` +
       `    sha256: '${entry.sha256}',\n` +
-      `    size: ${entry.size}\n` +
+      `    size: ${entry.size}` +
+      (entry.arch ? `,\n    arch: '${entry.arch}'` : '') +
+      (typeof entry.default === 'boolean' ? `,\n    default: ${entry.default}` : '') + '\n' +
       `  }`
   )
   .join(',\n')
 
-next = next.replace(
-  /(export const PINNED_PACKAGES: readonly PinnedPackage\[\] = )\[[\s\S]*?\]\n/,
-  `$1[\n${listed}\n]\n`
-)
+const table = /(export const PINNED_PACKAGES: readonly PinnedPackage\[\] = )\[[\s\S]*?\]\r?\n/
+if (!table.test(next)) fail('could not find PINNED_PACKAGES; no pin was written')
+next = next.replace(table, (_match, prefix) => `${prefix}[\n${listed}\n]\n`)
 
 writeFileSync(MANIFEST, next)
 

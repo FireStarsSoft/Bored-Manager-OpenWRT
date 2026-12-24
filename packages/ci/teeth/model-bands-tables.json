@@ -1,0 +1,146 @@
+[
+	{
+		"label": "the binding band narrowed - the app allocates a priority the router refuses - reds model/bands",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/bands.uc",
+		"find": "export const DIRECT_PREF_SPAN = 1000;",
+		"replace": "export const DIRECT_PREF_SPAN = 900;",
+		"probe": "packages/ci/probes/model/bands.uc",
+		"expect": "and is 1000 wide - records.ts DIRECT_PREF_SPAN"
+	},
+	{
+		"label": "tableRefusal guarding 253 instead of 254 - main becomes writable - reds model/bands",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/bands.uc",
+		"find": "\tif (want == TABLE_MAIN) {",
+		"replace": "\tif (want == TABLE_DEFAULT) {",
+		"probe": "packages/ci/probes/model/bands.uc",
+		"expect": "254 is the main table"
+	},
+	{
+		"label": "the binding band allowed to reach the instance band - the rule deleted once a pass for ever - reds model/bands",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/bands.uc",
+		"find": "\tif (want.directPrefBase + want.directSpan > want.rulePrefBase) {",
+		"replace": "\tif (want.directPrefBase + want.directSpan > want.rulePrefBase + 1000) {",
+		"probe": "packages/ci/probes/model/bands.uc",
+		"expect": "a binding band that reaches the instance band is refused"
+	},
+	{
+		"label": "the LAN-local nesting rule dropped - a bound address sent out of its WAN to a LAN - reds model/bands",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/bands.uc",
+		"find": "\tif (want.localPrefBase + want.localSpan > want.directPrefBase) {",
+		"replace": "\tif (want.localPrefBase + want.localSpan > want.directPrefBase + 100000) {",
+		"probe": "packages/ci/probes/model/bands.uc",
+		"expect": "three broken rules answer three findings"
+	},
+	{
+		"label": "defaults() handing back one shared object - a caller edits what the next one reads - reds model/bands",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/bands.uc",
+		"find": "export function defaults() {\n\treturn {",
+		"replace": "const SHARED = {\n\t\tlocal: { base: LOCAL_PREF_BASE, span: LOCAL_PREF_SPAN },\n\t\tdirect: { base: DIRECT_PREF_BASE, span: DIRECT_PREF_SPAN },\n\t\trule: { base: RULE_PREF_BASE },\n\t\tcatchAll: { pref: CATCH_ALL_PREF_BASE }\n};\n\nexport function defaults() {\n\treturn SHARED;\n};\n\nfunction unusedDefaults() {\n\treturn {",
+		"probe": "packages/ci/probes/model/bands.uc",
+		"expect": "two calls are two objects"
+	},
+	{
+		"label": "the pool window widened by one - a number nobody reserved read as reserved - reds model/tables",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "export const POOL_TABLE_SPAN = 4095;",
+		"replace": "export const POOL_TABLE_SPAN = 4096;",
+		"probe": "packages/ci/probes/model/tables.uc",
+		"expect": "a pool reserves 4095 - every VLAN a member could carry"
+	},
+	{
+		"label": "wan_table_base '0' taken as a base - table 0 is no table - reds model/tables",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "\treturn (base >= 1) ? base : WAN_TABLE_BASE_DEFAULT;",
+		"replace": "\treturn (base >= 0) ? base : WAN_TABLE_BASE_DEFAULT;",
+		"probe": "packages/ci/probes/model/tables.uc",
+		"expect": "the string '0' is not a base"
+	},
+	{
+		"label": "allocation no longer skipping a pool's window - a WAN handed a member's number - reds model/tables",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "\t\tif (inWindow(list, candidate) != null)\n\t\t\tcontinue;",
+		"replace": "\t\tif (inWindow(list, candidate) == null && candidate < 0)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/model/tables.uc",
+		"expect": "a number a pool has reserved is skipped even though nothing holds it"
+	},
+	{
+		"label": "the overlap test opened at both ends - one shared table read as clear - reds model/tables",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "\treturn (a.from <= b.to && a.to >= b.from);",
+		"replace": "\treturn (a.from < b.to && a.to > b.from);",
+		"probe": "packages/ci/probes/model/tables.uc",
+		"expect": "a window starting on the band's last table is refused"
+	},
+	{
+		"label": "a table needing three claimants before it counts - two writers pass - reds model/tables",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "\t\tif (length(holders) < 2)\n\t\t\tcontinue;",
+		"replace": "\t\tif (length(holders) < 3)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/model/tables.uc",
+		"expect": "a table a binding is stamped with is refused"
+	},
+	{
+		"label": "the reserved-but-unused warning silenced - the collision that comes later is unannounced - reds model/tables",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "\t\tif (!length(outsiders) || length(byTable[key]) > length(outsiders))\n\t\t\tcontinue;",
+		"replace": "\t\tif (length(outsiders) >= 0)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/model/tables.uc",
+		"expect": "but it is still said out loud"
+	},
+	{
+		"label": "the three-then-a-count cap removed - a hundred findings saying one thing - reds model/tables",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "const NAMED_MAX = 3;",
+		"replace": "const NAMED_MAX = 99;",
+		"probe": "packages/ci/probes/model/tables.uc",
+		"expect": "five collisions name three"
+	},
+	{
+		"label": "the matrix sorted as text - 10000 named before 9500, so the wrong three are named - reds model/tables",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "\treturn sort(keys(byTable), (a, b) => int(a) - int(b));",
+		"replace": "\treturn sort(keys(byTable));",
+		"probe": "packages/ci/probes/model/tables.uc",
+		"expect": "the lower number is named first"
+	},
+	{
+		"label": "the band's END no longer checked against 65535 - a thousand tables that do not exist - reds model/tables",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "\tif (band.to > MAX_TABLE) {",
+		"replace": "\tif (band.from > MAX_TABLE) {",
+		"probe": "packages/ci/probes/model/tables.uc",
+		"expect": "a band that cannot hold its thousand is refused"
+	},
+	{
+		"label": "the kernel's own tables no longer refused - a rule into main that reads as bound - reds model/tables",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "\t\tlet refusal = tableRefusal(int(key));",
+		"replace": "\t\tlet refusal = null;",
+		"probe": "packages/ci/probes/model/tables.uc",
+		"expect": "a claim on the main table is refused"
+	},
+	{
+		"label": "every pool pair compared twice, itself included - one fix said four times - reds model/tables",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "\t\tfor (let j = i + 1; j < length(list); j++) {",
+		"replace": "\t\tfor (let j = 0; j < length(list); j++) {",
+		"probe": "packages/ci/probes/model/tables.uc",
+		"expect": "the pair is said once, not twice"
+	},
+	{
+		"label": "POOL_TABLE_SPAN moved in the MODEL - proves pppoe/config.uc reads it through the bm.facts shim - reds pool-lifecycle",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/tables.uc",
+		"find": "export const POOL_TABLE_SPAN = 4095;",
+		"replace": "export const POOL_TABLE_SPAN = 4096;",
+		"probe": "packages/ci/probes/pool-lifecycle.uc",
+		"expect": "and the sentence names both windows"
+	},
+	{
+		"label": "DIRECT_PREF_BASE moved in the MODEL - proves wanbind/config.uc reads it rather than its own copy - reds wanbind-config",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/bands.uc",
+		"find": "export const DIRECT_PREF_BASE = 19000;",
+		"replace": "export const DIRECT_PREF_BASE = 19001;",
+		"probe": "packages/ci/probes/wanbind-config.uc",
+		"expect": "the shipped band starts at 19000"
+	}
+]

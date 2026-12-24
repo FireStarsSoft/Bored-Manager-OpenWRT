@@ -1,0 +1,74 @@
+[
+	{
+		"label": "the 2.6.0 release floor dropped - a router two releases behind is driven as though every verb this module sends were there, and each one fails as a shell error instead of one sentence (R17) - reds openwrt-readiness",
+		"file": "openwrt/main/probe/readiness.ts",
+		"find": "  if (!releaseAtLeast(facts.release, MIN_AGENT_RELEASE)) {",
+		"replace": "  if (false) {",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "an agent older than 2.6.0 is refused with the update sentence"
+	},
+	{
+		"label": "an agent newer than this module says nothing about it - the module drives what it knows and never tells anybody it is the thing to update - reds openwrt-readiness",
+		"file": "openwrt/main/probe/readiness.ts",
+		"find": "    warning: [\n      facts.apiVersion > AGENT_API.max",
+		"replace": "    warning: [\n      false",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "an agent newer than this module is driven and warns"
+	},
+	{
+		"label": "a router with no router packages reads ready - the page says everything is fine on a router this module cannot drive at all - reds openwrt-readiness",
+		"file": "openwrt/main/probe/readiness.ts",
+		"find": "    state = 'attention'\n    problem = null",
+		"replace": "    state = 'ready'\n    problem = null",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "a router without the agent reads attention and offers the router packages"
+	},
+	{
+		"label": "the readiness call is sent to an agent this module has already refused - a stopped or too-old agent is asked a question it cannot answer, once per readiness cycle - reds openwrt-readiness",
+		"file": "openwrt/main/probe/road.ts",
+		"find": "  if (!agent.usable) return bootstrapReadiness(boot, agent)",
+		"replace": "  if (false) return bootstrapReadiness(boot, agent)",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "takes the bootstrap-only road end to end for an agent older than 2.6.0"
+	},
+	{
+		"label": "an interface row's device read off the collapsed key - a PPPoE session names `pppoe-<name>` while it is up, so it leaves its carrier's pool the moment it dials and rejoins when it drops - reds openwrt-poll-road",
+		"file": "openwrt/main/service/model.ts",
+		"find": "    device: typeof row.mainDevice === 'string' ? row.mainDevice : row.device,",
+		"replace": "    device: row.device,",
+		"probe": "tests/unit/openwrt-poll-road.test.ts",
+		"expect": "a PPPoE WAN stays in its carrier pool while it is up"
+	},
+	{
+		"label": "a lease expiry passed through on the router's own clock - a router whose clock is a year out shows every lease expiring a year from now, or expired - reds openwrt-lease-clock",
+		"file": "openwrt/main/service/model.ts",
+		"find": "    out.push({ host: row.host, mac: row.mac, ip: row.ip, wan, expires: Math.floor(at / 1_000) + remaining })",
+		"replace": "    out.push({ host: row.host, mac: row.mac, ip: row.ip, wan, expires: row.expires })",
+		"probe": "tests/unit/openwrt-lease-clock.test.ts",
+		"expect": "a lease expiry is moved onto this clock with the router clock from info"
+	},
+	{
+		"label": "a lease with no router clock read as though the two clocks agreed - a router that has not said what time it thinks it is has every lease counted against this machine's clock - reds openwrt-lease-clock",
+		"file": "openwrt/main/service/model.ts",
+		"find": "      out.push({ host: row.host, mac: row.mac, ip: row.ip, wan, expires: row.expires, expiresUnknown: true })",
+		"replace": "      out.push({ host: row.host, mac: row.mac, ip: row.ip, wan, expires: row.expires })",
+		"probe": "tests/unit/openwrt-lease-clock.test.ts",
+		"expect": "a lease with no router clock reads unknown"
+	},
+	{
+		"label": "the scale limits overwritten by a tick that did not answer - one hiccup in the pipe reads as a router that lost its conntrack and neighbour settings - reds openwrt-poll-road",
+		"file": "openwrt/main/service/reading.ts",
+		"find": "  if (tune.ok && tune.data && tune.data.ok !== false && tune.data.values) {",
+		"replace": "  if (true) {",
+		"probe": "tests/unit/openwrt-poll-road.test.ts",
+		"expect": "the slow tick reads tune_get into the limits and keeps the last answer on failure"
+	},
+	{
+		"label": "the device table's fallback dropped - on a router whose binder has not answered yet, every client is drawn unmanaged even though the router itself said which WAN it leaves by - reds openwrt-device-rows",
+		"file": "openwrt/main/queries.ts",
+		"find": "      const wan = seat?.wan ?? lease.wan ?? ''",
+		"replace": "      const wan = seat?.wan ?? ''",
+		"probe": "tests/unit/openwrt-device-rows.test.ts",
+		"expect": "falls back to the lease's own wan when the binder has not answered"
+	}
+]

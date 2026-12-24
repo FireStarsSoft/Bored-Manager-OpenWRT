@@ -1,0 +1,74 @@
+[
+	{
+		"label": "the road chosen on a version number again - a 2.5.0 agent answers apiVersion 3 and has no dashboard verb, so every 2.5.0 router is sent down a road with nothing at the end of it - reds openwrt-poll-road",
+		"file": "openwrt/main/service/poll.ts",
+		"find": "  return !!capability && capability.usable && capability.methods.includes('dashboard')",
+		"replace": "  return !!capability && capability.usable && capability.apiVersion >= 3",
+		"probe": "tests/unit/openwrt-poll-road.test.ts",
+		"expect": "is decided by the method list, not by the version number"
+	},
+	{
+		"label": "the router's own sample time passed through - `millis()` is the MONOTONIC clock, so the History rail and every chart land three hours after 1970 - reds openwrt-poll-road",
+		"file": "openwrt/main/service/poll.ts",
+		"find": "  return {\n    t: now,\n    slowAt: runtime.slowAt,",
+		"replace": "  return {\n    t: sampledAt,\n    slowAt: runtime.slowAt,",
+		"probe": "tests/unit/openwrt-poll-road.test.ts",
+		"expect": "re-stamps every one of the router's clocks onto this one"
+	},
+	{
+		"label": "the boot time taken from the router's own subtraction - same monotonic clock, so the uptime tile counts from the wrong epoch - reds openwrt-poll-road",
+		"file": "openwrt/main/service/poll.ts",
+		"find": "      bootAt: uptimeSec > 0 ? now - uptimeSec * 1_000 : 0,",
+		"replace": "      bootAt: count(sys?.bootAt),",
+		"probe": "tests/unit/openwrt-poll-road.test.ts",
+		"expect": "re-stamps every one of the router's clocks onto this one"
+	},
+	{
+		"label": "an interface start passed through raw - the row says the link came up before the app existed, and the renderer counts from there - reds openwrt-poll-road",
+		"file": "openwrt/main/service/poll.ts",
+		"find": "    upSince: upSince > 0 ? now - Math.max(0, sampledAt - upSince) : 0,",
+		"replace": "    upSince: upSince,",
+		"probe": "tests/unit/openwrt-poll-road.test.ts",
+		"expect": "re-stamps every one of the router's clocks onto this one"
+	},
+	{
+		"label": "the watch dropped from the read - the router's own sampler is never armed, so every tick answers out of a ring nothing is filling - reds openwrt-poll-road",
+		"file": "openwrt/main/service/poll.ts",
+		"find": "    { watch: true }",
+		"replace": "    {}",
+		"probe": "tests/unit/openwrt-poll-road.test.ts",
+		"expect": "is one call, and it asks the router to keep sampling"
+	},
+	{
+		"label": "the shell sweep run on every tick again - the promise of this release was one call per tick on a router nobody is looking at, and this is the sweep it replaced coming back - reds openwrt-poll-road",
+		"file": "openwrt/main/service/poll.ts",
+		"find": "  if (!runtime.ctx.tabActive) return\n  if (!runtime.dumpNextTick && at - runtime.modelAt < MODEL_EVERY_MS) return",
+		"replace": "  if (false) return",
+		"probe": "tests/unit/openwrt-poll-road.test.ts",
+		"expect": "is one call, and it asks the router to keep sampling"
+	},
+	{
+		"label": "an incomplete sample published as a router - `read:false` is an interface store still being audited, and publishing it reports a five-thousand-interface router as having three - reds openwrt-poll-road",
+		"file": "openwrt/main/service/poll.ts",
+		"find": "  if (!said || reply.data.read === false) {",
+		"replace": "  if (!said) {",
+		"probe": "tests/unit/openwrt-poll-road.test.ts",
+		"expect": "publishes nothing at all while the router is still auditing itself"
+	},
+	{
+		"label": "the two rate aliases dropped - the tiles read `rxRate`/`txRate` and the router answers `rx`/`tx`, so the throughput row reads zero on every 2.6.0 router - reds openwrt-poll-road",
+		"file": "openwrt/main/service/poll.ts",
+		"find": "    rxRate: rx,\n    txRate: tx",
+		"replace": "    rxRate: 0,\n    txRate: 0",
+		"probe": "tests/unit/openwrt-poll-road.test.ts",
+		"expect": "carries the numbers the router folded, and the badges this side draws"
+	},
+	{
+		"label": "the sample stamped after the payload is built - the health record travels inside the payload, so every overview says the last fast sample was never - reds openwrt-poll-road",
+		"file": "openwrt/main/service/poll.ts",
+		"find": "  runtime.lastFastT = sampleAt\n  publishOverview(runtime, projectOverview(runtime, said, sampleAt))",
+		"replace": "  publishOverview(runtime, projectOverview(runtime, said, sampleAt))\n  runtime.lastFastT = sampleAt",
+		"probe": "tests/unit/openwrt-poll-road.test.ts",
+		"expect": "carries the numbers the router folded, and the badges this side draws"
+	}
+]

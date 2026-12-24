@@ -53,17 +53,28 @@ export const OWNER_LABEL: Readonly<Record<ScanOwnerKind, string>> = {
   manual: 'one-to-one binding',
   client: 'binding instance',
   'catch-all': 'safety catch-all',
+  local: 'LAN-local escape',
   hold: 'outside this module, parked',
   netifd: 'the router routing itself',
   kernel: 'kernel baseline',
   foreign: 'outside this module'
 }
 
-/** The rules this module's own feature is responsible for. */
+/**
+ * The rules this module's own feature is responsible for.
+ *
+ * `local` is among them, and that is the line that matters: a LAN-local escape
+ * is one rule per LAN, `to <that LAN> lookup main`, numbered *below* every
+ * binding on purpose so a bound machine still reaches the printer beside it.
+ * Left out of this set they read as somebody else's rules outranking the very
+ * bindings they were written to protect - amber chips and a foreign count that
+ * grew with the number of LANs on the router.
+ */
 export const MANAGED_OWNERS: ReadonlySet<ScanOwnerKind> = new Set<ScanOwnerKind>([
   'manual',
   'client',
-  'catch-all'
+  'catch-all',
+  'local'
 ])
 
 /**

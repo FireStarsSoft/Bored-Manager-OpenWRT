@@ -1,0 +1,50 @@
+[
+	{
+		"label": "a rule with an `iif` left out of what a pass compares against, so a stray is swept or kept depending on the library - reds wanbind/rule_names",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/pass.uc",
+		"find": "\t\tif (length(one.cidr)) {\n\t\t\tif (one.table > 0)",
+		"replace": "\t\tif (length(one.cidr) && !length(one.iif)) {\n\t\t\tif (one.table > 0)",
+		"probe": "packages/ci/probes/wanbind/rule_names.uc",
+		"expect": "the first pass, which adopts and sweeps writes the same without names"
+	},
+	{
+		"label": "a rule with an interface name left out of what a flush removes by priority, so a removal depends on whether the library returns the name - reds wanbind/rule_names",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "if (type(one.priority) != 'int' || type(one.src) != 'string' || type(one.table) != 'int')",
+		"replace": "if (type(one.priority) != 'int' || type(one.src) != 'string' || type(one.table) != 'int' || type(one.iif) == 'string')",
+		"probe": "packages/ci/probes/wanbind/rule_names.uc",
+		"expect": "a flush of one instance with no daemon writes the same without names"
+	},
+	{
+		"label": "the LAN-local band swept only of rules without an `iif` - reds wanbind/rule_names",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "if (length(one.cidr) || !length(one.dst) || one.table <= 0)",
+		"replace": "if (length(one.cidr) || !length(one.dst) || one.table <= 0 || length(one.iif))",
+		"probe": "packages/ci/probes/wanbind/rule_names.uc",
+		"expect": "the full flush with no daemon writes the same without names"
+	},
+	{
+		"label": "a rule over a parked table kept by the full flush because it names an interface - reds wanbind/rule_names",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "\tif (parked != null) {\n\t\tout.owner = 'hold';",
+		"replace": "\tif (parked != null && !length(one.iif)) {\n\t\tout.owner = 'hold';",
+		"probe": "packages/ci/probes/wanbind/rule_names.uc",
+		"expect": "the daemon's full flush writes the same without names"
+	},
+	{
+		"label": "netifd's `iif lo` rule recognised only when the library drops the name, so a correct library reports one stranger per WAN - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "(!length(one.iif) || one.iif == 'lo') &&",
+		"replace": "!length(one.iif) &&",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "the same rule with its `iif lo` returned is still netifd's"
+	},
+	{
+		"label": "any rule on one interface over a WAN's table credited to netifd - reds wanbind/monitor_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "(!length(one.iif) || one.iif == 'lo') &&",
+		"replace": "true &&",
+		"probe": "packages/ci/probes/wanbind/monitor_model.uc",
+		"expect": "a rule on another interface over that table is not"
+	}
+]

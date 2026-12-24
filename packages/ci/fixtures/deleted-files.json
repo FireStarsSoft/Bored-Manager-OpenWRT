@@ -1,0 +1,725 @@
+[
+	{
+		"path": "packages/bm-agent/files/usr/share/bm/guard-timer.sh",
+		"removedAt": "T43",
+		"lines": 35,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/libexec/bm/guard-timer.sh"
+		]
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/agent.uc",
+		"removedAt": "T43",
+		"lines": 265,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/info.uc"
+		]
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/capacity.uc",
+		"removedAt": "T43",
+		"lines": 1009,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/capacity.uc",
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_math.uc"
+		]
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/capfind.uc",
+		"removedAt": "T43",
+		"lines": 484,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings.uc",
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/model/capacity_findings_tables.uc"
+		]
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/cliconfig.uc",
+		"removedAt": "T43",
+		"lines": 300,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/facts.uc",
+		"removedAt": "T66",
+		"lines": 847,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/features.uc",
+		"removedAt": "T43",
+		"lines": 86,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/features.uc"
+		]
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/guard.uc",
+		"removedAt": "T43",
+		"lines": 579,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc"
+		],
+		"linesFrom": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc:37-40, which ported it and records its two halves as lines 1-216 and 218-579; the only surviving copy (git 8378ad0, the 2.4.1-era commit) has 211 lines"
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/log.uc",
+		"removedAt": "T66",
+		"lines": 61,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc"
+		]
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/meta.uc",
+		"removedAt": "T66",
+		"lines": 83,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/migrate.uc",
+		"removedAt": "T43",
+		"lines": 203,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc"
+		]
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/requirements.uc",
+		"removedAt": "T43",
+		"lines": null,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/install.uc",
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/readiness.uc"
+		],
+		"unbounded": "citations in this tree reach line 242, and the only surviving copy (git 8378ad0, the 2.4.1-era commit) has 234 lines: 2.5.0 grew this file, and its copy was never committed"
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/restore.uc",
+		"removedAt": "T43",
+		"lines": 281,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/restore.uc"
+		]
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/signature.uc",
+		"removedAt": "T43",
+		"lines": 102,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/snapshot.uc",
+		"removedAt": "T43",
+		"lines": 380,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/snapshot.uc"
+		]
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/state.uc",
+		"removedAt": "T67",
+		"lines": 179,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/tune.uc",
+		"removedAt": "T66",
+		"lines": 504,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/tune.uc"
+		]
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/update.uc",
+		"removedAt": "T43",
+		"lines": 562,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+			"packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc"
+		]
+	},
+	{
+		"path": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/config.uc",
+		"removedAt": "T51",
+		"lines": 1643,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084",
+			"archive t51-flat-pppoe"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/counters.uc",
+		"removedAt": "T51",
+		"lines": 184,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084",
+			"archive t51-flat-pppoe"
+		],
+		"movedTo": [
+			"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/counters.uc"
+		]
+	},
+	{
+		"path": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/firewall.uc",
+		"removedAt": "T47",
+		"lines": 450,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/legacy.uc",
+		"removedAt": "T47",
+		"lines": 150,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/sections.uc",
+		"removedAt": "T51",
+		"lines": 430,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084",
+			"archive t51-flat-pppoe"
+		],
+		"movedTo": [
+			"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc",
+			"packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc"
+		]
+	},
+	{
+		"path": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/service.uc",
+		"removedAt": "T51",
+		"lines": 1672,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084",
+			"archive t51-flat-pppoe"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/sessions.uc",
+		"removedAt": "T51",
+		"lines": 352,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084",
+			"archive t51-flat-pppoe"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/etc/hotplug.d/iface/20-bm-wanbind",
+		"removedAt": "T66",
+		"lines": 68,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/config.uc",
+		"removedAt": "T66",
+		"lines": 1057,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/direct.uc",
+		"removedAt": "T66",
+		"lines": 1472,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/engine.uc",
+		"removedAt": "T66",
+		"lines": 778,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/layout.uc",
+		"removedAt": "T66",
+		"lines": 755,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/leases.uc",
+		"removedAt": "T66",
+		"lines": 199,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/lib/mac.uc"
+		]
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/monitor.uc",
+		"removedAt": "T66",
+		"lines": 1362,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/netlink.uc",
+		"removedAt": "T66",
+		"lines": 572,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/prepare.uc",
+		"removedAt": "T66",
+		"lines": 1335,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/reconcile.uc",
+		"removedAt": "T66",
+		"lines": 698,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/rules.uc",
+		"removedAt": "T66",
+		"lines": 676,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/service.uc",
+		"removedAt": "T66",
+		"lines": 7262,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/wans.uc",
+		"removedAt": "T66",
+		"lines": 574,
+		"copies": [
+			"git 8378ad0",
+			"archive 16af084"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/lib/ipv4.uc"
+		]
+	},
+	{
+		"path": "packages/ci/probes/agent-capacity.uc",
+		"removedAt": "T43",
+		"lines": 674,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/ci/probes/agent/capacity_legacy.uc"
+		]
+	},
+	{
+		"path": "packages/ci/probes/agent-facts.uc",
+		"removedAt": "T43",
+		"lines": 373,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/ci/probes/agent/ctl_hardware.uc"
+		]
+	},
+	{
+		"path": "packages/ci/probes/lib/fs.uc",
+		"removedAt": "T07",
+		"lines": 181,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/ci/fakes/fs.uc"
+		]
+	},
+	{
+		"path": "packages/ci/probes/lib/netifd.uc",
+		"removedAt": "T07",
+		"lines": 147,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/ci/fakes/netifd.uc"
+		]
+	},
+	{
+		"path": "packages/ci/probes/lib/probe.uc",
+		"removedAt": "T07",
+		"lines": 64,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/ci/fakes/probe.uc"
+		]
+	},
+	{
+		"path": "packages/ci/probes/lib/scale.uc",
+		"removedAt": "T07",
+		"lines": 304,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/ci/fakes/scale.uc"
+		]
+	},
+	{
+		"path": "packages/ci/probes/lib/uci.uc",
+		"removedAt": "T07",
+		"lines": 201,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/ci/fakes/uci.uc"
+		]
+	},
+	{
+		"path": "packages/ci/probes/lib/uloop.uc",
+		"removedAt": "T07",
+		"lines": 159,
+		"copies": [
+			"git 8378ad0"
+		],
+		"movedTo": [
+			"packages/ci/fakes/uloop.uc"
+		]
+	},
+	{
+		"path": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/pools.uc",
+		"removedAt": null,
+		"lines": 115,
+		"copies": [
+			"archive 16af084"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/meta.uc",
+		"removedAt": "T66",
+		"lines": 296,
+		"copies": [
+			"archive 16af084"
+		],
+		"movedTo": [
+			"packages/bm-agent/files/usr/share/ucode/bm/ctl/meta.uc"
+		]
+	},
+	{
+		"path": "packages/luci-app-bm/htdocs/luci-static/resources/bm/api.js",
+		"removedAt": "T75",
+		"lines": 514,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-19-t75-luci-app-bm"
+		],
+		"movedTo": [
+			"packages/bm-ui/src/api/client.gen.ts",
+			"packages/bm-ui/src/api/describe.ts",
+			"packages/bm-ui/src/api/run.ts"
+		]
+	},
+	{
+		"path": "packages/luci-app-bm/htdocs/luci-static/resources/bm/ui.js",
+		"removedAt": "T75",
+		"lines": 226,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-19-t75-luci-app-bm"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/maintenance.js",
+		"removedAt": "T75",
+		"lines": 674,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-19-t75-luci-app-bm"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/overview.js",
+		"removedAt": "T75",
+		"lines": 830,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-19-t75-luci-app-bm"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/pppoe.js",
+		"removedAt": "T75",
+		"lines": 990,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-19-t75-luci-app-bm"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/luci-app-bm/htdocs/luci-static/resources/view/bm/wanbind.js",
+		"removedAt": "T75",
+		"lines": 2173,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-19-t75-luci-app-bm"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "packages/luci-app-bm/root/usr/share/rpcd/acl.d/luci-app-bm.json",
+		"removedAt": "T75",
+		"lines": 90,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-19-t75-luci-app-bm"
+		],
+		"movedTo": [
+			"packages/bm-ui/files/usr/share/rpcd/acl.d/bm-ui.json"
+		]
+	},
+	{
+		"path": "openwrt/main/probe/command.ts",
+		"removedAt": "T83",
+		"lines": 532,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": [
+			"openwrt/main/probe/road.ts"
+		]
+	},
+	{
+		"path": "openwrt/main/probe/conflict.ts",
+		"removedAt": "T83",
+		"lines": 309,
+		"copies": [
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "openwrt/main/service/command.ts",
+		"removedAt": "T83",
+		"lines": 155,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "openwrt/main/service/fast.ts",
+		"removedAt": "T83",
+		"lines": 288,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": [
+			"openwrt/main/service/model.ts"
+		]
+	},
+	{
+		"path": "openwrt/main/service/slow.ts",
+		"removedAt": "T83",
+		"lines": 118,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": [
+			"openwrt/main/service/reading.ts"
+		]
+	},
+	{
+		"path": "openwrt/main/service/parse.ts",
+		"removedAt": "T83",
+		"lines": 87,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": [
+			"openwrt/main/service/model.ts"
+		]
+	},
+	{
+		"path": "openwrt/main/parse.ts",
+		"removedAt": "T83",
+		"lines": 423,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "tests/unit/openwrt.test.ts",
+		"removedAt": "T83",
+		"lines": 148,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "tests/unit/openwrt-slow-sentinel.test.ts",
+		"removedAt": "T83",
+		"lines": 216,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "tests/unit/openwrt-conflict-shell.test.ts",
+		"removedAt": "T83",
+		"lines": 315,
+		"copies": [
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "tests/unit/openwrt-iprule-probe.test.ts",
+		"removedAt": "T83",
+		"lines": 80,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": []
+	},
+	{
+		"path": "tests/unit/openwrt-iprule-verdict.test.ts",
+		"removedAt": "T83",
+		"lines": 257,
+		"copies": [
+			"git 8378ad0",
+			"archive 2026-09-20-t83-module-shell-road"
+		],
+		"movedTo": []
+	}
+]

@@ -1,20 +1,15 @@
 import { statusBadges } from './badges'
-import type { ConfigStore } from './config'
 import type { HostStore } from './store'
-import type { IfaceState, IpRule, Lease, RouterModel } from './types'
-import { ifaceIndex, ipv4ToInt, sameSubnet } from './util'
+import type { IfaceState, Lease, RouterModel } from './types'
+import { ifaceIndex, sameSubnet } from './util'
+import { AGENT_OBJECT, uiPage, type AgentDeps } from './agent'
+import type { AgentRecords } from './agent/contract'
 
 function ifaceStatus(iface: IfaceState): string {
   if (iface.up && iface.ipv4) return 'up'
   if (iface.errorCode) return 'error'
-  if (iface.pending || iface.autostart) return 'dialing'
+  if (iface.pending) return 'dialing'
   return 'stopped'
-}
-
-function fromAddress(rule: IpRule): string | null {
-  if (rule.from === 'all') return null
-  const address = rule.from.replace(/\/32$/, '')
-  return ipv4ToInt(address) == null ? null : address
 }
 
 function expiryLabel(lease: Lease, nowSec: number): string {
@@ -64,47 +59,34 @@ export interface DeviceBindingReader {
 export class Queries {
   constructor(
     private model: () => RouterModel | null,
-    private uciTables: () => Record<string, number>,
-    private config: ConfigStore,
     private store: HostStore,
-    private binding: DeviceBindingReader
+    private binding: DeviceBindingReader,
+    private deps?: AgentDeps
   ) {}
 
+  async devicePage(query: unknown) {
+    if (!this.deps) throw new Error('Router connection is unavailable')
+    const { page } = await uiPage<AgentRecords.DeviceRow>(this.deps, AGENT_OBJECT, 'devices', 'devices', {}, query, { bindingStatus: 'state' })
+    const at = Date.now(), now = at / 1_000, clock = this.deps.capability().clock
+    const lans = this.binding.instanceLans(), seats = this.binding.deviceView(), held = this.binding.heldKeys()
+    const ifaces = [...(this.model()?.ifaces ?? [])].filter(iface => iface.name !== 'loopback' && iface.ipv4)
+      .sort((a, b) => Number(lans.has(b.name)) - Number(lans.has(a.name)) || (b.ipv4?.mask ?? 0) - (a.ipv4?.mask ?? 0))
+    return { ...page, rows: page.rows.map(row => {
+      const lan = row.lan || ifaces.find(iface => iface.ipv4 && sameSubnet(iface.ipv4.addr, row.ip, iface.ipv4.mask))?.name || ''
+      const instance = lans.get(lan)
+      const state = (row.state === 'bound' && row.wanStatus ? row.wanStatus : row.state) || (held.has(row.ip) ? 'held' : instance?.running ? 'waiting' : 'unmanaged')
+      const lease: Lease = { ...row, expires: row.expires === 0 ? 0 : clock ? now + row.expires - (clock.routerSec + (at - clock.at) / 1_000) : row.expires,
+        expiresUnknown: row.expires !== 0 && !clock }
+      return { host: row.host, mac: row.mac, ip: row.ip, lan, wan: row.wan, bindingStatus: state,
+        bindingBadges: statusBadges(state), expires: expiryLabel(lease, now), expiresAt: expiresAt(lease),
+        instanceId: row.instance || seats.get(row.ip)?.instanceId || instance?.id || '' }
+    }) }
+  }
 
   deviceRows(): Array<Record<string, unknown>> {
     const model = this.model()
     if (!model) return []
-    const rules = this.config.effectiveRules()
     const data = this.store.read()
-    const tableToWan = new Map<number, string>()
-    for (const [section, table] of Object.entries(this.uciTables())) {
-      if (table > 0 && !tableToWan.has(table)) tableToWan.set(table, section)
-    }
-    for (const iface of model.ifaces) {
-      if (iface.ip4Table && !tableToWan.has(iface.ip4Table)) {
-        tableToWan.set(iface.ip4Table, iface.name)
-      }
-    }
-    for (const [wan, table] of data.extraTables) {
-      if (!tableToWan.has(table)) tableToWan.set(table, wan)
-    }
-
-    const assignmentByIp = new Map<string, { wan: string; pref: number; table: number }>()
-    for (const rule of model.rules) {
-      if (rule.pref < rules.rulePrefBase || rule.pref >= rules.catchAllPrefBase) continue
-      const ip = fromAddress(rule)
-      if (!ip) continue
-      // Pool members carry their table in the dump (`ip4Table`), so the
-      // table-to-WAN map above already names them; the old naming-convention
-      // fallback went with the batch records.
-      const wan = tableToWan.get(rule.table)
-      if (!wan) continue
-      const current = assignmentByIp.get(ip)
-      if (!current || rule.pref < current.pref) {
-        assignmentByIp.set(ip, { wan, pref: rule.pref, table: rule.table })
-      }
-    }
-
     const byName = ifaceIndex(model)
 
     // From the daemon, not from this module's own document.
@@ -113,7 +95,9 @@ export class Queries {
     // every 3.4.0 machine - and with it empty this table drew every client on
     // the LAN as unmanaged, whichever WAN it was actually leaving by, because
     // the only other source was a rule window that excludes the one-to-one
-    // band entirely.
+    // band entirely. T83 removed that window along with the shell sweep it
+    // was read from; the fallback for a router whose binder has not answered
+    // yet is the lease's own `wan` below - the router's own join.
     const answered = this.binding.answered()
     const seats = answered ? this.binding.deviceView() : new Map()
     const held = answered ? this.binding.heldKeys() : new Set<string>()
@@ -145,13 +129,13 @@ export class Queries {
         ? lans.get(lan)
         : data.instances.find((entry) => entry.lan === lan)
 
-      // The daemon's answer where there is one, and the rule window only as a
-      // fallback for a router that has not answered yet.
+      // The daemon's answer where there is one, and the router's own join
+      // (`bm.agent devices` `wan`, carried on the lease) only as a fallback
+      // for a router whose binder has not answered yet.
       const seat = seats.get(lease.ip)
-      const assignment = seat ?? assignmentByIp.get(lease.ip)
-      const wan = assignment?.wan ?? ''
+      const wan = seat?.wan ?? lease.wan ?? ''
       const wanIface = wan ? byName.get(wan) : undefined
-      const status = assignment
+      const status = wan
         ? !wanIface || ifaceStatus(wanIface) !== 'up'
           ? 'wan-error'
           : 'bound'

@@ -1,0 +1,164 @@
+[
+	{
+		"label": "rulesSource.ts asks for every rule’s sentence on every page - at fifteen hundred rules that is most of a ubus reply (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/rulesSource.ts",
+		"find": "reasons: false, collapse: true, tables: query.offset === 0 }",
+		"replace": "reasons: true, collapse: true, tables: query.offset === 0 }",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "loads one page of rules and explains a rule only when its row is opened, once"
+	},
+	{
+		"label": "rulesSource.ts asks for the whole table at once - the retired page’s walk, a megabyte on a big router (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/rulesSource.ts",
+		"find": "? { offset: query.offset, limit: query.limit,",
+		"replace": "? { offset: query.offset, limit: 5000,",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "loads one page of rules and explains a rule only when its row is opened, once"
+	},
+	{
+		"label": "RulesView.tsx asks for its first page twice - the poll’s first tick and the table’s first question both go to the router (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/RulesView.tsx",
+		"find": "    if (first.current) first.current = false\n    else refresh()\n",
+		"replace": "    refresh()\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "loads one page of rules and explains a rule only when its row is opened, once"
+	},
+	{
+		"label": "RuleDrawer.tsx forgets a sentence once it is said - the router is asked again every time the row is opened (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/RuleDrawer.tsx",
+		"find": "      said.set(key, sentence)\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "loads one page of rules and explains a rule only when its row is opened, once"
+	},
+	{
+		"label": "RuleDrawer.tsx links a hand-placed rule to the wrong list - “Show its binding” opens every binding instead of this one (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/RuleDrawer.tsx",
+		"find": "`#/wanbind/bindings?source=manual&filter=${encodeURIComponent(row.id)}`",
+		"replace": "'#/wanbind/bindings'",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "asks the router for the rules a filter names, and links a hand-placed rule to its binding"
+	},
+	{
+		"label": "BandUse.tsx speaks this package’s priorities and somebody else’s the wrong way round - a screen reader hears a different band from the one drawn (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/BandUse.tsx",
+		"find": "    formatNumber(use.span),\n    formatNumber(use.ours),\n    formatNumber(use.others),\n",
+		"replace": "    formatNumber(use.span),\n    formatNumber(use.others),\n    formatNumber(use.ours),\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "draws the rules by owner and how full each band is, counted over the whole router"
+	},
+	{
+		"label": "RulesView.tsx drops the outranking notice - a stranger read before every binding rule goes unnamed (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/RulesView.tsx",
+		"find": "      {read && outranking && outranking.count > 0 && (\n",
+		"replace": "      {false && outranking && (\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "names the one stranger that is read before this package’s rules"
+	},
+	{
+		"label": "MonitorToolbar.tsx runs a pass it does not wait for - the button answers “in a moment” and the table under it is the last pass (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/MonitorToolbar.tsx",
+		"find": "    const ran = await run(wanbind.reconcile, { wait: true })\n",
+		"replace": "    const ran = await run(wanbind.reconcile, {})\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "runs a pass it waits for, and says what Verify found beside the button"
+	},
+	{
+		"label": "MonitorToolbar.tsx removes every rule on the first press - no Confirm names what goes (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/MonitorToolbar.tsx",
+		"find": "<Button ref={removeButton} type=\"button\" variant=\"destructive\" onClick={() => setConfirming(true)} disabled={busy !== null}>",
+		"replace": "<Button ref={removeButton} type=\"button\" variant=\"destructive\" onClick={() => void flush()} disabled={busy !== null}>",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "removes every rule only through a Confirm that names how many, and Verify then finds them missing"
+	},
+	{
+		"label": "ruleWords.ts counts only this package’s own rules for Remove every rule - the holds flush also takes leave unannounced (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/ruleWords.ts",
+		"find": "export const FLUSHED: readonly RuleOwner[] = [...OURS, 'hold']",
+		"replace": "export const FLUSHED: readonly RuleOwner[] = [...OURS]",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "removes every rule only through a Confirm that names how many, and Verify then finds them missing"
+	},
+	{
+		"label": "VerifyResult.tsx reads two empty lists as every rule in place - a comparison that never ran is reported as a clean router (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/VerifyResult.tsx",
+		"find": "  } else if (verified.data.read === false) {",
+		"replace": "  } else if (false) {",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says Verify compared nothing when the router could not read its rules, rather than that every rule is in place"
+	},
+	{
+		"label": "RoutingTables.tsx never cuts a page from the tables that arrive after it mounted - the panel stays empty on a router with tables (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/RoutingTables.tsx",
+		"find": "  useEffect(() => refresh(), [tables, refresh])\n",
+		"replace": "",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "lists the routing tables every rule points into, with what each does with a packet"
+	},
+	{
+		"label": "RulesView.tsx draws the rule table over a dump that failed - an empty table where the kernel’s rules are unknown (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/RulesView.tsx",
+		"find": "      {!read && (\n",
+		"replace": "      {false && (\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says the rules were not read rather than drawing an empty table"
+	},
+	{
+		"label": "WanSettings.tsx writes every number back - a value read a minute ago overwrites a change made since (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/WanSettings.tsx",
+		"find": "    if (value !== before[key]) args[key] = value\n",
+		"replace": "    args[key] = value\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "writes only what changed, through settings_set with the countdown, and reads the answer back"
+	},
+	{
+		"label": "settingsFields.ts lets a pass interval under five seconds through to the router - the box that is wrong says nothing (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/settingsFields.ts",
+		"find": "  interval: [5, 3600],\n",
+		"replace": "  interval: [1, 3600],\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "says a number out of bounds under its own box before the router is asked"
+	},
+	{
+		"label": "WanSettings.tsx says the router’s refusal under the form, away from the field it names (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/WanSettings.tsx",
+		"find": "    const field = ran.status === 'refused' ? fieldOfRefusal(sentence) : null\n",
+		"replace": "    const field = null as string | null\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "puts the router’s refusal under the field it names"
+	},
+	{
+		"label": "WanSettings.tsx switches the instances off without asking - every bound client loses its WAN on one press (T80)",
+		"file": "packages/bm-ui/src/pages/wanbind/WanSettings.tsx",
+		"find": "    if (args.enabled === false && running.length > 0) {\n",
+		"replace": "    if (false) {\n",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "asks before switching the instances off, naming the clients who lose their WAN"
+	},
+	{
+		"label": "the routing-table panel stops being held between pages - page two asks for no panel and gets the main table alone, so the page says the router named no routing table at all (T85)",
+		"file": "packages/bm-ui/src/pages/wanbind/rulesSource.ts",
+		"find": "if (answered.length > 1 || held.length === 0) held = answered",
+		"replace": "held = answered",
+		"probe": "packages/bm-ui/src/pages/wanbind/Monitor.test.tsx",
+		"vitestConfig": "vitest.ui.config.ts",
+		"expect": "keeps the routing tables when the rules table is paged past the first page"
+	}
+]

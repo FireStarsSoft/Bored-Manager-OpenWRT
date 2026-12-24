@@ -1,0 +1,242 @@
+[
+	{
+		"label": "an unreadable lease file read as an empty LAN - the release grace starts on every MAC binding on the router at once because dnsmasq was restarting, and two minutes later takes all of them off their WANs - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\t\t\tip: before ? text(before.ip) : '',",
+		"replace": "\t\t\tip: '',",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "an unreadable lease file keeps the address it had"
+	},
+	{
+		"label": "the missing-since clock started by a lease file that could not be read - the grace is running on a binding nothing has said anything about - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\t\t\tmissingSince: before ? intOr(before.missingSince, 0) : 0",
+		"replace": "\t\t\tmissingSince: now",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "and does not start the clock"
+	},
+	{
+		"label": "the clock never started when the device really is gone - `now - 0` is past every grace, so a laptop that sleeps for thirty seconds loses its WAN on the next pass - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\tif (missingSince == 0)\n\t\tmissingSince = now;",
+		"replace": "\tif (missingSince == -1)\n\t\tmissingSince = now;",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "an EMPTY lease table does start it"
+	},
+	{
+		"label": "the release grace tested with <= instead of < - one pass late everywhere, which is the kind of off-by-one that only shows up as a rule that outlives its lease - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\tif (now - missingSince < grace)",
+		"replace": "\tif (now - missingSince <= grace)",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "and is given up at the grace exactly"
+	},
+	{
+		"label": "a WAN that is really one of this router's own LANs accepted - the rule sends the address back into the network it is already on while every row reads bound - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\tif (verdict && verdict.role == 'lan') {",
+		"replace": "\tif (verdict && verdict.role == 'nothing') {",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "a WAN that is really one of this router's own LANs carries nothing"
+	},
+	{
+		"label": "the table reported for a WAN that has none - a number in a refusal that says there is no number - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\t\t\ttable: 0,\n\t\t\treason: sprintf('%s puts its routes in the router\\'s main table",
+		"replace": "\t\t\ttable: one.table,\n\t\t\treason: sprintf('%s puts its routes in the router\\'s main table",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "and that refusal reports no table at all"
+	},
+	{
+		"label": "the rule pointed at the table UCI says rather than the one netifd is using - the stamped number is what netifd will use after the next reload, and a rule pointing at it finds an empty table, falls through to main, and the binding is on the default connection while claiming to be bound - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\tlet table = intOr(iface.table, 0);",
+		"replace": "\tlet table = intOr(one.table, 0);",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "the table is the one netifd is using now"
+	},
+	{
+		"label": "the WAN health test dropped - a session two seconds old has an address and a route and still drops the first packets through it, which looks exactly like a broken binding to the person using it - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\tif (!wanState.usable(iface, warnUptime)) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "a session two seconds old is not aimed at yet"
+	},
+	{
+		"label": "`fallback` pointed at the WAN's own table instead of main - the whole of what fallback means is a rule reaching the default connection from underneath an instance's fail-closed catch-all - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\t\treturn { id: one.id, pref: one.pref, ip: ip, table: MAIN_TABLE, mode: 'fallback' };",
+		"replace": "\t\treturn { id: one.id, pref: one.pref, ip: ip, table: wanTable, mode: 'fallback' };",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "fallback writes a rule at the main table"
+	},
+	{
+		"label": "a hold on a router with no table to park in answered with a rule - it has no table to point at, and the caller reads the null as \"freeze this priority\" rather than as \"no rule wanted\" - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\t\tif (holdTable === null)\n\t\t\treturn null;",
+		"replace": "\t\tif (holdTable === -1)\n\t\t\treturn null;",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "a hold with nowhere to park asks for no rule"
+	},
+	{
+		"label": "`stranded` no longer taking its owner's answer for a WAN it cannot use - the device is on a LAN this binding has no forwarding from, and hold is one of the two answers its owner already chose - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\tif (state == 'held' || (state == 'stranded' && one.whenDown == 'hold')) {",
+		"replace": "\tif (state == 'held') {",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "stranded takes its owner's answer for a WAN it cannot use - hold"
+	},
+	{
+		"label": "every binding on the router announced the first time it is seen - a restart happens whenever /etc/config/bm_wanbind is edited, so the transitions worth reading are buried under the ones that are only the daemon waking up - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\tif (!before)\n\t\treturn [];",
+		"replace": "\tif (!before)\n\t\treturn [ { t: now, kind: 'bound', text: 'first seen' } ];",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "the first time a binding is seen, nothing is said"
+	},
+	{
+		"label": "a binding that did not move announced as having moved - one syslog line per pass per binding, for ever - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\t\tif (entry.state != 'bound' || !length(entry.ip) || before.ip == entry.ip)",
+		"replace": "\t\tif (entry.state != 'bound' || !length(entry.ip) || before.ip != entry.ip)",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "and a state that did not change says nothing either"
+	},
+	{
+		"label": "the two parked sentences swapped - a router that HAS a hold table is told its rule was left exactly as it was, which is the sentence for the router that has none - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\tlet parked = (holdTable === null)",
+		"replace": "\tlet parked = (holdTable !== null)",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "a hold names the table it is parked on"
+	},
+	{
+		"label": "both ends in one zone reported as `ok` - \"the path is there\" and \"no path was ever needed\" are different answers to give somebody, and only one of them means a forwarding exists - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\tif (lanZone == wanZone)\n\t\treturn 'same-zone';",
+		"replace": "\tif (lanZone == wanZone)\n\t\treturn 'ok';",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "both ends in one zone needs no forwarding at all"
+	},
+	{
+		"label": "a pair written to the file but not yet in force reported as ok - that is what a router looks like between a failed reload and the pass that retries it, and a row has to be able to say it out loud - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\treturn (owed === true) ? 'written' : 'ok';",
+		"replace": "\treturn 'ok';",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "a pair in the file with fw4 not reloaded since is its own answer"
+	},
+	{
+		"label": "the band test dropped from `directOwned` - every ip rule on the router belongs to this pass, so an instance's client assignments and anything another tool wrote are removed on the next tick - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": "\t\tif ((one.pref >= base && one.pref <= top) || claimed[sprintf('%d', one.pref)] === true)",
+		"replace": "\t\tif (true)",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "a rule outside both is left alone"
+	},
+	{
+		"label": "the stamped half of `directOwned` dropped - after any edit of `direct_pref_base` the router and the plan disagree about every binding, so each emits a delete and an add on every pass for ever, and its rule is momentarily absent each cycle - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_resolve.uc",
+		"find": " || claimed[sprintf('%d', one.pref)] === true)",
+		"replace": ")",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "and not rewritten"
+	},
+	{
+		"label": "a priority group that matches exactly rewritten anyway - `ip rule add` stacks rather than replaces, so a settled router writes a delete and an add per binding per pass and a held binding's rule is absent in between - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\t\tif (join('\\n', oldKeys) == join('\\n', freshKeys))\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "a router already carrying the rule is written nothing"
+	},
+	{
+		"label": "a frozen priority read back off the router anyway - the rule a hold with nowhere to park is keeping is emitted as a delete, which is fallback wearing the name of hold - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\t\tif (frozen[sprintf('%d', one.pref)] === true)\n\t\t\tcontinue;\n\n\t\tpush(actual, one);",
+		"replace": "\t\tpush(actual, one);",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "the rule already there is not taken off"
+	},
+	{
+		"label": "a hold frozen only when the router HAS somewhere to park - which is the case that needs no freezing at all - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\t\tif (wantsHold && holdTable === null && one.pref >= 1)",
+		"replace": "\t\tif (wantsHold && holdTable !== null && one.pref >= 1)",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "the priority is frozen"
+	},
+	{
+		"label": "the bindings walked highest priority first - the kernel reads them lowest first, so the binding that actually owns a contested address is the one reported as shadowed - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\tsort(list, (a, b) => (a.pref != b.pref)\n\t\t? (a.pref - b.pref)",
+		"replace": "\tsort(list, (a, b) => (a.pref != b.pref)\n\t\t? (b.pref - a.pref)",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "and is read first whatever order the file had"
+	},
+	{
+		"label": "a switched-off binding claiming its address - being switched off is exactly what says it claims nothing, and the live binding on that address is reported as shadowed by one writing no rule - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\t\t\tif (one.enabled && length(resolved.ip) && !holder)",
+		"replace": "\t\t\tif (length(resolved.ip) && !holder)",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "a switched-off binding claims nothing"
+	},
+	{
+		"label": "the containment test inverted - every binding whose device is where it should be is parked as moved off its LAN, and the ones that really moved are left bound - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\t\t\t\t!contains(lanCidr, resolved.ip);",
+		"replace": "\t\t\t\tcontains(lanCidr, resolved.ip);",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "an address outside the LAN its section names is stranded"
+	},
+	{
+		"label": "the LAN worked out only for sections that already name one - every binding the app ever created was written with no LAN, so every one of them gets its rule and no firewall path: bound, verified, green, and dropped by fw4 - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\t\t\tif (!lanVerdict && !length(one.lan) && length(resolved.ip)) {",
+		"replace": "\t\t\tif (!lanVerdict && length(one.lan) && length(resolved.ip)) {",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "a binding with no LAN has one worked out from its address"
+	},
+	{
+		"label": "a LAN the router worked out shown as one somebody typed - a surface showing a LAN nobody chose has to be able to say which - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\t\t\tlanInferred: (!length(one.lan) && lanVerdict != null),",
+		"replace": "\t\t\tlanInferred: false,",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "and the row says the router worked it out"
+	},
+	{
+		"label": "`needsForwarding` inverted - the pass writes a forwarding for every pair that already has one and none for the pairs that do not - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\t\t\tneedsForwarding: (one.usable && one.enabled && forwarding == 'missing'),",
+		"replace": "\t\t\tneedsForwarding: (one.usable && one.enabled && forwarding != 'missing'),",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "so nothing is owed"
+	},
+	{
+		"label": "`needsTable` asked of the WANs that already have one - the interface with no `option ip4table` is the one that never gets prepared - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\t\t\tneedsTable: (one.usable && one.enabled && iface != null && wan.table < 1 && one.table >= 1),",
+		"replace": "\t\t\tneedsTable: (one.usable && one.enabled && iface != null && wan.table >= 1 && one.table >= 1),",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "and the row asks for the option to be written"
+	},
+	{
+		"label": "`since` re-stamped on every pass - the state clock an error timer reads is reset each tick, so nothing ever reaches a grace and no WAN is ever remapped - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\t\t\tsince: (was && was.state == state) ? intOr(was.since, now) : now,",
+		"replace": "\t\t\tsince: now,",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "a state that did not change keeps the moment it was entered"
+	},
+	{
+		"label": "a refused section no longer claiming its priority - the rule it has on the router from before it was broken is outside the band and outside every stamped number, so nothing ever removes it - reds wanbind/direct_model",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc",
+		"find": "\t\tif (one.pref >= 1)\n\t\t\tstamped[sprintf('%d', one.pref)] = true;",
+		"replace": "\t\tif (one.pref >= 1 && one.usable)\n\t\t\tstamped[sprintf('%d', one.pref)] = true;",
+		"probe": "packages/ci/probes/wanbind/direct_model.uc",
+		"expect": "its priority is still claimed"
+	}
+]

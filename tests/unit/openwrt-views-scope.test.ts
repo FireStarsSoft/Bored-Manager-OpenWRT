@@ -138,7 +138,7 @@ describe('a range-scoped binding instance', () => {
     rangeFrom: '192.168.1.100',
     rangeTo: '192.168.1.199'
   })
-  const WHOLE = instanceConfig({ id: 'bind2', name: 'Back office', lan: 'lan2', slot: 1 })
+  const WHOLE = instanceConfig({ id: 'bind2', name: 'Back office', lan: 'lan2' })
 
   async function rows(
     seed: Parameters<typeof fakeWanbind>[0]

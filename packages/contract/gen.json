@@ -1,0 +1,19 @@
+{
+	"docs": true,
+	"ts": true,
+	"contractCopy": true,
+	"methods": [
+		"bm.agent",
+		"bm.pppoe",
+		"bm.wanbind"
+	],
+	"acl": true,
+	"ui": true,
+	"cutover": true,
+	"retired": {
+		"bm.agent": [
+			"install_packages",
+			"requirements"
+		]
+	}
+}

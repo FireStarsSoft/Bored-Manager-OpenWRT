@@ -1,0 +1,162 @@
+[
+	{
+		"label": "check-teeth accepting an expect taken from the MIDDLE of an assertion label - the O41 class - reds gate-teeth",
+		"file": "packages/ci/teeth/api-proc.json",
+		"find": "\t\t\"expect\": \"NO MemAvailable AND NO MemFree ANSWERS null, NEVER 0\"",
+		"replace": "\t\t\"expect\": \"MemFree ANSWERS null\"",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "is a fragment from the MIDDLE of an assertion label"
+	},
+	{
+		"label": "check-teeth accepting an expect that stops at a colon inside the label - legal to teeth.mjs, still half an assertion - reds gate-teeth",
+		"file": "packages/ci/teeth/lib.json",
+		"find": "\t\t\"expect\": \"flag: the answer is a bool, never the int or string it read\"",
+		"replace": "\t\t\"expect\": \"flag\"",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "It stops inside one, and only survives teeth.mjs"
+	},
+	{
+		"label": "check-teeth accepting an expect that names no assertion at all - reds gate-teeth",
+		"file": "packages/ci/teeth/api-proc.json",
+		"find": "\t\t\"expect\": \"no processor line is null, never 0\"",
+		"replace": "\t\t\"expect\": \"no processor line was counted at all\"",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "and every one of them is readable from its source"
+	},
+	{
+		"label": "check-teeth reading only the case file and not the probe, so a renamed assertion label goes unnoticed - reds gate-teeth",
+		"file": "packages/ci/probes/api/proc.uc",
+		"find": "check('NO MemAvailable AND NO MemFree ANSWERS null, NEVER 0', blind.availableKb, null);",
+		"replace": "check('the available kilobytes with neither source', blind.availableKb, null);",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "names no assertion in packages/ci/probes/api/proc.uc"
+	},
+	{
+		"label": "check-teeth accepting a find that matches nothing - teeth.mjs would have nothing to plant into - reds gate-teeth",
+		"file": "packages/ci/teeth/api-proc.json",
+		"find": "\t\t\"find\": \"\\t\\tavailableKb: kilobytes(body, 'MemAvailable'),\",",
+		"replace": "\t\t\"find\": \"\\t\\tavailableKb: kilobytes(body, 'NoSuchLabel'),\",",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "\"find\" appears 0 times in packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc"
+	},
+	{
+		"label": "check-teeth accepting a find that matches more than once - the O62 class, fixed by hand until now - reds gate-teeth",
+		"file": "packages/ci/teeth/lib.json",
+		"find": "\t\t\"find\": \"\\treturn length(one) ? !(one in FALSEHOODS) : fallback;\",",
+		"replace": "\t\t\"find\": \"return\",",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "the plant would land on whichever the reader assumes"
+	},
+	{
+		"label": "check-teeth accepting a replace identical to its find, which plants nothing - reds gate-teeth",
+		"file": "packages/ci/teeth/api-proc.json",
+		"find": "\t\t\"replace\": \"\\t\\tavailableKb: kilobytes(body, 'MemAvailable') ?? 0,\",",
+		"replace": "\t\t\"replace\": \"\\t\\tavailableKb: kilobytes(body, 'MemAvailable'),\",",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "\"replace\" is identical to \"find\" - the plant changes nothing"
+	},
+	{
+		"label": "check-teeth accepting an empty expect, which makes any failure anywhere read as the named one - reds gate-teeth",
+		"file": "packages/ci/teeth/app-gates.json",
+		"find": "\t\t\"expect\": \"a file over the line limit fails\"",
+		"replace": "\t\t\"expect\": \"\"",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "\"expect\" must not be empty"
+	},
+	{
+		"label": "check-teeth passing over a misspelt field name that teeth.mjs would ignore in silence - reds gate-teeth",
+		"file": "packages/ci/teeth/app-gates.json",
+		"find": "\t\t\"expect\": \"one domain may not import another\"",
+		"replace": "\t\t\"expcet\": \"one domain may not import another\",\n\t\t\"expect\": \"one domain may not import another\"",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "would ignore this one silently"
+	},
+	{
+		"label": "check-teeth passing over two cases carrying the same label, so a report naming one names both - reds gate-teeth",
+		"file": "packages/ci/teeth/app-gates.json",
+		"find": "\t\t\"label\": \"check-size rule 3a - one domains/ folder may not import another\",",
+		"replace": "\t\t\"label\": \"check-size's 600-line ceiling, proven through the frozen layer-gate suite\",",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "a report naming this case would name two"
+	},
+	{
+		"label": "check-teeth accepting a vitest expect equal to no test title, which teeth.mjs matches by equality - reds gate-teeth",
+		"file": "packages/ci/teeth/app-gates.json",
+		"find": "\t\t\"expect\": \"interfaces the non-empty templates and Record<string, never> for the empty one\"",
+		"replace": "\t\t\"expect\": \"interfaces the templates\"",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "equals no test title in tests/unit/openwrt-contract-gen.test.ts"
+	},
+	{
+		"label": "check-teeth accepting a case whose file is not there - reds gate-teeth",
+		"file": "packages/ci/teeth/app-gates.json",
+		"find": "\t\t\"file\": \"scripts/gen-contract.mjs\",",
+		"replace": "\t\t\"file\": \"scripts/gen-contract-nosuch.mjs\",",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "\"file\" scripts/gen-contract-nosuch.mjs does not exist"
+	},
+	{
+		"label": "check-teeth passing over a self-planted case whose plant PRINTS the sentence it will be judged by - reds gate-teeth",
+		"file": "packages/ci/teeth/agent-tune.json",
+		"find": "\t\t\"replace\": \"check('conntrack_max is the door\\\\'s nf_conntrack_max, renamed', valueOf(now, 'conntrack_max'), 262145);\",",
+		"replace": "\t\t\"replace\": \"printf(\\\"forged conntrack_max is the door's nf_conntrack_max, renamed\\\");\",",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "would be a line the mutation authored, not an assertion that reddened"
+	},
+	{
+		"label": "check-teeth accepting a case whose probe is not there - reds gate-teeth",
+		"file": "packages/ci/teeth/app-gates.json",
+		"find": "\t\t\"probe\": \"tests/unit/openwrt-contract-gen.test.ts\",",
+		"replace": "\t\t\"probe\": \"tests/unit/openwrt-contract-gen-nosuch.test.ts\",",
+		"probe": "scripts/check-teeth.mjs",
+		"expect": "\"probe\" tests/unit/openwrt-contract-gen-nosuch.test.ts does not exist"
+	},
+	{
+		"label": "an export loses the /** */ block above it - the header gate O49 closed must red again",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/log.uc",
+		"find": "/**\n * The ordinary level - a line any operator is meant to be able to read,",
+		"replace": "/*\n * The ordinary level - a line any operator is meant to be able to read,",
+		"probe": "scripts/check-api-docs.mjs",
+		"expect": "notice (function) has no /** */ header on the line above it"
+	},
+	{
+		"label": "a DELEGATION TARGET loses its header - the carve-out D69 added must not swallow the gap, and the delegator has to be named too",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/rtnl_rules.uc",
+		"find": "/**\n * Every IPv4 rule of the shape this package writes, as `{pref, cidr, table}`.",
+		"replace": "/*\n * Every IPv4 rule of the shape this package writes, as `{pref, cidr, table}`.",
+		"probe": "scripts/check-api-docs.mjs",
+		"expect": "delegates to bm.api.rtnl_rules.rules, which has none either"
+	},
+	{
+		"label": "the document filter drifts from the exit-code filter - the shape that made api.md say \"api:check is red\" on a green tree",
+		"file": "scripts/gen-api-docs.mjs",
+		"find": "      const gaps = f.exports.filter((e) => e.headerStart === 0 && !e.documentedVia && !e.generated)",
+		"replace": "      const gaps = f.exports.filter((e) => e.headerStart === 0)",
+		"probe": "scripts/check-api-docs.mjs",
+		"expect": "the document and the exit code disagree"
+	},
+	{
+		"label": "Name-resolution-only probes lose their qualification and falsely claim behavioural evidence in the census",
+		"file": "scripts/gen-api-coverage.mjs",
+		"find": "const NAME_ONLY = new Set(['packages/ci/probes/name-resolution.uc'])",
+		"replace": "const NAME_ONLY = new Set([])",
+		"probe": "scripts/check-api-coverage.mjs",
+		"expect": "is stale - it is not what this tree would generate"
+	},
+	{
+		"label": "O66: an export in bm/wanbind/model/ loses its /** */ header - the extended gate must catch it as surely as bm.api/bm.lib's",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "/**\n * The names a `config direct` section may have: UCI's own rule for a section",
+		"replace": "/*\n * The names a `config direct` section may have: UCI's own rule for a section",
+		"probe": "scripts/check-api-docs.mjs",
+		"expect": "SECTION_NAME (const) has no /** */ header on the line above it"
+	},
+	{
+		"label": "O66: an export in bm/agent/model/ loses its /** */ header - the extended gate must catch it as surely as bm.api/bm.lib's",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/install_plan.uc",
+		"find": "/**\n * The groups, the packages each installs in order, and the fact each closes.",
+		"replace": "/*\n * The groups, the packages each installs in order, and the fact each closes.",
+		"probe": "scripts/check-api-docs.mjs",
+		"expect": "GROUPS (const) has no /** */ header on the line above it"
+	}
+]

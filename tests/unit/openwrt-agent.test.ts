@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { MIN_AGENT_RELEASE, releaseAtLeast } from '../../openwrt/main/probe'
 import type { ModuleCheckReport } from '@shared/check'
 import type { ModuleExecResult } from '@shared/modules'
 import activate from '../../openwrt/main/index'
 import { moduleHarness, sharedModuleConfig, type ModuleHarness } from '../helpers/module-harness'
-import { AGENT_INFO, BINDING_AGENT_INFO, isProbeCommand, routerProbeOutput } from '../helpers/router'
+import { fakeAgent } from '../helpers/agent'
+import { AGENT_INFO, BINDING_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
 import { fakeWanbind, instanceConfig } from '../helpers/wanbind'
 import {
   PINNED_BASE,
@@ -15,11 +17,12 @@ import {
 /**
  * The router-side packages, from this side of the connection.
  *
- * Two things run through all of it. Nothing here is required - a router with no
- * agent is the router this module has always managed, and every path falls back
- * to SSH rather than refusing. And nothing is installed on a hash the download
- * itself supplied: each of the four sources has its own reason to be trusted,
- * and the tests below are mostly about that reason holding.
+ * Two things run through all of it. Reading the table is never refused - a
+ * router with no agent is the router this module cannot install, uninstall or
+ * update anything on, and this page is where that is said. And nothing is
+ * installed on a hash the download itself supplied: each of the five sources
+ * has its own reason to be trusted, and the tests below are mostly about that
+ * reason holding.
  */
 
 const ok = (stdout = '', stderr = '', code = 0): ModuleExecResult => ({ code, stdout, stderr })
@@ -63,10 +66,13 @@ async function router(
   })
 
   harness.exec.mockImplementation(async (command, execOptions) => {
-    if (isProbeCommand(command)) {
-      return ok(routerProbeOutput({ agent: options.agent ?? null }))
+    if (isBootstrapCommand(command)) {
+      return ok(routerBootstrapOutput({ agent: options.agent ?? null }))
     }
     const answered = options.answer?.(command, execOptions?.stdin ?? '')
+    if (answered == null && command === "apk info --no-network --exists 'bm-native' >/dev/null") {
+      return ok('', '', 1)
+    }
     return answered ?? ok()
   })
 
@@ -100,7 +106,7 @@ describe('what the probe makes of an agent', () => {
     expect(caps?.agent).toMatchObject({
       installed: true,
       running: true,
-      release: '1.2.0',
+      release: '2.6.0',
       usable: true,
       canGuard: true,
       canUpdate: true,
@@ -135,21 +141,26 @@ describe('what the probe makes of an agent', () => {
     none.dispose()
   })
 
-  it('falls back rather than breaking on an agent from the future', async () => {
+  it('drives an agent from the future rather than refusing it, with a warning', async () => {
     // An app from last month must not stop a router working because somebody
-    // updated its packages. Everything the agent does has an SSH equivalent, so
-    // the only correct answer is to use it and say why.
-    const owrt = await router({ agent: { ...AGENT_INFO, apiVersion: 99 } })
+    // updated its packages: everything this module recognises is still
+    // driven, and the warning is the only thing that changes.
+    const daemon = fakeAgent({ apiVersion: 99 })
+    const owrt = await router({
+      agent: { ...AGENT_INFO, apiVersion: 99 },
+      answer: (command) => daemon.answer(command)
+    })
 
     const agent = (owrt.harness.emit.mock.calls
       .filter((call) => call[0] === 'capabilities')
       .map((call) => call[1] as { agent: Record<string, unknown>; state: string })
       .at(-1) ?? { agent: {}, state: '' }) as { agent: Record<string, unknown>; state: string }
 
-    expect(agent.agent.usable).toBe(false)
-    expect(String(agent.agent.problem)).toContain('speaks version 99')
-    expect(String(agent.agent.problem)).toContain('Update Bored Manager')
-    // Working, and pulled out for attention rather than blocked.
+    expect(agent.agent.usable).toBe(true)
+    expect(agent.agent.problem).toBeNull()
+    expect(String(agent.agent.warning)).toContain('speaks version 99')
+    expect(String(agent.agent.warning)).toContain('Update Bored Manager')
+    // Driven, and pulled out for attention rather than left as ready.
     expect(agent.state).toBe('attention')
     owrt.dispose()
   })
@@ -179,6 +190,17 @@ describe('the Router packages table', () => {
     expect(rows[0].status).toBe('not installed')
     owrt.dispose()
   })
+
+  it('lists bm-ui beside the LuCI app it is replacing', async () => {
+    const owrt = await router({ agent: { ...AGENT_INFO, provides: ['luci', 'ui'] } })
+
+    const rows = (await owrt.call('agentRows')) as Array<{ name: string }>
+
+    expect(rows.map((row) => row.name)).toEqual(
+      expect.arrayContaining(['luci-app-bm', 'bm-ui'])
+    )
+    owrt.dispose()
+  })
 })
 
 describe('where the packages are allowed to come from', () => {
@@ -198,6 +220,21 @@ describe('where the packages are allowed to come from', () => {
       expect(report(result).ok).toBe(false)
       expect(text(result)).toContain('no pinned package release')
       expect(text(result)).toContain('bundle file or a path on the router')
+      owrt.dispose()
+      return
+    }
+
+    // THE PINNED SET HAS TO CLEAR THE MODULE'S OWN FLOOR, and between releases
+    // it does not: `pin:packages` rewrites `manifest.ts` only when there is a
+    // tag to take hashes from, so this constant names an older set than R17
+    // admits for most of the refactor's life. Installing it would succeed and
+    // leave a router this module then refuses to manage, so the check refuses
+    // first (T85). This asserts the RULE rather than today's number, so it
+    // stays true on both sides of the release that regenerates the pins.
+    if (!releaseAtLeast(PINNED_RELEASE, MIN_AGENT_RELEASE)) {
+      expect(report(result).ok).toBe(false)
+      expect(text(result)).toContain(`The pinned packages are ${PINNED_RELEASE}`)
+      expect(text(result)).toContain(MIN_AGENT_RELEASE)
       owrt.dispose()
       return
     }
@@ -224,17 +261,6 @@ describe('where the packages are allowed to come from', () => {
     expect(report(result).ok).toBe(false)
     expect(text(result)).toContain('needs an agent already installed')
     expect(text(result)).toContain('after that this router can update itself')
-    owrt.dispose()
-  })
-
-  it('names the version when the agent is too old to update itself', async () => {
-    const owrt = await router({ agent: { ...AGENT_INFO, apiVersion: 2 } })
-
-    const result = await owrt.call('agentInstallCheck', { source: 'github' })
-
-    expect(report(result).ok).toBe(false)
-    expect(text(result)).toContain('version 2')
-    expect(text(result)).toContain('self-update arrived in 3')
     owrt.dispose()
   })
 
@@ -299,6 +325,23 @@ describe('a bundle from the machine running the app', () => {
     return null
   }
 
+  it('stages a bundle above 2 MiB, but refuses more than 4 MiB before making a directory', async () => {
+    const owrt = await router({ agent: null, answer: answerBundle('b'.repeat(64)) })
+    const allowed = await owrt.call('agentInstallCheck', {
+      source: 'bundle', bundleText: 'A'.repeat(2 * 1024 * 1024 + 4)
+    })
+    expect(report(allowed).ok).toBe(true)
+    expect(owrt.harness.exec.mock.calls.some(call => String(call[0]).includes('bundle.b64') && String(call1(call)).length > 2 * 1024 * 1024)).toBe(true)
+    owrt.harness.exec.mockClear()
+    const refused = await owrt.call('agentInstallCheck', {
+      source: 'bundle', bundleText: 'A'.repeat(4 * 1024 * 1024 + 1)
+    })
+    expect(report(refused).ok).toBe(false)
+    expect(text(refused)).toContain('4096 KiB upload limit')
+    expect(owrt.commands().join('\n')).not.toMatch(/mktemp|bundle\.b64|apk add/)
+    owrt.dispose()
+  })
+
   it('unpacks and checksums on the router before anything is installed', async () => {
     const owrt = await router({ agent: null, answer: answerBundle('b'.repeat(64)) })
 
@@ -357,6 +400,82 @@ describe('a bundle from the machine running the app', () => {
     owrt.dispose()
   })
 
+  it('keeps a rollback point on the router after the install', async () => {
+    // The gap this closes. `bmctl update` stashes what the ROUTER fetched, and
+    // until 2.6.0 there was no way to do it for an install the app drove - the
+    // module makes its own directory, downloads into it and runs its own `apk
+    // add`, so the router's `previous` never moved and a later `bmctl
+    // rollback` reinstalled a release two updates old.
+    const owrt = await router({
+      agent: null,
+      answer: (command) => {
+        const staged = answerBundle('b'.repeat(64))(command)
+        if (staged) return staged
+        if (command.startsWith('apk add')) return ok('')
+        if (command.startsWith('bmctl stash')) return ok('{"ok":true,"kept":1,"previous":true}')
+        return null
+      }
+    })
+
+    const values = { source: 'bundle', bundleText: 'AAAABBBBCCCC==' }
+    const check = await owrt.call('agentInstallCheck', values)
+    const applied = await owrt.call('agentInstallApply', {
+      token: report(check).token,
+      values
+    })
+    expect(applied).toMatchObject({ ok: true })
+    await settle()
+
+    const ran = owrt.commands()
+    const install = ran.findIndex((command) => command.startsWith('apk add'))
+    const stash = ran.findIndex((command) => command.startsWith('bmctl stash'))
+    expect(install).toBeGreaterThanOrEqual(0)
+    // After the install and not before it: the archives are the record of what
+    // is now on the router, and keeping them for a release that failed to
+    // install would make `bmctl rollback` put back something that never ran.
+    expect(stash).toBeGreaterThan(install)
+    // The directory this module staged into, quoted, and nothing composed from
+    // anything a user typed.
+    expect(ran[stash]).toBe("bmctl stash '/tmp/bm-stage.AbC123' --json")
+    owrt.dispose()
+  })
+
+  it.each([
+    { name: 'bundle reinstall replaces files', source: 'bundle' },
+    { name: 'path reinstall replaces files', source: 'path' }
+  ] as const)('$name', async ({ source }) => {
+    const owrt = await router({
+      agent: AGENT_INFO,
+      answer: (command) => {
+        if (command.includes('===STAT===')) {
+          return ok(['===STAT===', '21504', '===SUM===', `${'b'.repeat(64)}  /tmp/bm-agent.apk`].join('\n'))
+        }
+        const staged = answerBundle('b'.repeat(64))(command)
+        if (staged) return staged
+        if (command.startsWith('bmctl stash')) return ok('{"ok":true,"kept":1,"previous":true}')
+        return null
+      }
+    })
+    try {
+      const values = source === 'bundle'
+        ? { source, bundleText: 'AAAABBBBCCCC==' }
+        : { source, path: '/tmp/bm-agent.apk' }
+      const check = report(await owrt.call('agentInstallCheck', values))
+      expect(check.ok).toBe(true)
+      expect(await owrt.call('agentInstallApply', { token: check.token, values })).toMatchObject({ ok: true })
+      await settle()
+
+      // apk add can return success without writing a same-version archive.
+      // Explicit reinstall is required to repair its changed or missing files.
+      const archive = source === 'bundle' ? '/tmp/bm-stage.AbC123/bm-agent-1.2.0-r1.apk' : '/tmp/bm-agent.apk'
+      expect(owrt.commands().filter(command => command.startsWith('apk add'))).toEqual([
+        `apk add --allow-untrusted --force-reinstall '${archive}'`
+      ])
+    } finally {
+      owrt.dispose()
+    }
+  })
+
   it('refuses anything that is not base64 text, without touching the router', async () => {
     const owrt = await router({ agent: null })
 
@@ -373,6 +492,46 @@ describe('a bundle from the machine running the app', () => {
 })
 
 describe('taking the packages off again', () => {
+  it('includes an installed disabled native companion before the agent', async () => {
+    const owrt = await router({ agent: { ...AGENT_INFO, provides: ['ui'] },
+      answer: (command) => command.startsWith('apk info ') ? ok() : null })
+    const checked = report(await owrt.call('agentUninstallCheck', {}))
+    expect(checked.ok).toBe(true)
+    expect(text(checked)).toContain('Remove bm-native')
+    await owrt.call('agentUninstallApply', { token: checked.token, values: {} })
+    await settle(60)
+    expect(owrt.commands().find((command) => command.startsWith('apk del')))
+      .toBe("apk del 'bm-ui' 'bm-native' 'bm-agent'")
+    owrt.dispose()
+  })
+
+  it('refuses an unknown optional package inventory without issuing removal', async () => {
+    for (const failed of [ok('', 'database unread', 1), ok('', '', 255), ok('unexpected', '', 0)]) {
+      const owrt = await router({ agent: AGENT_INFO,
+        answer: (command) => command.startsWith('apk info ') ? failed : null })
+      expect(report(await owrt.call('agentUninstallCheck', {})).ok).toBe(false)
+      expect(owrt.commands().some((command) => command.startsWith('apk del'))).toBe(false)
+      owrt.dispose()
+    }
+  })
+
+  it('rechecks optional package presence and spends the changed-plan token', async () => {
+    let present = false
+    const owrt = await router({ agent: AGENT_INFO,
+      answer: (command) => command.startsWith('apk info ') ? ok('', '', present ? 0 : 1) : null })
+    const checked = report(await owrt.call('agentUninstallCheck', {}))
+    expect(checked.ok).toBe(true)
+    present = true
+    const payload = { token: checked.token, values: {} }
+    expect(await owrt.call('agentUninstallApply', payload)).toMatchObject({ ok: false,
+      error: expect.stringContaining('changed since that check') })
+    present = false
+    expect(await owrt.call('agentUninstallApply', payload)).toMatchObject({ ok: false,
+      error: expect.stringContaining('expired') })
+    expect(owrt.commands().some((command) => command.startsWith('apk del'))).toBe(false)
+    owrt.dispose()
+  })
+
   it('refuses while a binding instance is running, and names it', async () => {
     // The name and the count come off the router now, not out of this module's
     // own records, and that is the whole reason this case had to be rewritten.
@@ -417,7 +576,7 @@ describe('taking the packages off again', () => {
 
   it('removes in dependency order and leaves the prerm to undo the router', async () => {
     const owrt = await router({
-      agent: { ...AGENT_INFO, provides: ['binding', 'pppoe'] },
+      agent: { ...AGENT_INFO, provides: ['binding', 'pppoe', 'ui'] },
       answer: (command) => (command.startsWith('apk del') ? ok('removed') : null)
     })
 
@@ -430,8 +589,9 @@ describe('taking the packages off again', () => {
 
     const del = owrt.commands().find((command) => command.startsWith('apk del'))
     // Feature packages first: each one's own prerm takes its rules off the
-    // router, and the agent is what they deregister from.
-    expect(del).toBe("apk del 'bm-wanbind' 'bm-pppoe-pool' 'bm-agent'")
+    // router, and the agent is what they deregister from. bm-ui sits right
+    // before it, on the same footing as the LuCI app it is replacing.
+    expect(del).toBe("apk del 'bm-wanbind' 'bm-pppoe-pool' 'bm-ui' 'bm-agent'")
     // No rule cleanup here at all. `apk del` at a shell has to leave the same
     // router behind as this does, and the only way to promise that is to do
     // nothing the shell would not.
@@ -455,8 +615,8 @@ describe('the safety net around a change', () => {
   it('adds nothing at all on a router with no agent', async () => {
     const owrt = await router({ agent: null })
 
-    // Nothing that resembles a guard call is ever sent. A router that has
-    // always been driven over SSH should not start seeing new commands.
+    // Nothing that resembles a guard call is ever sent. A router with no
+    // agent to arm one on should not start seeing new commands.
     expect(owrt.commands().join('\n')).not.toContain('guard_arm')
     owrt.dispose()
   })

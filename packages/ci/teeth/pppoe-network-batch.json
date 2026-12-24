@@ -1,0 +1,42 @@
+[
+  {
+    "label": "batch load reopens network for each pool",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "observeWritten(st, network.stateOf(one, networkRead));",
+    "replace": "observeWritten(st, network.stateOf(one));",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "batch load reads network once for two pools"
+  },
+  {
+    "label": "batch recovery pass reopens network for each pool",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "\tif (configStale()) {\n\t\tlet tables = each();\n\t\tlet networkRead = length(tables) ? network.readState() : null;\n\t\tfor (let st in tables)\n\t\t\tobserveWritten(st, network.stateOf(st.pool, networkRead));",
+    "replace": "\tif (configStale()) {\n\t\tlet tables = each();\n\t\tfor (let st in tables)\n\t\t\tobserveWritten(st, network.stateOf(st.pool));",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "batch recovery pass reads network once for two pools"
+  },
+  {
+    "label": "batch explicit rescan reopens network for each pool",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "export function rescanWritten() {\n\tlet tables = each();\n\tlet networkRead = length(tables) ? network.readState() : null;\n\tfor (let st in tables)\n\t\tobserveWritten(st, network.stateOf(st.pool, networkRead));",
+    "replace": "export function rescanWritten() {\n\tlet tables = each();\n\tfor (let st in tables)\n\t\tobserveWritten(st, network.stateOf(st.pool));",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "batch rescan reads network once for two pools"
+  },
+  {
+    "label": "stateOf ignores the caller batch reading",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc",
+    "find": "let interfaces = type(reading) == 'object' ? reading.interfaces : sectionsMap('interface');",
+    "replace": "let interfaces = sectionsMap('interface');",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "batch load reads network once for two pools"
+  },
+  {
+    "label": "batch read hides a failed configuration as an empty map",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/network.uc",
+    "find": "return { interfaces: sectionsMap('interface') };",
+    "replace": "return { interfaces: sectionsMap('interface') ?? {} };",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "unread network rescan reports failure"
+  }
+]

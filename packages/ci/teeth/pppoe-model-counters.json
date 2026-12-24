@@ -1,0 +1,74 @@
+[
+	{
+		"label": "ownerOf matching on the prefix alone - a VLAN somebody removed from the pool goes on dialling and its traffic keeps landing in that pool's graph, so the pool reads busier than the sessions it actually has - reds pppoe/model/counters",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/counters.uc",
+		"find": "\t\tfor (let member in one.members) {\n\t\t\tif (member.vlan == vlan)\n\t\t\t\treturn { id: one.id, section: section };\n\t\t}",
+		"replace": "\t\treturn { id: one.id, section: section };",
+		"probe": "packages/ci/probes/pppoe/counters.uc",
+		"expect": "a section spelled like a member but not in the member list belongs to nobody"
+	},
+	{
+		"label": "the rx/tx rename crossed in the one place it happens - every pool's download graph draws its upload and the other way round, and no reply key changes name so nothing anywhere says a number moved - reds pppoe/model/counters",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/counters.uc",
+		"find": "\tentry.rxBytes += counts.rx;",
+		"replace": "\tentry.rxBytes += counts.tx;",
+		"probe": "packages/ci/probes/pppoe/counters.uc",
+		"expect": "rx becomes rxBytes"
+	},
+	{
+		"label": "a line with an unreadable field dropped instead of folded - this file starts answering what bm.api.proc.netdev() answers, which is the difference T51 exists to decide rather than one to make by accident here - reds pppoe/model/counters",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/counters.uc",
+		"find": "\tlet entry = out.pools[owner.id];",
+		"replace": "\tif (type(counts.rx) != 'int' || type(counts.tx) != 'int')\n\t\treturn;\n\n\tlet entry = out.pools[owner.id];",
+		"probe": "packages/ci/probes/pppoe/counters.uc",
+		"expect": "a field that is not a number is folded in as NaN, not as zero"
+	},
+	{
+		"label": "the accumulator's counters built in a different order - the reply's key order is what a caller diffing two readings sees change, and nothing about a reordered object is visible in a test that reads keys by name - reds pppoe/model/counters",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/counters.uc",
+		"find": "\t\tout.pools[one.id] = { rxBytes: 0, txBytes: 0, rxPackets: 0, txPackets: 0, interfaces: 0 };",
+		"replace": "\t\tout.pools[one.id] = { rxBytes: 0, rxPackets: 0, txBytes: 0, txPackets: 0, interfaces: 0 };",
+		"probe": "packages/ci/probes/pppoe/counters.uc",
+		"expect": "every counter at zero, and the keys in the order a reply carries them"
+	},
+	{
+		"label": "a negative difference passed through as a negative rate - a counter wrap draws as a download of minus four gigabits per second, once every few days, on a graph an operator is using to decide whether a line is faulty - reds pppoe/model/counters",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/counters.uc",
+		"find": "\t\ttxBps: (tx > 0) ? (tx / seconds) : 0",
+		"replace": "\t\ttxBps: tx / seconds",
+		"probe": "packages/ci/probes/pppoe/counters.uc",
+		"expect": "and one that went backwards is zero rather than negative"
+	},
+	{
+		"label": "the zero-seconds guard narrowed to negatives - the first reading after a restart divides by no elapsed time and every rate on the page is infinity - reds pppoe/model/counters",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/counters.uc",
+		"find": "\tif (!previous || !current || seconds <= 0)",
+		"replace": "\tif (!previous || !current || seconds < 0)",
+		"probe": "packages/ci/probes/pppoe/counters.uc",
+		"expect": "and neither is no elapsed time"
+	},
+	{
+		"label": "total() answering null for a reading it cannot use - null is what the READER says when it could not open the file, so the arithmetic starts speaking the reader's language and a caller can no longer tell which of them failed - reds pppoe/model/counters",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/counters.uc",
+		"find": "\tif (type(netdev) != 'object')\n\t\treturn out;",
+		"replace": "\tif (type(netdev) != 'object')\n\t\treturn null;",
+		"probe": "packages/ci/probes/pppoe/counters.uc",
+		"expect": "and so does one that is not a map at all"
+	},
+	{
+		"label": "total() crediting every device on the router to the first pool - the LAN bridge, the uplink and somebody else's tunnel are all counted as pool traffic, which on a router doing anything at all is most of the number - reds pppoe/model/counters",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/counters.uc",
+		"find": "\t\tlet owner = ownerOf(pools, name);",
+		"replace": "\t\tlet owner = { id: pools[0].id, section: name };",
+		"probe": "packages/ci/probes/pppoe/counters.uc",
+		"expect": "and only the devices that belong to one are named"
+	},
+	{
+		"label": "an unreadable /proc/net/dev answering a zeroed total instead of null - every graph on the page drops to the floor and stays there, which reads as a router carrying no traffic rather than as a reading nobody could take - reds pppoe/model/counters",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/counters.uc",
+		"find": "\tif (type(raw) != 'string')\n\t\treturn null;",
+		"replace": "\tif (type(raw) != 'string')\n\t\treturn model.zeros(pools);",
+		"probe": "packages/ci/probes/pppoe/counters.uc",
+		"expect": "a /proc/net/dev that cannot be read at all is null"
+	}
+]

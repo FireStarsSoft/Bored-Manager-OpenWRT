@@ -1,0 +1,178 @@
+[
+	{
+		"label": "check-docs rule 1 - a cited path that resolves to no file",
+		"file": "packages/docs/architecture.md",
+		"find": "`scripts/check-layering.mjs:239` reads that file",
+		"replace": "`scripts/check-layering-gone.mjs:239` reads that file",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[file-missing] `scripts/check-layering-gone.mjs:239`: no such file"
+	},
+	{
+		"label": "check-docs rule 2 - a cited line past the end of the file",
+		"file": "packages/docs/architecture.md",
+		"find": "`openwrt/main/agent/client.ts:348` turns the object",
+		"replace": "`openwrt/main/agent/client.ts:99137` turns the object",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[line-past-eof] `openwrt/main/agent/client.ts:99137`: line 99137 is past the end of"
+	},
+	{
+		"label": "check-docs rule 3 - an anchor the target document does not define",
+		"file": "packages/docs/architecture.md",
+		"find": "`packages/docs/layers.md#anchor:unrecognised-files`",
+		"replace": "`packages/docs/layers.md#anchor:no-such-thing`",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[anchor-unknown] `packages/docs/layers.md#anchor:no-such-thing`: packages/docs/layers.md defines no anchor"
+	},
+	{
+		"label": "check-docs rule 4 - a citation into Markdown written as a line number",
+		"file": "packages/docs/layers.md",
+		"find": "`packages/docs/layers.md#table:edges` or `#anchor:refusals`",
+		"replace": "`packages/docs/layers.md:120` or `#anchor:refusals`",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[md-by-line] `packages/docs/layers.md:120`: a citation into a Markdown document must name an anchor"
+	},
+	{
+		"label": "check-docs rule 5 - a bare basename the document has not pinned a path to yet (planted above the one line that pins scripts/check-packages.mjs, beside a citation into another directory, so neither the pin nor the current file's directory can resolve it)",
+		"file": "packages/docs/architecture.md",
+		"find": "`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/daemon.uc:146`.",
+		"replace": "`packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/runtime/daemon.uc:146`, `check-packages.mjs:324`.",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[bare-name] `check-packages.mjs:324`: this document has not named a path for \"check-packages.mjs\""
+	},
+	{
+		"label": "check-docs - a continuation is checked against the file the document named, not a namesake",
+		"file": "packages/docs/architecture.md",
+		"find": "`openwrt/main/wanbind/events.ts:4-10`, `:4-10`",
+		"replace": "`openwrt/main/wanbind/events.ts:4-10`, `:9999`",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "`:9999`: line 9999 is past the end of openwrt/main/wanbind/events.ts"
+	},
+	{
+		"label": "check-docs - an extensionless init-script citation is examined at all",
+		"file": "packages/docs/runbook.md",
+		"find": "(`bm-agent:43`, `bm-wanbind:41`, `bm-pppoe:35`)",
+		"replace": "(`bm-agent:9999`, `bm-wanbind:41`, `bm-pppoe:35`)",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "`bm-agent:9999`: line 9999 is past the end of packages/bm-agent/files/etc/init.d/bm-agent"
+	},
+	{
+		"label": "check-docs reads packages/docs/contract/, which the generator writes and nothing else opens",
+		"file": "packages/docs/contract/bm-wanbind.md",
+		"find": "ctl/lease_events.uc:134-135 turns that into ok:false",
+		"replace": "ctl/lease_events.uc:999135 turns that into ok:false",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[line-past-eof] `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lease_events.uc:999135`"
+	},
+	{
+		"label": "check-docs sees a citation written without backticks, which rule 4 used to be blind to",
+		"file": "packages/docs/runbook.md",
+		"find": "# (packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc:375-391)",
+		"replace": "# (packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc:999391)",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "guard.uc:999391`: line 999391 is past the end of"
+	},
+	{
+		"label": "check-docs O15 - cite-default only fills a bare continuation in the column it was declared for, not any column of a later table",
+		"file": "packages/docs/architecture.md",
+		"find": "| PPPoE client methods | `:1` |",
+		"replace": "| PPPoE client methods | `:99999` |",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "`:99999`: line 99999 is past the end of openwrt/main/agent/pppoe.ts"
+	},
+	{
+		"label": "check-docs O40 - a registered lineage path that exists in the tree again is refused, not silently trusted",
+		"file": "packages/ci/fixtures/deleted-files.json",
+		"find": "\"path\": \"packages/bm-agent/files/usr/share/bm/guard-timer.sh\",",
+		"replace": "\"path\": \"packages/bm-agent/files/usr/share/ucode/bm/version.uc\",",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[deleted-file-exists] `packages/bm-agent/files/usr/share/ucode/bm/version.uc`: registered as removed"
+	},
+	{
+		"label": "check-docs O40 (--code) - a line past EOF cited from a .uc comment is caught the same as one cited from a document",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/version.uc",
+		"find": "`scripts/check-packages.mjs:324` reads this file at this",
+		"replace": "`scripts/check-packages.mjs:99314` reads this file at this",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "`scripts/check-packages.mjs:99314`: line 99314 is past the end of"
+	},
+	{
+		"label": "check-docs O40 (--code) - a line past the end cited from a .mjs comment is caught (the expect is text the unplanted script already carries: a plant under scripts/ may not author the sentence it is judged by)",
+		"file": "scripts/check-api-coverage.mjs",
+		"find": "`scripts/teeth.mjs:1121` invokes a gate without extra arguments.",
+		"replace": "`scripts/teeth.mjs:991121` invokes a gate without extra arguments.",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "`scripts/teeth.mjs:"
+	},
+	{
+		"label": "check-docs O40 (--code) - a bare basename in a .uc comment the file has not pinned to one path is refused",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "`update.uc:90`",
+		"replace": "`update-gone.uc:90`",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "`update-gone.uc:90`: this document has not named a path for \"update-gone.uc\""
+	},
+	{
+		"label": "check-docs O40 (--code) - a lineage citation past the largest surviving line count of the file it names is refused",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/rules.uc",
+		"find": "`bm/wanbind/service.uc:603` called it by this name",
+		"replace": "`bm/wanbind/service.uc:99603` called it by this name",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[lineage-past-eof] `bm/wanbind/service.uc:99603`: line 99603 is past the end of packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/service.uc as it last existed (7262 lines"
+	},
+	{
+		"label": "check-docs O40 - a registry entry that checks no line numbers at all is refused unless it says why no bound exists",
+		"file": "packages/ci/fixtures/deleted-files.json",
+		"find": "\"unbounded\": \"citations in this tree reach line 242,",
+		"replace": "\"note\": \"citations in this tree reach line 242,",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[registry-lines] `packages/bm-agent/files/usr/share/ucode/bm/requirements.uc`: records no line count and no \"unbounded\" sentence"
+	},
+	{
+		"label": "check-docs reference clones - an existing clone cannot be treated as unchecked; fixture supplies the clone even in clean CI",
+		"file": "scripts/check-docs.mjs",
+		"find": "const outsideCheckout = (p, clone) => (clone ? !existsSync(join(ROOT, clone)) : isExternalPath(p) && !existsSync(p))",
+		"replace": "const outsideCheckout = (p, clone) => (clone ? true : isExternalPath(p) && !existsSync(p))",
+		"probe": "tests/unit/openwrt-docs-gate.test.ts",
+		"expect": "requires a real file and valid line range once the clone is present"
+	},
+	{
+		"label": "check-docs reference clones - an absent declared path retains its basename and continuation context",
+		"file": "scripts/check-docs.mjs",
+		"find": "if (absent.length === 1) return { path: absent[0], external: false }",
+		"replace": "if (absent.length === 1) return { path: join(ROOT, target), external: false, missing: true }",
+		"probe": "tests/unit/openwrt-docs-gate.test.ts",
+		"expect": "retains an explicitly cited absent path for later basename and continuation"
+	},
+	{
+		"label": "check-docs reference clones - an undeclared sibling is not invented when the clone is absent",
+		"file": "scripts/check-docs.mjs",
+		"find": "return declared && clone && !existsSync(join(ROOT, clone))",
+		"replace": "return clone && !existsSync(join(ROOT, clone))",
+		"probe": "tests/unit/openwrt-docs-gate.test.ts",
+		"expect": "does not infer undeclared sibling files in an absent clone"
+	},
+	{
+		"label": "check-docs O112 - a contract note's citation past the end of the file it names, with no backticks around it",
+		"file": "packages/contract/bm.wanbind.json",
+		"find": "model/leases.uc:92-94) or an action outside",
+		"replace": "model/leases.uc:92-9994) or an action outside",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[line-past-eof] `packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/leases.uc:92-9994`: line 9994 is past the end of packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/leases.uc"
+	},
+	{
+		"label": "check-docs O112 - a bare basename in a contract note that this object's citedFiles does not carry and no earlier full path in the file names",
+		"file": "packages/contract/bm.status.json",
+		"find": "packages/bm-ui/files/usr/share/rpcd/ucode/bm_status.uc, independently",
+		"replace": "bm_status.uc:1, independently",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[bare-name] `bm_status.uc:1`: this document has not named a path for \"bm_status.uc\""
+	},
+	{
+		"label": "check-docs O112 - a wrong bare `:NNNN` continuation past EOF in enums.json, the one piece of grammar unbackticked prose alone gets",
+		"file": "packages/contract/enums.json",
+		"find": ":222 bound, :226 held/fallback",
+		"replace": ":222 bound, :99226 held/fallback",
+		"probe": "scripts/check-docs.mjs",
+		"expect": "[line-past-eof] `:99226`: line 99226 is past the end of packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/direct_plan.uc"
+	}
+]

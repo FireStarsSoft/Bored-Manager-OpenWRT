@@ -48,8 +48,24 @@ start_service() {
 	# procd forwards stderr to syslog, which is where every warn() below ends
 	# up - one log, read with logread, like everything else on the router.
 	procd_set_param stderr 1
-	procd_set_param file /etc/config/bm_agent
+	# No `procd_set_param file` here on purpose. `reload_service` below means
+	# `service_triggers`' trigger already routes every `uci commit bm_agent`
+	# to `reload` rather than a restart, so tracking the conffile buys nothing
+	# for that path - and it costs something: a tracked file makes
+	# `default_postinst`'s `start` compare its md5 on every `apk add`, and
+	# `Package/bm-agent/install` ships a fresh copy of `/etc/config/bm_agent`
+	# on every upgrade, so procd restarts the running daemon underneath the
+	# install whenever that copy's md5 moved. The 2.5.0 -> 2.6.0 hop still
+	# carries one such restart - the 2.5.0 instance tracked the file and this
+	# script tracks none, so the two definitions disagree either way - but
+	# every hop after this one sends the same empty list on both sides and
+	# that restart is gone for good. `/etc/config/bm_agent` itself is not
+	# touched by this change.
 	procd_close_instance
+}
+
+reload_service() {
+	ubus -t 10 call bm.agent reload '{}' || restart
 }
 
 service_triggers() {

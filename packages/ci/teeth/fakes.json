@@ -1,0 +1,42 @@
+[
+	{
+		"label": "a fake made to always succeed - ubus's duplicate-name refusal - reds fakes_selftest",
+		"file": "packages/ci/fakes/ubus.uc",
+		"find": "if (exists(objects, name) && !objects[name].removed) {",
+		"replace": "if (false && exists(objects, name) && !objects[name].removed) {",
+		"probe": "packages/ci/probes/fakes_selftest.uc",
+		"expect": "a second publish of one name is refused"
+	},
+	{
+		"label": "fs.rename made unconditional - the refusal whose absence once hid a whole surface - reds fakes_selftest",
+		"file": "packages/ci/fakes/fs.uc",
+		"find": "\tif (!exists(dirs, from))\n\t\treturn null;",
+		"replace": "\tif (false)\n\t\treturn null;",
+		"probe": "packages/ci/probes/fakes_selftest.uc",
+		"expect": "rename of a path nobody seeded is refused"
+	},
+	{
+		"label": "netifd answering {} for an object it does not have reds fakes_selftest",
+		"file": "packages/ci/fakes/netifd.uc",
+		"find": "\t\t\tcalls.other++;\n\t\t\treturn null;",
+		"replace": "\t\t\tcalls.other++;\n\t\t\treturn {};",
+		"probe": "packages/ci/probes/fakes_selftest.uc",
+		"expect": "an unknown netifd object answers null"
+	},
+	{
+		"label": "the lsdir-reverse fault seam quietly not reversing - three sorted assertions back to proving nothing - reds fakes_selftest",
+		"file": "packages/ci/fakes/fs_faults.uc",
+		"find": "\tif (on('lsdir') === null || type(names) != 'array')\n\t\treturn names;",
+		"replace": "\tif (true)\n\t\treturn names;",
+		"probe": "packages/ci/probes/fakes_selftest.uc",
+		"expect": "AND ARMED IT REALLY DOES ANSWER THE REVERSE"
+	},
+	{
+		"label": "the fake's lsdir reading an empty directory as one that would not open - reds fakes_selftest",
+		"file": "packages/ci/fakes/fs.uc",
+		"find": "\tif (isDir(path))\n\t\treturn [];\n\n\tlastError = 'No such file or directory';",
+		"replace": "\tlastError = 'No such file or directory';",
+		"probe": "packages/ci/probes/fakes_selftest.uc",
+		"expect": "and the directory is empty rather than absent - lsdir answers [], not null"
+	}
+]

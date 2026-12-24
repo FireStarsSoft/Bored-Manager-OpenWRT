@@ -1,0 +1,42 @@
+[
+  {
+    "label": "automatic subscription plus a manual join duplicates callbacks",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+    "find": "\t\tlet detached = attempt(() => sub.unsubscribe(object));",
+    "replace": "\t\tlet detached = true;",
+    "probe": "packages/ci/probes/api/ubus_subscribe.uc",
+    "expect": "automatic first notification arrives once"
+  },
+  {
+    "label": "a missing prior registration must still permit a manual subscription",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+    "find": "detached === RAISED || attempt(() => c.error(true)) !== STATUS_NOT_FOUND",
+    "replace": "true",
+    "probe": "packages/ci/probes/api/ubus_subscribe.uc",
+    "expect": "manual subscription succeeds"
+  },
+  {
+    "label": "failed detach cannot accumulate an additional subscription",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+    "find": "\t\tif (detached !== true && (detached === RAISED || attempt(() => c.error(true)) !== STATUS_NOT_FOUND))\n\t\t\treturn false;",
+    "replace": "\t\tif (false) return false;",
+    "probe": "packages/ci/probes/api/ubus_subscribe.uc",
+    "expect": "manual failed detach refuses another subscription status"
+  },
+  {
+    "label": "a join must attach a subscriber after its previous registration is removed",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/ubus.uc",
+    "find": "\t\treturn attempt(() => sub.subscribe(object)) === true;",
+    "replace": "\t\treturn true;",
+    "probe": "packages/ci/probes/api/ubus_subscribe.uc",
+    "expect": "manual first notification arrives once"
+  },
+  {
+    "label": "the scale fake must stop notifications after unsubscribe",
+    "file": "packages/ci/fakes/scale.uc",
+    "find": "\t\t\t\t\tentry.live = false;\n\t\t\t\t\tstatus = STATUS_OK;",
+    "replace": "\t\t\t\t\tentry.live = true;\n\t\t\t\t\tstatus = STATUS_OK;",
+    "probe": "packages/ci/probes/api/ubus_subscribe.uc",
+    "expect": "scale unsubscribe prevents later notifications"
+  }
+]

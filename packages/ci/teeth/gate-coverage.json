@@ -1,0 +1,10 @@
+[
+	{
+		"label": "the census and the tree disagreeing without the gate refusing - a coverage table divided by the wrong surface, printed as a note nobody has to act on (O77) - reds check-api-coverage",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/lib/size.uc",
+		"find": "export function bytes(value) {",
+		"replace": "export function plantedByTeeth() { return 0; };\n\nexport function bytes(value) {",
+		"probe": "scripts/check-api-coverage.mjs",
+		"expect": "bm.lib.size.plantedByTeeth is in the sources, not in the fixture"
+	}
+]

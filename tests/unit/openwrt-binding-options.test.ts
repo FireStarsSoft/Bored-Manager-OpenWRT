@@ -18,13 +18,13 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { WanbindVerdict } from '../../openwrt/main/agent'
-import { fakeWanbind, wan, wanbindClient } from '../helpers/wanbind'
+import { fakeWanbind, poolWan, wan, wanbindClient } from '../helpers/wanbind'
 
 function verdict(over: Partial<WanbindVerdict> = {}): WanbindVerdict {
   return {
     name: 'lan',
     role: 'lan',
-    cidr: '12.10.1.0/24',
+    cidr: '192.0.2.0/24',
     device: 'eth1',
     zone: 'lan',
     zoneMasquerades: false,
@@ -64,7 +64,7 @@ describe('the binding form dropdowns', () => {
             role: 'lan',
             device: 'eth1',
             up: true,
-            evidence: ['it hands out DHCP leases on 12.10.1.0/24']
+            evidence: ['it hands out DHCP leases on 192.0.2.0/24']
           })
         ]
       })
@@ -85,7 +85,7 @@ describe('the binding form dropdowns', () => {
       interfaces: [
         verdict({ name: 'WAN0', role: 'uplink', device: 'eth2', cidr: '192.168.1.0/24', zone: 'wan' }),
         verdict({ name: 'lan', role: 'lan', device: 'eth1' }),
-        verdict({ name: 'LAN_WIRED', role: 'lan', device: 'eth0', cidr: '12.10.10.0/24' })
+        verdict({ name: 'LAN_WIRED', role: 'lan', device: 'eth0', cidr: '198.51.100.0/24' })
       ]
     }))
 
@@ -93,7 +93,114 @@ describe('the binding form dropdowns', () => {
     const lans = await client.manager.options('lan-ifaces')
 
     expect(lans.map((one) => one.value)).toEqual(['lan', 'LAN_WIRED', 'WAN0'])
-    expect(lans[0].label).toContain('12.10.1.0/24')
+    expect(lans[0].label).toContain('192.0.2.0/24')
+    client.dispose()
+  })
+
+  it('tells one session of a pool from the next, and says which are taken', async () => {
+    // Thirty-two sessions of one pool, named by a prefix and a VLAN, differing
+    // in nothing else a picker showed - so the list was thirty-two
+    // indistinguishable lines and the number that decides where the traffic
+    // goes was not among them. Two of them already carry a binding, which the
+    // picker could not say either: `instance` and `holders` were built from
+    // binding instances alone.
+    const sessions = Array.from({ length: 32 }, (_, i) =>
+      poolWan({
+        name: `f0${i + 1}`,
+        device: `eth4m${i + 1}`,
+        l3Device: `pppoe-f0${i + 1}`,
+        table: 10_001 + i,
+        ipv4: { addr: `100.64.1.${3 + i}`, mask: 32 },
+        ...(i === 1
+          ? {
+              bindings: [
+                {
+                  id: 'bmdir_till',
+                  name: 'Till',
+                  label: '198.51.100.10',
+                  enabled: true,
+                  usable: true,
+                  state: 'bound'
+                }
+              ],
+              state: 'bound' as const
+            }
+          : {})
+      })
+    )
+
+    const daemon = fakeWanbind()
+    daemon.on('wans', () => ({
+      ok: true,
+      reason: null,
+      wans: [wan({ name: 'WAN0', table: 9_000 }), ...sessions],
+      carriers: []
+    }))
+
+    const client = wanbindClient({ daemon })
+    const ports = await client.manager.options('wan-ports')
+
+    const labels = new Map(ports.map((one) => [one.value, one.label]))
+    expect(labels.get('f01')).toContain('table 10001')
+    expect(labels.get('f01')).toContain('pool f0')
+    expect(labels.get('f02')).toContain('table 10002')
+    // Every line names its own table, which is the whole complaint: thirty-two
+    // sessions that differed in nothing a picker showed.
+    //
+    // Not the size of the label set - that assertion cannot fail. The name
+    // leads the label and the names differ, so the set was already thirty-three
+    // strings before this release and would still be thirty-three with the
+    // table and the pool taken back out.
+    for (const [i, session] of sessions.entries()) {
+      expect(labels.get(session.name)).toContain(`table ${10_001 + i}`)
+    }
+
+    // The one already carrying a binding says so, and sinks below the free
+    // sessions - not hidden, because two addresses may share a line on purpose.
+    expect(labels.get('f02')).toContain('carries Till')
+    expect(labels.get('f02')).toContain('(bound)')
+    const order = ports.map((one) => one.value)
+    expect(order.indexOf('f02')).toBeGreaterThan(order.indexOf('f03'))
+
+    client.dispose()
+  })
+
+  it('offers a one-to-one binding the same LANs, and letting the router decide first', async () => {
+    // The empty option is the answer almost everybody wants and the one the
+    // daemon acts on: no `lan` means the router places the address on whichever
+    // of its own LANs carries the subnet. It is first because a select opens on
+    // its first option, and its label carries the explanation because the page
+    // spec refuses `help` on a field.
+    const daemon = fakeWanbind()
+    daemon.on('layout', () => ({
+      ok: true,
+      stated: true,
+      interfaces: [
+        verdict({ name: 'lan', role: 'lan', device: 'eth1' }),
+        verdict({ name: 'LAN_WIRED', role: 'lan', device: 'eth0', cidr: '198.51.100.0/24' })
+      ]
+    }))
+
+    const client = wanbindClient({ daemon })
+    const lans = await client.manager.options('binding-lans')
+
+    expect(lans.map((one) => one.value)).toEqual(['', 'lan', 'LAN_WIRED'])
+    expect(lans[0].label).toBe('Let the router work it out')
+    client.dispose()
+  })
+
+  it('still offers it on a router that would not answer about its interfaces', async () => {
+    // An empty dropdown with no option at all is a form somebody cannot submit.
+    // Leaving the LAN to the router is always available, because the router is
+    // the thing that decides it.
+    const daemon = fakeWanbind()
+    daemon.on('layout', () => ({ ok: false, reason: 'no', interfaces: [], stated: false }))
+
+    const client = wanbindClient({ daemon })
+    const lans = await client.manager.options('binding-lans')
+
+    expect(lans).toHaveLength(1)
+    expect(lans[0].value).toBe('')
     client.dispose()
   })
 

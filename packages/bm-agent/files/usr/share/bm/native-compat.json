@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "knownBadRtnlHashes": [
+    "df79296c7e3c7adcade77c7cc3c9bec0e0cb919ff0b13f07d0746de1ce6a8a1b",
+    "93945cade393133748d3753d6ef75f96a9d3307fda8d0b869606f84c7805e8bc",
+    "780971a8c67f1d8780bd9c983076a84402a0c3e99070910b479fe3ef26275d26",
+    "054cae99d50705d5b5a06287f93b2ca2fa1427336d10f6a53bf7e1a628c470e0"
+  ],
+  "knownBadRtnlVersions": [
+    "2026.01.16~85922056-r1",
+    "2026.01.16~85922056-r2",
+    "2026.07.09~b885dd0f-r3",
+    "2026.07.09~b885dd0f-r5"
+  ],
+  "profiles": [
+    {
+      "id": "openwrt-25.12.5-x86-64-rule-ifnames",
+      "firmware": {
+        "version": "25.12.5",
+        "revision": "r33051-f5dae5ece4",
+        "target": "x86/64",
+        "architecture": "x86_64"
+      },
+      "abi": 1,
+      "rtnlVersion": "2026.01.16~85922056-r91",
+      "files": {
+        "/usr/bin/ucode": "3342c26d12d19f80de99c475a6a4f9eb268ff185f6b6de9a285b731ebb506fbd",
+        "/usr/lib/libucode.so.20230711": "42123e6c85a27976f09a6e7d15a662dbc856157b102f55d543fc03fffdf77c3b",
+        "/usr/lib/ucode/rtnl.so": "8e9917f1897c7acdd3c63687d5825b2aee2f4e11b81b169cdcf16665e94e46ab",
+        "/usr/lib/libnl-tiny.so.1": "26b7cf0693c0f68770d8df814a0a8fc1bf54a7c84280f05072af53d20030485b",
+        "/lib/libubox.so.20260213": "27362f680de2e8c6486f981c173a344c4e8433cc7afab3110581a9d4d3cf45ae",
+        "/usr/lib/libjson-c.so.5.4.0": "a777a7368e30c3a62297cfbba5912055168c4554b47610026292ddd87c08be90",
+        "/lib/libgcc_s.so.1": "ccb765bb595832f7ace16d3c7c45875e5bb60ed94aeda458e275c3fcafe5facc",
+        "/lib/libc.so": "2edc9c0799ce7c84f6df04ea4c4eaa149fab7d107f3333d6c4ba4528e95c1787"
+      },
+      "nativeSha256": "6ffaaf08a63607345dc6d7229eaed33270fc85dcddda7cdd043dac118f0c80a3",
+      "autoQualified": false
+    }
+  ]
+}

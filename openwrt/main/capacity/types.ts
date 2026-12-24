@@ -12,6 +12,7 @@
  * this page must never say by accident.
  */
 import type { ValueBadge } from '@shared/module-ui'
+import type { nativeView } from './native'
 
 /**
  * Where the report stands.
@@ -80,6 +81,17 @@ export interface CapacitySnapshot {
   /** The agent release this router has, for the sentence that names the update. */
   agentRelease: string
 
+  native: ReturnType<typeof nativeView>
+  support: {
+    state: string
+    reason: string
+    attention: boolean
+    wanConfigured: number | null
+    wanActive: number | null
+    lanConfigured: number | null
+    lanActive: number | null
+  }
+
   summary: {
     stability: string
     reason: string
@@ -104,9 +116,10 @@ export interface CapacitySnapshot {
     flashTotal: number | null
     flashFree: number | null
     nicCount: number | null
-    load1: number
-    load5: number
-    load15: number
+    /** Null when the router could not read /proc/loadavg - never a 0 standing in for that. */
+    load1: number | null
+    load5: number | null
+    load15: number | null
   }
 
   software: {
@@ -132,9 +145,9 @@ export interface CapacitySnapshot {
     instances: number
     pools: number
     clients: number
-    sessionsUp: number
-    bound: number
-    leases: number
+    sessionsUp: number | null
+    bound: number | null
+    leases: number | null
     wanbind: string
     pppoe: string
   }

@@ -1,0 +1,58 @@
+[
+	{
+		"label": "config_show stops refusing a missing snapshot - the ternary that answers `{ok:false, reason:...}` when meta() found nothing is dropped, so a caller asking for an id that was never taken gets the raw null back - reds view/agent_ubus",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/ubus.uc",
+		"find": "format: (answer, argv) => answer ? answer : { ok: false, reason: 'no snapshot called ' + argv[0] }",
+		"replace": "format: (answer, argv) => answer",
+		"probe": "packages/ci/probes/view/agent_ubus.uc",
+		"expect": "config_show refuses one that is not there"
+	},
+	{
+		"label": "config_export answers ok:true for a snapshot that was never exported - the false the missing branch was supposed to carry flips, so a caller downloading a bundle that does not exist is told it worked - reds view/agent_ubus",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/ubus.uc",
+		"find": ": { ok: false, reason: 'no snapshot called ' + argv[0] + ', or nothing in it could be read' }",
+		"replace": ": { ok: true, reason: 'no snapshot called ' + argv[0] + ', or nothing in it could be read' }",
+		"probe": "packages/ci/probes/view/agent_ubus.uc",
+		"expect": "and refuses one that is not there"
+	},
+	{
+		"label": "update_status stops keeping the 2.5.0 placeholder for a router with no record at all - `at`/`from`/`to`/`packages` come back as whatever the new shape's empty defaults are instead of RELEASE and an empty list, which a 2.5.0 surface has never seen and cannot render - reds view/agent_ubus",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/ubus.uc",
+		"find": "\t\t\t? { ...answer, at: 0, from: RELEASE, to: RELEASE, packages: [] }\n\t\t\t: answer",
+		"replace": "\t\t\t? answer\n\t\t\t: answer",
+		"probe": "packages/ci/probes/view/agent_ubus.uc",
+		"expect": "update_status with no record ever written keeps the 2.5.0 placeholder"
+	},
+	{
+		"label": "config_list's reply key is renamed from `snapshots` to `snapshotList` - every 2.5.0 caller reading `.snapshots` off the list verb finds nothing there any more - reds view/agent_ubus",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/ubus.uc",
+		"find": "config_list: { decode: (a) => [], format: (answer) => ({ snapshots: answer }) },",
+		"replace": "config_list: { decode: (a) => [], format: (answer) => ({ snapshotList: answer }) },",
+		"probe": "packages/ci/probes/view/agent_ubus.uc",
+		"expect": "config_list answers the snapshot this fixture planted"
+	},
+	{
+		"label": "verbs() stops sorting its answer - a probe (or a future caller) comparing it against the contract's own method list by string now sees the same set in a different order and calls it a mismatch - reds view/agent_ubus",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/ubus.uc",
+		"find": "export function verbs() {\n\treturn sort(keys(VERBS));\n};",
+		"replace": "export function verbs() {\n\treturn keys(VERBS);\n};",
+		"probe": "packages/ci/probes/view/agent_ubus.uc",
+		"expect": "verbs() carries every method the generated contract does, and no more"
+	},
+	{
+		"label": "contract's refusal drops the `object` key - a caller told \"this router carries no contract for ...\" can no longer read back which name it asked for without re-parsing its own request - reds view/agent_ubus",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/ubus.uc",
+		"find": "? { ok: false, reason: 'this router carries no contract for ' + argv[0], object: argv[0] }",
+		"replace": "? { ok: false, reason: 'this router carries no contract for ' + argv[0] }",
+		"probe": "packages/ci/probes/view/agent_ubus.uc",
+		"expect": "carrying the object back"
+	},
+	{
+		"label": "handlerFor stops reading the caller's actual arguments and always decodes against `{}` - every method that takes an argument answers as though none was ever sent - reds view/agent_ubus",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/view/ubus.uc",
+		"find": "let a = (type(given) == 'object') ? given : {};",
+		"replace": "let a = {};",
+		"probe": "packages/ci/probes/view/agent_ubus.uc",
+		"expect": "config_show reads it"
+	}
+]

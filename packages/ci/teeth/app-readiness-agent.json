@@ -1,0 +1,66 @@
+[
+	{
+		"label": "the facts guard dropped from the projection - a 2.6.0 agent from before this road answers rows with no facts, and the module reads a router that told it nothing instead of falling back to the bootstrap verdict - reds openwrt-readiness",
+		"file": "openwrt/main/probe/readiness.ts",
+		"find": "  if (!facts || !rows || !shapes || !reply.state) return null",
+		"replace": "  if (!rows || !shapes || !reply.state) return null",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "a readiness reply without facts falls back to the bootstrap verdict with the reason"
+	},
+	{
+		"label": "a service the router never read reported as running - `pidof` not answering is not the same as a daemon being up, and nothing downstream can tell the two apart afterwards - reds openwrt-readiness",
+		"file": "openwrt/main/probe/readiness.ts",
+		"find": "  return value === 'running' || value === 'stopped' ? value : 'unknown'",
+		"replace": "  return value === 'stopped' ? value : 'running'",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "reads the raw facts the verdict was taken off, so nothing asks twice"
+	},
+	{
+		"label": "no row marked required any more - the two roads hand a surface two different shapes for the same router - reds openwrt-readiness",
+		"file": "openwrt/main/probe/readiness.ts",
+		"find": "const REQUIRED_ROWS = new Set(['openwrt', 'ubus', 'uci', 'ip', 'netifd', 'pkgmgr'])",
+		"replace": "const REQUIRED_ROWS = new Set<string>([])",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "draws the checklist from the rows the router decided"
+	},
+	{
+		"label": "the install group dropped off every row - a failing row that a package would fix offers nothing to fix it with - reds openwrt-readiness",
+		"file": "openwrt/main/probe/readiness.ts",
+		"find": "    install: row.group ? groupKey(row.group) : null",
+		"replace": "    install: null",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "draws the checklist from the rows the router decided"
+	},
+	{
+		"label": "the router's own sentence dropped - a blocked router reports no reason at all - reds openwrt-readiness",
+		"file": "openwrt/main/probe/readiness.ts",
+		"find": "  const problem = reply.problem ? reply.problem : null",
+		"replace": "  const problem = null",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "reports blocked with the router's own sentence, and is not ready"
+	},
+	{
+		"label": "the published method list stops gating the call - the module sends `readiness` to an agent that does not serve it and reads the refusal as the router having nothing to say - reds openwrt-readiness",
+		"file": "openwrt/main/probe/road.ts",
+		"find": "  if (!boot.methods.includes('readiness')) {",
+		"replace": "  if (false) {",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "falls back to the bootstrap verdict when the agent does not publish the method"
+	},
+	{
+		"label": "the opening round trip's terminator ignored - a half-carried answer is read as a whole one, which is how a healthy router gets reported as a broken one - reds openwrt-readiness",
+		"file": "openwrt/main/probe/bootstrap.ts",
+		"find": "    probed: sections.has('DONE'),",
+		"replace": "    probed: true,",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "does not read a half-carried answer as a router that answered"
+	},
+	{
+		"label": "the agent's published method list thrown away - every 2.6.0 router falls back to the version floor, and the one gate that reads what a build actually serves is gone - reds openwrt-readiness",
+		"file": "openwrt/main/probe/bootstrap.ts",
+		"find": "    return Array.isArray(methods) ? methods.filter((one): one is string => typeof one === 'string') : []",
+		"replace": "    return []",
+		"probe": "tests/unit/openwrt-readiness.test.ts",
+		"expect": "reads the four answers and the method list the agent published"
+	}
+]

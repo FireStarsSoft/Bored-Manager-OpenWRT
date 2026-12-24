@@ -2,11 +2,15 @@
  * The gates an install has to pass, the report the user reads before confirming
  * it, and the token that ties the two together.
  *
- * Nothing here talks to a shell except the preflight read, and nothing here
- * changes anything on the router - not even a package index refresh, which is
- * slow and is a change in its own right. The three checkboxes select *which*
- * frozen group runs, never *what* runs: the only thing that leaves this file is
- * a list of allowlisted names sealed into the token.
+ * Nothing here talks to the router at all, and nothing here changes anything on
+ * it - not even a package index refresh, which is slow and is a change in its
+ * own right. The three checkboxes select *which* frozen group runs, never
+ * *what* runs: the only thing that leaves this file is a list of allowlisted
+ * names sealed into the token. Free space used to be its own SSH read taken
+ * here, at check time; it is now the same reading the readiness probe already
+ * took, off whichever road answered it - ubus when the router can, a shell
+ * `df` when it cannot - so a check that changes nothing stays a check that asks
+ * nothing.
  */
 import {
   failedCheck,
@@ -16,7 +20,6 @@ import {
 } from '@shared/check'
 import { PACKAGE_GROUPS } from '../packages'
 import { APK_REQUIRED, SPACE_BAD_KB, SPACE_WARN_KB } from '../probe'
-import { preflight, updateCommand } from './install'
 import { asRecord, type FrozenSetupPlan, type SetupRuntime } from './runtime'
 
 /**
@@ -75,6 +78,17 @@ export async function checkSetup(
         : `This login is uid ${caps.uid}. Connect as root to install packages from here.`
     )
   }
+  if (!caps.agent.usable) {
+    // Everything below this line ends at `bm.agent install_package` now, so a
+    // router with no agent to answer it cannot run any of it. There is nothing
+    // to fall back to: the shell install this page used to run went at T83,
+    // and the router packages themselves come in through Router packages,
+    // which needs no agent.
+    return failedCheck(
+      'Installing packages needs the router packages',
+      'Install them first from Router packages, in Module settings - the agent is what runs the install now.'
+    )
+  }
 
   const values = asRecord(raw)
   const repair = selected(values, REPAIR_KEY)
@@ -95,28 +109,28 @@ export async function checkSetup(
   const packages = wanted.flatMap((group) => [...group.packages])
 
   const findings: ModuleCheckFinding[] = []
-  const reading = await preflight(runtime)
-  if (reading.freeKb >= 0 && reading.freeKb < SPACE_BAD_KB) {
+  // The readiness road's own reading, not a second one taken here: `-1`/negative
+  // means the router has not answered it yet, the same "not known" `preflight`
+  // used to report when the SSH read failed outright.
+  const freeKb = caps.overlayFreeKb
+  if (freeKb >= 0 && freeKb < SPACE_BAD_KB) {
     findings.push({
       level: 'error',
-      label: `Only ${reading.freeKb} KB free on the overlay`,
+      label: `Only ${freeKb} KB free on the overlay`,
       detail: 'Free some space on the router before installing anything.'
     })
-  } else if (reading.freeKb >= 0 && reading.freeKb < SPACE_WARN_KB) {
+  } else if (freeKb >= 0 && freeKb < SPACE_WARN_KB) {
     findings.push({
       level: 'warning',
-      label: `${Math.round(reading.freeKb / 1024)} MB free on the overlay`,
+      label: `${Math.round(freeKb / 1024)} MB free on the overlay`,
       detail: 'Enough for these packages, but the router has little room left.'
     })
   }
-  if (!reading.hasDefaultRoute) {
-    findings.push({
-      level: 'warning',
-      label: 'The router has no default route right now',
-      detail:
-        'Refreshing the package index downloads from the internet; without an uplink the first step will fail.'
-    })
-  }
+  // The "no default route" warning that used to live here is gone with the SSH
+  // preflight it was read from: no ubus call answers it, and an unreachable
+  // feed is no longer silent - the first package's index refresh reports it as
+  // a warning on the job (`setup/install.ts`), which is the road this check
+  // cannot take without changing anything.
   if (/snapshot/i.test(caps.release) && packages.some((name) => name.startsWith('kmod-'))) {
     findings.push({
       level: 'warning',
@@ -144,8 +158,7 @@ export async function checkSetup(
 
   findings.push({
     level: 'info',
-    label: 'Refresh the apk package index first',
-    detail: updateCommand()
+    label: 'The router refreshes its package index first'
   })
   for (const group of wanted) {
     const already = caps[group.capability]

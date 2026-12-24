@@ -1,0 +1,26 @@
+[
+	{
+		"label": "a duplicate name accepted - two entries for one archive recorded as two kept - reds agent/ctl_stash",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc",
+		"find": "\t\tfor (let seen in wanted) {\n\t\t\tif (seen.name == entry.name) {",
+		"replace": "\t\tfor (let seen in wanted) {\n\t\t\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_stash.uc",
+		"expect": "one name twice refuses the whole set"
+	},
+	{
+		"label": "the rotation reported as done when rename refused - the copy loop running over the set this router ran - reds agent/ctl_stash",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc",
+		"find": "\t\tlet moved = rename(dirs.current, dirs.previous);",
+		"replace": "\t\tlet moved = ok({ from: dirs.current, to: dirs.previous, type: 'directory' });",
+		"probe": "packages/ci/probes/agent/ctl_stash.uc",
+		"expect": "a rotation the disk will not make refuses instead of carrying on into the copy"
+	},
+	{
+		"label": "the archive-name allowlist dropped - a name outside SAFE_FILE reaching the store - reds agent/ctl_stash",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc",
+		"find": "\t\tif (!match(entry.name, SAFE_FILE)) {",
+		"replace": "\t\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_stash.uc",
+		"expect": "a name that climbs out of the store with .. refuses the whole set"
+	}
+]

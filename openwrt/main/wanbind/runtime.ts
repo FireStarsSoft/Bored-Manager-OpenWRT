@@ -78,6 +78,7 @@ export function createBindingRuntime(
     store,
     handover: NOTHING_HANDED_OVER,
     directRows: null,
+    eventsSeen: new Map(),
     instanceSession: createCheckSession(),
     bindSession: createCheckSession(),
     settingsSession: createCheckSession(),
@@ -111,6 +112,9 @@ export function resetRuntime(runtime: BindingRuntime): void {
   runtime.latestBinding = emptyBindingSnapshot()
   runtime.latestDirect = emptyDirectSnapshot()
   runtime.directRows = null
+  // A different router has a different ring, and a ring this module has never
+  // read is one it must learn the end of before it records anything.
+  runtime.eventsSeen.clear()
   // A different router has different records to hand over, and this one's
   // verdict says nothing about it.
   runtime.handover = NOTHING_HANDED_OVER
@@ -138,6 +142,7 @@ const NO_AGENT: AgentCapability = {
   dataSchema: null,
   provides: [],
   features: [],
+  methods: [],
   guard: null,
   usable: false,
   problem: 'There is no Bored Manager agent on this router.',
@@ -162,7 +167,14 @@ function capability(runtime: BindingRuntime): AgentCapability {
 export function agentDeps(runtime: BindingRuntime): AgentDeps {
   return {
     ctx: runtime.ctx,
-    capability: () => capability(runtime)
+    capability: () => capability(runtime),
+    // Read the same way, and for the same kind of reason: a job arms the
+    // router's guard, runs several writes under it and confirms at the end, so
+    // the answer is different at three points in one object's life. `''`
+    // everywhere else, which is every write this folder makes outside a job -
+    // there the daemon's own policy decides and `client.ts` confirms what it
+    // armed.
+    guard: () => runtime.jobs.guard?.() ?? ''
   }
 }
 

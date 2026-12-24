@@ -1,0 +1,58 @@
+[
+  {
+    "label": "cold agent audits NOT_FOUND before its first subscription and invents a complete empty router",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+    "find": "\telse {\n\t\tdetached = true;\n\t\tcomplete = false;",
+    "replace": "\telse {\n\t\tdetached = false;\n\t\tcomplete = false;",
+    "probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+    "expect": "COLD AGENT REMAINS UNREAD UNTIL NETIFD RETURNS"
+  },
+  {
+    "label": "cold PPP audits NOT_FOUND before its first subscription and invents a complete empty router",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "\telse {\n\t\tstate.detached = true;\n\t\tsetComplete(false);",
+    "replace": "\telse {\n\t\tstate.detached = false;\n\t\tsetComplete(false);",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "COLD PPP REMAINS UNREAD UNTIL NETIFD RETURNS"
+  },
+  {
+    "label": "cold WAN store audits NOT_FOUND before its first subscription and invents a complete empty router",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+    "find": "\telse {\n\t\tstate.detached = true;\n\t\tsetComplete(false);",
+    "replace": "\telse {\n\t\tstate.detached = false;\n\t\tsetComplete(false);",
+    "probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+    "expect": "COLD WAN STORE REMAINS UNREAD UNTIL NETIFD RETURNS"
+  },
+  {
+    "label": "an aggregate subscription is mistaken for a fully registered netifd",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+    "find": "available = (bus !== null && bus.has('network') === true);",
+    "replace": "available = true;",
+    "probe": "packages/ci/probes/api/netifd.uc",
+    "expect": "PARTIAL NETIFD PUBLICATION CANNOT COMPLETE AN AUDIT"
+  },
+  {
+    "label": "agent ignores partial netifd registration and keeps read true",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/iface_store.uc",
+    "find": "if (answer.available === false) {",
+    "replace": "if (false) {",
+    "probe": "packages/ci/probes/agent/ctl_iface_store.uc",
+    "expect": "PARTIAL NETIFD MAKES THE AGENT UNREAD"
+  },
+  {
+    "label": "PPP ignores partial netifd registration and keeps read true",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "if (answer.available === false) {",
+    "replace": "if (false) {",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "PARTIAL NETIFD MAKES PPP UNREAD"
+  },
+  {
+    "label": "WAN store ignores partial netifd registration and keeps read true",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+    "find": "if (answer.available === false) {",
+    "replace": "if (false) {",
+    "probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+    "expect": "PARTIAL NETIFD MAKES THE WAN STORE UNREAD"
+  }
+]

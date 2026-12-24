@@ -1,0 +1,34 @@
+[
+  {
+    "label": "prepared subnet includes the next network",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc",
+    "find": "return value >= low && value < high;",
+    "replace": "return value >= low && value <= high;",
+    "probe": "packages/ci/probes/wanbind/subnet_reader.uc",
+    "expect": "prepared subnet excludes the next network"
+  },
+  {
+    "label": "prepared subnet accepts a noncanonical network",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc",
+    "find": "if (!parts || network(parts[1], int(parts[2])) !== cidr)",
+    "replace": "if (!parts)",
+    "probe": "packages/ci/probes/wanbind/subnet_reader.uc",
+    "expect": "prepared subnet refuses noncanonical CIDRs"
+  },
+  {
+    "label": "prepared subnet trims a raw client address",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc",
+    "find": "let octets = match(ip,",
+    "replace": "let octets = match(trim(ip),",
+    "probe": "packages/ci/probes/wanbind/subnet_reader.uc",
+    "expect": "prepared subnet does not trim client addresses"
+  },
+  {
+    "label": "prepared subnet truncates addresses to signed 32 bits",
+    "file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans_net.uc",
+    "find": "return value >= low && value < high;",
+    "replace": "return (value > 2147483647 ? value - 4294967296 : value) >= low && value < high;",
+    "probe": "packages/ci/probes/wanbind/subnet_reader.uc",
+    "expect": "prepared subnet preserves high-bit addresses"
+  }
+]

@@ -1,0 +1,66 @@
+[
+	{
+		"label": "the take walking an array a caller can push into - one push and the router stops snapshotting - reds agent/ctl_snapshot",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/snapshot.uc",
+		"find": "\tfor (let name in shape.packages()) {",
+		"replace": "\tfor (let name in shape.PACKAGES) {",
+		"probe": "packages/ci/probes/agent/ctl_snapshot.uc",
+		"expect": "AND THE ROUTER CAN STILL TAKE A SNAPSHOT - one push used to stop every one of them"
+	},
+	{
+		"label": "the model's package list handed out as itself again - known() grows with the export - reds agent/ctl_snapshot",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\treturn knownPackage(name);",
+		"replace": "\treturn (name in PACKAGES);",
+		"probe": "packages/ci/probes/agent/ctl_snapshot.uc",
+		"expect": "nor into the model export - `known()` reads a private list neither of them is"
+	},
+	{
+		"label": "the prune plan given a total of zero - the size budget stops evicting anything - reds agent/ctl_snapshot",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/snapshot.uc",
+		"find": "\tlet plan = shape.prunePlan(list(), sizeOf(DIR, SIZE_DEPTH));",
+		"replace": "\tlet plan = shape.prunePlan(list(), 0);",
+		"probe": "packages/ci/probes/agent/ctl_snapshot.uc",
+		"expect": "AND THE BUDGET SPENT THE OLDEST - which only happens if the WHOLE directory was measured and handed to the plan"
+	},
+	{
+		"label": "a refused uci export skipped instead of failing the take - a snapshot missing a package it claims - reds agent/ctl_snapshot",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/snapshot.uc",
+		"find": "\t\tif (isRefusal(text)) {",
+		"replace": "\t\tif (false) {",
+		"probe": "packages/ci/probes/agent/ctl_snapshot.uc",
+		"expect": "AND THE REASON uci_text GAVE FOR IT - too-large, the one that would have been skipped"
+	},
+	{
+		"label": "validId dropped from the line that joins an id onto a path - ../state reaching a reader - reds agent/ctl_snapshot",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/snapshot.uc",
+		"find": "function pathOf(id) {",
+		"replace": "function pathOf(id) {\n\tif (type(id) == 'string' && index(id, '/') >= 0)\n\t\treturn DIR + '/' + id;\n",
+		"probe": "packages/ci/probes/agent/ctl_snapshot.uc",
+		"expect": "an id with a slash in it reads nothing"
+	},
+	{
+		"label": "a digit-string at or size read as 0 again - the row prunes first and frees nothing (O72) - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\tif (type(value) == 'string' && match(value, /^[0-9]{1,18}$/))\n\t\treturn int(value);",
+		"replace": "\tif (false)\n\t\treturn int(value);",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "a digit-string at sorts as the number it is, newest first"
+	},
+	{
+		"label": "the id losing its attempt number - two takes in one second are one directory again (O79) - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\treturn (nth == 1) ? base : (base + '-' + nth);",
+		"replace": "\treturn base;",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "and the second is the same name with the attempt on the end - the FORMAT does not move, so sortForList still reads the epoch and isGuard still matches"
+	},
+	{
+		"label": "take() no longer checking whether the name is free - the second snapshot of a second writes over the first (O79) - reds agent/ctl_snapshot",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/snapshot.uc",
+		"find": "\t\t\tif (candidate === null || exists(DIR + '/' + candidate))",
+		"replace": "\t\t\tif (candidate === null)",
+		"probe": "packages/ci/probes/agent/ctl_snapshot.uc",
+		"expect": "AND DOES NOT REUSE THE OCCUPIED NAME"
+	}
+]

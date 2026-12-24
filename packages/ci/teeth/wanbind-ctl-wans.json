@@ -1,0 +1,122 @@
+[
+	{
+		"label": "the two normalised shapes left apart - `api/netifd` spells a WAN with no routing table `table: 0` and this package's own reader spelled it `null`, so the moment the facts store was filled through the api a tableless WAN read `available` and was handed to a client whose rule then pointed at a table the kernel has never heard of - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tlet n = number(wan.table);\n\n\treturn (n > 0) ? n : null;",
+		"replace": "\treturn (wan.table === null) ? null : wan.table;",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "a WAN with none answers null, not zero"
+	},
+	{
+		"label": "the error code read raw - `api/netifd` answers `errorCode: null` where this package's reader answered '', and `length(null)` is falsy, so a WAN netifd has recorded an error on silently stops reading 'error' and nobody is ever moved off a line that is down - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\treturn (type(wan) == 'object') ? text(wan.errorCode) : '';",
+		"replace": "\treturn (type(wan) == 'object') ? wan.errorCode : '';",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "a WAN with no error answers the empty string, not null"
+	},
+	{
+		"label": "the facts store filtered by what this package names - every notify is ingested [P6] precisely so that a store cannot be complete while knowing nothing about the LAN an instance is on; filtered, the router it describes is the subset somebody happened to bind - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\tstate.counts.notifies++;\n\n\tlet name = event.iface.name;",
+		"replace": "\tstate.counts.notifies++;\n\n\tif (substr(text(event.iface.name), 0, 1) != 'p')\n\t\treturn false;\n\n\tlet name = event.iface.name;",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "a notify about an interface nothing here names is folded in"
+	},
+	{
+		"label": "the status read-back not folded - `network reload` after an `ip4table` write emits no notify at all [N2], so the read this door makes is the only way the new table ever reaches the facts; thrown away, every question after the write answers off the row from before it - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\tif (answer.ok === true && type(answer.iface) == 'object') {\n\t\tmodel.fold(state.store, answer.iface);",
+		"replace": "\tif (answer.ok === true && type(answer.iface) == 'object') {",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "which is in the store, not only in the reply"
+	},
+	{
+		"label": "losing netifd leaves the store reading as evidence - the aggregate object going away is a netifd restart, and a store that went on saying `read:true` would let a pass decide from rows taken off a process that no longer exists - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\tstate.sweepSeen = 0;\n\n\tmodel.setList(state.store, state.store.list, null);\n\tsetComplete(false);\n\tcarryProgress();",
+		"replace": "\tstate.sweepSeen = 0;\n\n\tmodel.setList(state.store, state.store.list, null);\n\tcarryProgress();",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "the object going away drops the evidence"
+	},
+	{
+		"label": "losing netifd empties the store - the rows are the last thing netifd said and are still the best answer available; dropped, every surface goes blank the instant ubusd restarts and every binding reads as pointing at an interface that is gone - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\tmodel.setList(state.store, state.store.list, null);\n\tsetComplete(false);",
+		"replace": "\tmodel.setList(state.store, [], null);\n\tsetComplete(false);",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "while the rows are kept - a failed read never empties the store"
+	},
+	{
+		"label": "a dump that answered nothing leaves the store reading as evidence - netifd silent is the one failure this daemon cannot work around, and a store that kept saying `read:true` would let every pass go on deciding from a router nothing has confirmed for minutes - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\tnoteBlind('dump', now);\n\tarmAuditor();\n\tsetComplete(false);\n\tcarryProgress();",
+		"replace": "\tnoteBlind('dump', now);\n\tarmAuditor();\n\tcarryProgress();",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "the store stops being evidence"
+	},
+	{
+		"label": "the store made complete on every audit tick rather than on the sweep that finishes - fifty names a tick means five thousand interfaces are a hundred seconds, and a store that turned complete on the first tick would let a router coming up cold seat every client off the fifty WANs that happened to be read first - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\tif (swept > state.sweepSeen) {\n\t\tstate.sweepSeen = swept;",
+		"replace": "\tif (true) {\n\t\tstate.sweepSeen = swept;",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "the sweep completes on the tick that reaches the last name"
+	},
+	{
+		"label": "the audit name list taken from the store alone - above the dump ceiling the dump is refused, so a name this process has never seen can only arrive from a notify, and an auditor built from the store would sweep a list that can never learn one - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\tlet snap = uciApi.snapshot('network');\n\n\tif (snap.read === true) {",
+		"replace": "\tlet snap = { read: false };\n\n\tif (snap.read === true) {",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "the audit sweeps every name /etc/config/network carries"
+	},
+	{
+		"label": "a blind dump answered with the rows the store is holding - `null` is this door's only channel for \"netifd could not be asked, so change nothing\", and answering the last good list instead tells a reconciler the router looks like this when nothing has confirmed that it still does - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\tnoteBlind('dump', now);\n\n\treturn null;\n};",
+		"replace": "\tnoteBlind('dump', now);\n\n\treturn length(state.store.list) ? { list: state.store.list, read: false, auditing: state.store.auditing } : null;\n};",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "and `dumpNow` answers null rather than the rows it is holding"
+	},
+	{
+		"label": "a fill merged into the store instead of replacing it - a complete store promises it IS the router, and a fill that merged would keep an interface netifd has stopped naming for the life of the process - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\t\tmodel.setList(state.store, answer.ifaces, 'dump');\n\t\tnoteAnswered(now);\n\t\tarmAuditor();",
+		"replace": "\t\tfor (let one in answer.ifaces)\n\t\t\tmodel.foldInto(state.store.list, one);\n\t\tmodel.setList(state.store, state.store.list, 'dump');\n\n\t\tnoteAnswered(now);\n\t\tarmAuditor();",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "a fill replaces the list rather than merging into it"
+	},
+	{
+		"label": "the facts store ignored where a WAN becomes a seat - an incomplete store cannot tell an interface that is MISSING from one that has not been LOOKED AT yet, so a pass at boot would move every client on the router onto whichever lines happened to be read first [F16] - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/wans.uc",
+		"find": "\tif (type(facts) == 'object' && facts.complete !== true)\n\t\treturn false;",
+		"replace": "\tif (false)\n\t\treturn false;",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "no WAN is usable off a store that has not been read whole"
+	},
+	{
+		"label": "the binding pass run over a half-read store - `model/direct_plan` reads \"netifd names no such interface\" as `stranded`, so on the first pass after a restart of a router above the dump ceiling every binding on it would be taken off the port a person chose, one by one, with the rows reporting it and nothing saying why - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/direct.uc",
+		"find": "\tif (facts.complete !== true) {\n\t\t// `ctl/pass.whyNotRead`'s two sentences",
+		"replace": "\tif (false) {\n\t\t// `ctl/pass.whyNotRead`'s two sentences",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "a binding pass over a half-read store changes nothing"
+	},
+	{
+		"label": "readNow() calls the audit's part-read list the whole router - a picker above the dump ceiling passes a part of the router off as all of it (T79) - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\t\treturn { list: state.store.list, read: whole, auditing: whole ? null : state.store.auditing };\n",
+		"replace": "\t\treturn { list: state.store.list, read: true, auditing: whole ? null : state.store.auditing };\n",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "a reading of a half-swept store above the ceiling is not the whole router"
+	},
+	{
+		"label": "readNow() drops the audit's progress - a page can say the list is short but never how far the router has got (T79) - reds wanbind/ctl_wans",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\t\treturn { list: state.store.list, read: whole, auditing: whole ? null : state.store.auditing };\n",
+		"replace": "\t\treturn { list: state.store.list, read: whole, auditing: null };\n",
+		"probe": "packages/ci/probes/wanbind/ctl_wans.uc",
+		"expect": "and says how far the sweep has got"
+	}
+]

@@ -1,0 +1,258 @@
+[
+	{
+		"label": "the two-second jffs2 floor gone - a same-second same-size rewrite cached forever - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_state.uc",
+		"find": "export const MTIME_FLOOR = 2;",
+		"replace": "export const MTIME_FLOOR = 0;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "but NOTHING inside the two-second window is cached"
+	},
+	{
+		"label": "remember() keeping an entry taken inside the two-second window - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_state.uc",
+		"find": "\tif (!settled(info))\n\t\treturn false;",
+		"replace": "\tif (false)\n\t\treturn false;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "and no entry was kept"
+	},
+	{
+		"label": "an entry served past its TTL - a foreign writer that signals neither trigger never seen - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_state.uc",
+		"find": "\t    (when - entry.at) >= TTL ||",
+		"replace": "\t    (when - entry.at) >= 999999 ||",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "at TTL it is a miss"
+	},
+	{
+		"label": "the own-write serial ignored - our own commit answered from the cache we wrote past - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_state.uc",
+		"find": "\t    entry.serial != serial ||",
+		"replace": "\t    false ||",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "OUR OWN WRITE drops the OTHER package's entry too - one serial"
+	},
+	{
+		"label": "(mtime, size) no longer compared - a rewritten /etc/config never re-read - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_state.uc",
+		"find": "\t    entry.mtime != info.mtime || entry.size != info.size ||",
+		"replace": "\t    false ||",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "a file whose (mtime, size) moved is a miss"
+	},
+	{
+		"label": "onChange acting on every service notify, not only config.change - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_events.uc",
+		"find": "\tif (type(msg) != 'object' || msg.type != 'config.change')",
+		"replace": "\tif (type(msg) != 'object')",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "event.trigger - sent for EVERY service event - drops nothing"
+	},
+	{
+		"label": "a change signal dropping every package's entry rather than the one it named - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_events.uc",
+		"find": "\tinvalidate(pkg);",
+		"replace": "\tinvalidate(pkg);\n\tinvalidate('bm_wanbind');",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "a commit event naming another package drops nothing"
+	},
+	{
+		"label": "restoreInPlace deleting and re-creating - libuci appends, so the section moves to the end - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_restore.uc",
+		"find": "\t\tif (recreate && cur.set(pkg, sec, previous.type) !== true)\n\t\t\treturn false;",
+		"replace": "\t\tcur.delete(pkg, sec);\n\n\t\tif (cur.set(pkg, sec, previous.type) !== true)\n\t\t\treturn false;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "B IS STILL WHERE IT WAS - never delete-and-create"
+	},
+	{
+		"label": "writeOptions accepting '' - set(..., '') deletes the option, so the write is a removal - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_edit.uc",
+		"find": "\t\tif (type(value) == 'string' && !length(value))",
+		"replace": "\t\tif (false)",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "an empty-string value is REFUSED - set(..., '') deletes the option"
+	},
+	{
+		"label": "writeOptions deleting keys outside `managed` - somebody else's option dropped - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_edit.uc",
+		"find": "\t\tfor (let key in managed) {",
+		"replace": "\t\tfor (let key in stored) {",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "and an UNMANAGED key it never named is untouched"
+	},
+	{
+		"label": "the snapshot sorted against file order - a contested priority handed to the wrong section - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc",
+		"find": "\treturn (a.index < b.index) ? -1 : ((a.index > b.index) ? 1 : 0);",
+		"replace": "\treturn (a.index < b.index) ? 1 : ((a.index > b.index) ? -1 : 0);",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "in file order"
+	},
+	{
+		"label": "sectionsOfType built off the whole package - every direct section converted for a status read [K3] - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc",
+		"find": "\tlet walked = walk(pkg, kind, (section) => {\n\t\tlet one = sectionOf((type(section['.name']) == 'string') ? section['.name'] : '',\n\t\t\tsection, seen++);\n\n\t\tpush(out, { name: one.name, index: one.index, options: one.options });\n\t});",
+		"replace": "\tlet all = readPackage(pkg);\n\tlet walked = (all === null || isRefusal(all)) ? all : true;\n\n\tif (walked === true) {\n\t\tfor (let name in all) {\n\t\t\tlet one = sectionOf(name, all[name], seen++);\n\n\t\t\tif (one.type == kind)\n\t\t\t\tpush(out, { name: one.name, index: one.index, options: one.options });\n\t\t}\n\t}",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "AND CONVERTED NOTHING ELSE - 25 direct sections cost nothing"
+	},
+	{
+		"label": "a module-level cursor kept across calls - the stale-read bug F06, put back - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_cursor.uc",
+		"find": "export function open(opts) {\n\tlet cur = null;\n\tlet raised = null;\n\n\ttry {\n\t\tcur = (type(opts) == 'object' && type(opts.strict) == 'bool')\n\t\t\t? mod.cursor(null, null, null, { strict: opts.strict })\n\t\t\t: mod.cursor();\n\t}\n\tcatch (e) {\n\t\tcur = null;\n\t\traised = e;\n\t}\n\n\tif (cur == null)\n\t\treturn unread('/etc/config could not be opened' +\n\t\t\t((raised !== null) ? ': ' + raised : ' - cursor() answered nothing'));\n\n\tif (type(cur.get_all) != 'function')\n\t\treturn unread('cursor() answered something with no get_all(), so it is not a uci cursor');\n\n\treturn cur;\n};",
+		"replace": "let kept = null;\n\nexport function open(opts) {\n\tif (kept !== null)\n\t\treturn kept;\n\n\tlet cur = null;\n\tlet raised = null;\n\n\ttry {\n\t\tcur = (type(opts) == 'object' && type(opts.strict) == 'bool')\n\t\t\t? mod.cursor(null, null, null, { strict: opts.strict })\n\t\t\t: mod.cursor();\n\t}\n\tcatch (e) {\n\t\tcur = null;\n\t\traised = e;\n\t}\n\n\tif (cur == null)\n\t\treturn unread('/etc/config could not be opened' +\n\t\t\t((raised !== null) ? ': ' + raised : ' - cursor() answered nothing'));\n\n\tif (type(cur.get_all) != 'function')\n\t\treturn unread('cursor() answered something with no get_all(), so it is not a uci cursor');\n\n\tkept = cur;\n\n\treturn kept;\n};",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "a get and a read-back open one each - never a kept module cursor [F06]"
+	},
+	{
+		"label": "commit() claiming it emitted bm.uci.commit with no bus attached - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_commit.uc",
+		"find": "\t\treturn { ok: true, serial: serial, emitted: false };",
+		"replace": "\t\treturn { ok: true, serial: serial, emitted: true };",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "AND EMITS NOTHING"
+	},
+	{
+		"label": "commit() on a cursor that has loaded nothing - uci_lookup_package errors NOTFOUND, so no write this api makes ever reaches /etc/config - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_commit.uc",
+		"find": "\tif (!loadInto(cur, pkg))\n\t\treturn didNotLand('commit(' + pkg + '): ' + pkg + ' would not load into the committing cursor, so nothing was written and the delta records are still pending in /tmp/.uci');\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "a commit with no bus still lands"
+	},
+	{
+		"label": "revert() reports success on a cursor that loaded nothing - the caller believes the router is back where it was while the delta records stay pending in /tmp/.uci - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_commit.uc",
+		"find": "\tif (!loadInto(cur, pkg))\n\t\treturn didNotLand('revert(' + pkg + '): ' + pkg + ' would not load into the reverting cursor, so the delta records are still pending in /tmp/.uci');",
+		"replace": "\tif (!loadInto(cur, pkg))\n\t\treturn { ok: true, serial: current() };",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "a revert of a package nothing ever created is refused"
+	},
+	{
+		"label": "withCursor saving on a cursor that has loaded nothing - a diff write that changed nothing is reported as a failure - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_edit.uc",
+		"find": "\tif (!loadInto(cur, pkg))\n\t\treturn refuse(what + ': ' + pkg + ' would not load, so nothing was written');\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "AND STILL SUCCEEDS - a no-op write touches nothing, so its save() has no loaded package to resolve unless withCursor loaded one (uci.c:1662-1666)"
+	},
+	{
+		"label": "a refused commit leaving its delta records pending - the write lands later, at a moment nobody chose - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_commit.uc",
+		"find": "\t\ttry {\n\t\t\tcleared = (cur.revert(pkg) === true);\n\t\t}\n\t\tcatch (e) {\n\t\t\tcleared = false;\n\t\t}\n",
+		"replace": "\t\tcleared = false;\n",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "AND THE PENDING DELTA RECORDS WERE REVERTED - a write the caller was told did not land must not land at the next commit by anybody (uci.c:1671-1674)"
+	},
+	{
+		"label": "restoreInPlace re-creating a removed section without putting it back at its index - libuci appends, so the priority moves - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_restore.uc",
+		"find": "\t\treturn recreate ? (cur.reorder(pkg, sec, previous.index) === true) : true;",
+		"replace": "\t\treturn true;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "S5 IS BACK WHERE IT WAS, not appended to the end - libuci APPENDS a re-created section (uci.c:880-)"
+	},
+	{
+		"label": "restoreInPlace appending a removed section it has no index for instead of refusing - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_restore.uc",
+		"find": "\tif (recreate && (type(previous.index) != 'int' || previous.index < 0))",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "A REMOVED SECTION WITH NO .index IS REFUSED - appending it would hand its priority to whichever section follows"
+	},
+	{
+		"label": "restoreInPlace writing a stored '' straight through - set(..., '') deletes it and the answer reports a success - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_restore.uc",
+		"find": "\t\t\tif (value === null || (type(value) == 'string' && !length(value))) {",
+		"replace": "\t\t\tif (false) {",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "AN OPTION STORED AS '' IS NAMED rather than silently dropped"
+	},
+	{
+		"label": "writeOptions writing a `wanted` key its caller does not own - somebody else's option overwritten - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_edit.uc",
+		"find": "\t\tif (!manages(managed, key))",
+		"replace": "\t\tif (false)",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "A `wanted` KEY OUTSIDE managed[] IS REFUSED, not quietly skipped"
+	},
+	{
+		"label": "attach swapping the uci before the bus has agreed - a process reading a router it was told it had not accepted - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci.uc",
+		"find": "\tif ((wantsUci && !usable(deps.uci)) || (wantsBus && !busUsable(deps.bus))) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "AND THE UCI WAS NOT SWAPPED - a process must not read a router it was told it had not accepted"
+	},
+	{
+		"label": "the two-second floor read as an age rather than a distance - the cache off for the whole of early boot on a router with no RTC - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_state.uc",
+		"find": "\treturn (((apart < 0) ? -apart : apart) >= MTIME_FLOOR) ? true : false;",
+		"replace": "\treturn (apart >= MTIME_FLOOR) ? true : false;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "a file an hour AHEAD of the clock is still settled"
+	},
+	{
+		"label": "snapshot refusing a package that has no /etc/config file but loads through the override directory - one api answering two ways - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci.uc",
+		"find": "\tlet watched = (info !== null && type(info.mtime) == 'int');",
+		"replace": "\tlet watched = (info !== null && type(info.mtime) == 'int');\n\n\tif (!watched)\n\t\treturn unread(pathOf(pkg) + ' is not there, so there is nothing to read');",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "AND SO DOES THE SNAPSHOT - the two halves of one api agree"
+	},
+	{
+		"label": "attachBus dropping its registrations on a bus that did not change - a second subscriber, so every notify invalidates and calls every handler twice - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_events.uc",
+		"find": "\tif (bus !== injected) {\n\t\tsubscription = null;\n\t\tlistener = null;\n\t}",
+		"replace": "\tsubscription = null;\n\tlistener = null;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "AND MAKES NO SECOND REGISTRATION - a handler told twice for one event is a subscription made twice"
+	},
+	{
+		"label": "a bool renders as yes/no instead of 1/0 - uciBoolean reads both back correctly, so only the spelling a caller diffs against changes, silently - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_render.uc",
+		"find": "\t\tlet written = value ? '1' : '0';",
+		"replace": "\t\tlet written = value ? 'yes' : 'no';",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "true renders as the 1 uci reads back as true"
+	},
+	{
+		"label": "an int renders in hex - a table number written as 0x752f matches nothing on read-back - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_render.uc",
+		"find": "\t\treturn sprintf('%d', value);",
+		"replace": "\t\treturn sprintf('%x', value);",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "an int renders in decimal, not as JSON"
+	},
+	{
+		"label": "same() stops comparing list length, so a stored list longer than the wanted one reads as equal and the extra members stay on flash - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_render.uc",
+		"find": "\t\tif (length(have) != length(wanted))\n\t\t\treturn false;",
+		"replace": "\t\tif (false)\n\t\t\treturn false;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "and a longer one is too"
+	},
+	{
+		"label": "same() answers true for every scalar, so a changed option is never written - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_render.uc",
+		"find": "\treturn (type(stored) == type(wanted) && stored == wanted);",
+		"replace": "\treturn true;",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "and a different one is changed"
+	},
+	{
+		"label": "the read-back comparator inverted - every option that really did come back is reported as a disagreement and every one that did not is reported as fine, which is the shape a compare nobody exercises rots into (O59) - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_restore.uc",
+		"find": "\t\tif (!same(after[key], renderValue(previous.options[key])))",
+		"replace": "\t\tif (same(after[key], renderValue(previous.options[key])))",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "and the file agrees with the snapshot, key for key"
+	},
+	{
+		"label": "the delete road's read-back test inverted - a section that really is gone is reported as still standing, and one that survived the delete is reported as undone (O59) - reds api/uci",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/uci_restore.uc",
+		"find": "\t\tif (after !== null) {",
+		"replace": "\t\tif (after === null) {",
+		"probe": "packages/ci/probes/api/uci.uc",
+		"expect": "which is what the delete road reads back to prove"
+	}
+]

@@ -9,8 +9,9 @@ import { HostStore } from '../../openwrt/main/store'
 import type { AgentCapability } from '../../openwrt/main/probe'
 import type { IfaceState, RouterModel } from '../../openwrt/main/types'
 import { ifaceIndex } from '../../openwrt/main/util'
+import { fakeAgent } from '../helpers/agent'
 import { moduleHarness, sharedModuleConfig } from '../helpers/module-harness'
-import { BINDING_AGENT_INFO, routerProbeOutput } from '../helpers/router'
+import { BINDING_AGENT_INFO, routerBootstrapOutput } from '../helpers/router'
 import { fakeWanbind, instanceConfig, type WanbindDaemon } from '../helpers/wanbind'
 
 /**
@@ -32,25 +33,11 @@ const settle = async (rounds = 10): Promise<void> => {
 }
 
 function probeOutput(withBindingDaemon = false): string {
-  // The shared builder, because it emits every section the probe parser looks
-  // for. A hand-rolled subset here silently produced a router whose agent was
-  // never read, which is a fixture that agrees with any implementation.
-  return routerProbeOutput({ agent: withBindingDaemon ? BINDING_AGENT_INFO : null })
-}
-
-function sweepOutput(): string {
-  return [
-    '===SYS===',
-    JSON.stringify({ uptime: 4_000, load: [0, 0, 0], memory: { total: 1, free: 1 } }),
-    '===DEV===',
-    '===POOL=== 0 0 0',
-    '===LEASES===',
-    '===RULES===',
-    '===RULESOK===',
-    '1',
-    '===DUMP===',
-    JSON.stringify({ interface: [] })
-  ].join('\n')
+  // The shared builder, because it emits every section the opening round trip
+  // parser looks for. A hand-rolled subset here silently produced a router
+  // whose agent was never read, which is a fixture that agrees with any
+  // implementation.
+  return routerBootstrapOutput({ agent: withBindingDaemon ? BINDING_AGENT_INFO : null })
 }
 
 // ----------------------------------------------------- the idle fast sweep
@@ -73,6 +60,10 @@ describe('the fast sweep on a router with nothing to automate', () => {
     let probes = 0
     const { daemon, ...rest } = options
     const shared = { config: sharedModuleConfig(null), ...rest }
+    // Every agent-info fixture publishes `dashboard` now, so a router with a
+    // daemon takes the ubus fast-tick road and needs `bm.agent dashboard`
+    // answered for `onSample` to run at all and read that daemon.
+    const agentDaemon = fakeAgent()
     const harness = moduleHarness(
       'openwrt',
       (command) => {
@@ -80,7 +71,9 @@ describe('the fast sweep on a router with nothing to automate', () => {
           probes += 1
           return ok(probeOutput(!!daemon))
         }
-        if (command.includes("echo '===SYS==='")) return ok(sweepOutput())
+        if (command.trimStart().startsWith('ubus -S call bm.agent')) {
+          return agentDaemon.answer(command) ?? ok('')
+        }
         return daemon?.answer(command) ?? ok('')
       },
       shared
@@ -192,6 +185,7 @@ describe('the pool answers every surface shares', () => {
     features: [
       { name: 'bm-pppoe-pool', version: '2.0.0', apiVersion: 2, provides: ['pppoe'] }
     ],
+    methods: [],
     guard: null,
     usable: true,
     problem: null,
@@ -294,12 +288,12 @@ describe('the pool answers every surface shares', () => {
     limit: 500
   }
 
-  function cachedManager(): { manager: PppoeManager; calls: () => number } {
+  function cachedManager(capability = withDaemon, infoReply: () => unknown = () => INFO): { manager: PppoeManager; calls: () => number } {
     let calls = 0
     const harness = moduleHarness('openwrt', () => ok())
     harness.exec.mockImplementation(async (command: string) => {
       calls += 1
-      if (command.includes('bm.pppoe info')) return ok(JSON.stringify(INFO))
+      if (command.includes('bm.pppoe info')) return ok(JSON.stringify(infoReply()))
       if (command.includes('bm.pppoe sessions')) return ok(JSON.stringify(ROWS))
       return ok()
     })
@@ -322,7 +316,7 @@ describe('the pool answers every surface shares', () => {
         list: () => []
       },
       { forceDump: () => {} },
-      () => withDaemon
+      () => capability
     )
     return { manager, calls: () => calls }
   }
@@ -372,6 +366,23 @@ describe('the pool answers every surface shares', () => {
     expect(manager.pools()).toHaveLength(1)
     expect(manager.rows('fpt1')).toHaveLength(2)
   })
+
+  it('carries an unread configuration reason through the 3.0 summary and clears it after recovery', async () => {
+    let read = false
+    const reason = 'The network configuration could not be read. Restore access to /etc/config/network and refresh.'
+    const { manager, calls } = cachedManager({ ...withDaemon,
+      features: [{ name: 'bm-pppoe-pool', version: '3.0.0', apiVersion: 6, provides: ['pppoe'] }]
+    }, () => ({ ...INFO, read, ...(read ? {} : { reason }) }))
+    await manager.refresh()
+    expect(calls()).toBe(1)
+    expect(manager.snapshot()).toMatchObject({ stale: true, notice: reason, pools: 1, interfaces: 2, up: null, error: null, attention: null })
+    expect(manager.pools()).toHaveLength(1)
+    expect(manager.pools()[0]).toMatchObject({ title: 'FPT line', up: null, error: null, stateBadges: [{ label: 'Not read' }] })
+    read = true
+    await manager.refresh()
+    expect(manager.snapshot()).toMatchObject({ stale: false, notice: '', up: 1 })
+    expect(manager.pools()[0]).toMatchObject({ up: 1, unwritten: 1 })
+  })
 })
 
 // ----------------------------------------------------- the interface index
@@ -405,11 +416,9 @@ describe('the interface index every reader shares', () => {
     const store = new HostStore(harness.ctx, () => config.effectiveRules())
     const queries = new Queries(
       () => model,
-      () => ({}),
-      config,
       store,
-      // No daemon in this fixture: the table falls back to what the rules say,
-      // which is what it does on a router that has not answered yet.
+      // No daemon in this fixture: the table falls back to the lease's own
+      // `wan`, which is what it reads on a router that has not answered yet.
       {
         answered: () => false,
         deviceView: () => new Map(),
@@ -431,10 +440,7 @@ function modelWith(ifaces: IfaceState[]): RouterModel {
     t: 1_700_000_000_000,
     sys: { uptimeSec: 4_000, load1: 0, memTotal: 1, memFree: 1 },
     ifaces,
-    poolDev: { count: 0, rx: 0, tx: 0 },
-    leases: [],
-    rules: [],
-    rates: {}
+    leases: []
   }
 }
 
@@ -446,7 +452,6 @@ function upIface(name: string): IfaceState {
     l3Device: `pppoe-${name}`,
     up: true,
     pending: false,
-    autostart: true,
     ipv4: { addr: '10.0.0.2', mask: 32 },
     uptimeSec: 90
   }

@@ -215,16 +215,20 @@ const CONFLICTS: Record<ConflictKey, ConflictSpec> = {
   foreignRules: {
     present: (caps) => caps.foreignRuleCount > 0 && !caps.mwan3.config,
     finding: (caps) => {
+      // The router's readiness reply carries the count and not the rules -
+      // the rules themselves are `bm.wanbind rules`, which the Monitor walks -
+      // so from 3.7.0 `foreignRules` is normally empty. A preview is written
+      // only when there is one; otherwise the sentence says where they are
+      // listed rather than opening on a stray ", and N more".
       const shown = caps.foreignRules.slice(0, 3)
       const rest = caps.foreignRuleCount - shown.length
+      const which = shown.length
+        ? `${shown.map((rule) => `${rule.pref}: ${rule.text}`).join('; ')}${rest > 0 ? `, and ${rest} more` : ''}.`
+        : 'The Monitor, under WAN Binding, lists each one.'
       return {
         level: 'warning',
         label: `${caps.foreignRuleCount} ip rule(s) outrank the ones this module writes`,
-        detail: `${shown
-          .map((rule) => `${rule.pref}: ${rule.text}`)
-          .join('; ')}${
-          rest > 0 ? `, and ${rest} more` : ''
-        }. They sit below preference ${caps.rulePrefBase}, and the lowest preference wins, so the bindings below can read as applied while those decide where the traffic actually goes.`
+        detail: `${which} They are read before every rule bm-wanbind writes - the lowest preference wins - and could take traffic from a bound address, so the bindings below can read as applied while those decide where the traffic actually goes.`
       }
     }
   }
@@ -312,11 +316,12 @@ const DIRECT_CREATE: readonly RequirementKey[] = [
  * asked whether this module's `ip` binary could steer traffic by routing table,
  * which was the right question while this module wrote the rules; the daemon
  * writes them over netlink and never opens `/sbin/ip`, so the question no
- * longer has a bearing on anything. `ip-full` is still offered under Router
- * readiness, because a router somebody administers by hand is better off with
- * it, and the readiness card still reports what it found - but nothing here is
- * gated on it, and a requirement nothing gates on is a sentence waiting to be
- * said about the wrong router.
+ * longer has a bearing on anything. `ip-full` itself left the install
+ * allowlist at T83 (R21, `packages.ts`): what is worth knowing is whether this
+ * router's KERNEL does policy routing, which the readiness card still reports
+ * as the router's own `policyRouting` fact - but nothing here was ever gated
+ * on the package, and a requirement nothing gates on is a sentence waiting to
+ * be said about the wrong router.
  *
  * The other entry that would have been wrong to keep - a ceiling on the records
  * this module stores - is not a requirement at all and lives in the create gate,
@@ -498,16 +503,16 @@ export const FEATURES: Record<string, FeatureSpec | null> = {
   rulesApply: { kind: 'action', requires: [] },
   rulesReset: { kind: 'action', requires: [] },
   // The router-wide scale limits. Reads answer always; the check and apply do
-  // their own gating - no router connected, no slow-sweep answer yet - because
-  // raising conntrack is sometimes the fix for the very state a capability
-  // gate would refuse on, and the write path is chosen per apply (the agent
-  // when it is 2.1.0+, SSH when it is not).
+  // their own gating - no router connected, no slow-sweep answer yet, no
+  // usable agent - because raising conntrack is sometimes the fix for the
+  // very state a capability gate would refuse on, and since T83 `tune_set` is
+  // the only writer there is (`limits.ts`).
   limitsEffective: null,
   limitsCheck: { kind: 'check', requires: [] },
   limitsApply: { kind: 'action', requires: [] },
-  // Nothing at the gate: this writes one firewall option through whichever of
-  // the agent or SSH the router offers, exactly as Router limits does, and both
-  // paths refuse for themselves when the router cannot be reached.
+  // Nothing at the gate: this writes one firewall option through the agent,
+  // exactly as Router limits does, and refuses for itself when there is no
+  // usable agent to reach.
   tuneFlowOffload: { kind: 'action', requires: [] },
   // Job bookkeeping, module-side only.
   jobCancel: { kind: 'action', requires: [] },

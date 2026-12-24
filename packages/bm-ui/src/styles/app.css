@@ -1,0 +1,150 @@
+/*
+ * The router UI's stylesheet entry. Tailwind reads class names out of this
+ * package's own sources and nothing else: `source(none)` turns off its
+ * automatic scan (which would otherwise walk the working directory - the whole
+ * repository, reference clones included - and make the built CSS depend on
+ * whatever happened to be checked out), and `@source` names the one directory
+ * that counts. That is what keeps `npm run ui:check`'s rebuild byte-identical.
+ *
+ * No colour is named here or anywhere under src/ except `tokens.css`, which
+ * `npm run ui:check` holds to packages/bm-ui/design-tokens.json. This file is the
+ * base layer the desktop app's `styles.css` has, minus what these pages do not
+ * carry (the terminal, the grid layout), plus design-tokens.json §9's focus ring and
+ * §7's reduced motion.
+ */
+@import 'tailwindcss' source(none);
+@import 'tw-animate-css';
+@import './tokens.css';
+@source '../';
+
+/* Density (design-tokens.json §4): rem-based spacing and type scale with the root size.
+   The class is set before the first paint by src/app/theme.ts. */
+html[data-density='low'] {
+  font-size: 16px;
+}
+html[data-density='medium'] {
+  font-size: 14px;
+}
+html[data-density='high'] {
+  font-size: 12px;
+}
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  /* What shadcn's `pointer` option does, as in the app. */
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']),
+  [role='tab'],
+  [role='option'],
+  summary {
+    cursor: pointer;
+  }
+
+  /* The page colour on <html> too, so an overscroll or a slow first paint
+     never shows the browser's white behind a dark page. The scroll padding
+     keeps a focused control out from under the sticky top bar (48 px) and,
+     on a phone, the bottom bar - a control Tab moves to is never hidden. */
+  html {
+    background-color: var(--background);
+    scroll-padding-top: 4rem;
+    -webkit-tap-highlight-color: transparent;
+  }
+  @media (width < 769px) {
+    html {
+      /* Below 769 px the top bar wraps to two rows: 83 px measured at 360 px
+         on a touch screen (T82), where 4rem is 56. In px, as the bar's
+         touch-sized buttons are. */
+      scroll-padding-top: 96px;
+      scroll-padding-bottom: 5rem;
+    }
+  }
+
+  /* No double-tap-to-zoom wait on a control: a tap is a press at once.
+     Pinch zoom stays - the viewport never forbids it. The tap highlight is
+     off above because every control here has its own pressed state. */
+  a,
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  summary,
+  [role='button'],
+  [role='tab'],
+  [role='option'],
+  [role='menuitem'] {
+    touch-action: manipulation;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* design-tokens.json §9: 2 px of --ring, 2 px out, on keyboard focus only. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Firefox's scrollbar, in the same two tokens as the WebKit rules below. */
+  html {
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
+
+  /* design-tokens.json §9: 44 px hit targets on a touch screen - in px, not rem,
+     because the density setting takes rem down to 12 px and a finger does not
+     shrink with it. A checkbox or a switch takes its height from the row it
+     sits in, which carries the label. A link is left to where it is drawn:
+     one inside a sentence keeps the sentence's line, and one that stands
+     alone - a table's name, a breadcrumb, a card's link, a tab of links -
+     carries `pointer-coarse:min-h-[44px]` itself (T82). */
+  @media (pointer: coarse) {
+    button:not([role='checkbox']):not([role='switch']),
+    input:not([type='checkbox']):not([type='radio']),
+    select,
+    textarea,
+    [role='menuitem'],
+    [role='option'],
+    [role='tab'] {
+      min-height: 44px;
+    }
+    button:not([role='checkbox']):not([role='switch']) {
+      min-width: 44px;
+    }
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-thumb);
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scrollbar-thumb-hover);
+}
+
+/* design-tokens.json §7: reduced motion removes every transition and animation - the
+   copied components' open/close fades included - rather than slowing them. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

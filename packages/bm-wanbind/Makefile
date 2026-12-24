@@ -16,7 +16,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=bm-wanbind
-PKG_VERSION:=2.4.1
+PKG_VERSION:=3.0.0
 PKG_RELEASE:=1
 
 PKG_MAINTAINER:=FireStarsSoft
@@ -34,12 +34,19 @@ define Package/bm-wanbind
   # written over netlink rather than by forking `ip` a thousand times - the
   # difference at a thousand clients is a second against a minute.
   DEPENDS:=+bm-agent +ucode +ucode-mod-fs +ucode-mod-ubus +ucode-mod-uci +ucode-mod-uloop +ucode-mod-rtnl
-  # The ucode modules this package imports from bm-agent - bm.log, bm.state,
-  # bm.tune, bm.facts - are that package's files, so a daemon newer than the
-  # agent beside it is a daemon whose imports do not resolve. The constraint
-  # cannot go in DEPENDS: that is a whitespace-separated list and `(>=x)`
-  # becomes a phantom package. EXTRA_DEPENDS is the variable for it, and apk
-  # refuses the install rather than leaving a half-updated router.
+  # This package imports bm-agent's modules by name - bm.api.*, bm.lib.*,
+  # bm.model.* and bm.ctl.* - and none of the five T43 shims any more:
+  # bm.log is bm.lib.log now, bm.facts is bm.model.tables (ctl/bind.uc's
+  # WAN_TABLE_SPAN, ctl/pass.uc's WAN_TABLE_BASE_DEFAULT) as of T66, and
+  # bm.meta is bm.ctl.meta, a shared ctl module. bm.tune was never one of
+  # them. bm.state is bm.api.state as of T67 (O110), once that door's name
+  # filter took the wanbind-bmi_... state files the app's instances carry.
+  # Every one of them is that package's file, so a daemon newer than the
+  # agent beside it is a daemon whose import does not resolve. The
+  # constraint cannot go in DEPENDS: that is a whitespace-separated list
+  # and `(>=x)` becomes a phantom package. EXTRA_DEPENDS is the variable for
+  # it, and apk refuses the install rather than leaving a half-updated
+  # router.
   EXTRA_DEPENDS:=bm-agent (>=$(PKG_VERSION))
   PKGARCH:=all
 endef
@@ -57,10 +64,11 @@ define Package/bm-wanbind/description
 
   A lease arriving is an event, not something noticed at the next poll: dnsmasq
   calls into /etc/hotplug.d/dhcp/ and the rule is written before the client has
-  finished its DHCP exchange. A WAN failing or coming back is an event too:
-  netifd calls into /etc/hotplug.d/iface/, and a binding whose interface is
-  named in the configuration is re-pointed then rather than up to thirty seconds
-  later. Clients with no free WAN wait in a queue in the order they arrived; a
+  finished its DHCP exchange. A WAN failing or coming back is an event too: the
+  daemon reads netifd's own notifications directly rather than waiting on a
+  hotplug script, and a binding whose interface is named in the configuration
+  is re-pointed within two seconds rather than up to thirty seconds later.
+  Clients with no free WAN wait in a queue in the order they arrived; a
   WAN that fails hands its client to a free one; and a client the pool cannot
   seat is blocked by a fail-closed catch-all rather than quietly sent out of
   whichever WAN the router would have used.
@@ -98,22 +106,46 @@ define Package/bm-wanbind/install
 	# it - the same reason the ucode entry points below are not executable.
 	$(INSTALL_DIR) $(1)/etc/hotplug.d/dhcp
 	$(INSTALL_DATA) ./files/etc/hotplug.d/dhcp/30-bm-wanbind $(1)/etc/hotplug.d/dhcp/30-bm-wanbind
-	# The netifd hook, which is what makes "reconciled on netifd events" true
-	# rather than aspirational: without it a binding only ever learns that its
-	# WAN went down or came back at the next thirty-second pass. Nothing has to
-	# be reloaded for it - procd reads this directory when the event happens -
-	# so unlike the DHCP hook above it needs no help from postinst.
-	#
-	# 0644 for the same reason: hotplug-call sources it rather than running it.
-	$(INSTALL_DIR) $(1)/etc/hotplug.d/iface
-	$(INSTALL_DATA) ./files/etc/hotplug.d/iface/20-bm-wanbind $(1)/etc/hotplug.d/iface/20-bm-wanbind
 	$(INSTALL_DIR) $(1)/usr/sbin
 	$(INSTALL_BIN) ./files/usr/sbin/bmwan $(1)/usr/sbin/bmwan
 	# Entry points: read by ucode, never executed directly, so 0644 is right.
 	$(INSTALL_DIR) $(1)/usr/share/bm
 	$(INSTALL_DATA) ./files/usr/share/bm/*.uc $(1)/usr/share/bm/
-	$(INSTALL_DIR) $(1)/usr/share/ucode/bm/wanbind
-	$(INSTALL_DATA) ./files/usr/share/ucode/bm/wanbind/*.uc $(1)/usr/share/ucode/bm/wanbind/
+	# This feature's own models, as `bm.wanbind.model.<name>`: the three readers
+	# of /etc/config/bm_wanbind - the global section, the instances, and the
+	# one-to-one bindings with their two priority bands - pure data, no cursor,
+	# no clock. Its own `$(INSTALL_DIR)`/`$(INSTALL_DATA)` pair because a `*.uc`
+	# glob matches exactly one directory: the line above copies nothing out of
+	# `bm/wanbind/model/`, so a file added there would build, package, and simply
+	# not be on the router - which is what the reverse install check in
+	# `scripts/check-packages.mjs` exists to refuse, and which it proves by
+	# naming the file when this pair is removed. T53.
+	$(INSTALL_DIR) $(1)/usr/share/ucode/bm/wanbind/model
+	$(INSTALL_DATA) ./files/usr/share/ucode/bm/wanbind/model/*.uc $(1)/usr/share/ucode/bm/wanbind/model/
+	# This feature's controllers, as `bm.wanbind.ctl.<name>`: the writers with a
+	# read-back after each one - the rule groups, the two firewall preparers,
+	# the sweep, and the single allocator every `option ip4table` write goes
+	# through. Its own pair for the reason the model's line above gives, and the
+	# reverse install check in `scripts/check-packages.mjs` names the first file
+	# under `bm/wanbind/ctl/` when this pair is missing. T59 [K6].
+	$(INSTALL_DIR) $(1)/usr/share/ucode/bm/wanbind/ctl
+	$(INSTALL_DATA) ./files/usr/share/ucode/bm/wanbind/ctl/*.uc $(1)/usr/share/ucode/bm/wanbind/ctl/
+	# This feature's views, as `bm.wanbind.view.<name>`: the method table
+	# `scripts/gen-contract.mjs` writes, the ubus decoders over it, and the
+	# `bmwan` command line `/usr/share/bm/bmwan.uc` hands its argv to. Its own
+	# pair for the reason the model's line above gives - without it the whole
+	# of `bmwan` and the published table are missing from the router. T64 [K6].
+	$(INSTALL_DIR) $(1)/usr/share/ucode/bm/wanbind/view
+	$(INSTALL_DATA) ./files/usr/share/ucode/bm/wanbind/view/*.uc $(1)/usr/share/ucode/bm/wanbind/view/
+	# This feature's runtime, as `bm.wanbind.runtime.<name>`: `daemon.uc`'s
+	# boot order and the rejoin clock that re-serves and re-subscribes after
+	# ubus or netifd drops the daemon. `usr/share/bm/wanbindd.uc` is a shim
+	# over this layer's `main()`, not the layer itself. Its own pair for the
+	# reason the model's line above gives - without it every file under
+	# `bm/wanbind/runtime/` builds, packages, and is simply not on the
+	# router. T66.
+	$(INSTALL_DIR) $(1)/usr/share/ucode/bm/wanbind/runtime
+	$(INSTALL_DATA) ./files/usr/share/ucode/bm/wanbind/runtime/*.uc $(1)/usr/share/ucode/bm/wanbind/runtime/
 	# How bm-agent - and through it the module - learns this router can bind.
 	# A directory listing rather than a table the agent has to be taught.
 	$(INSTALL_DIR) $(1)/usr/share/bm/features

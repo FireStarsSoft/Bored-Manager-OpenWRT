@@ -1,0 +1,280 @@
+{
+	"bm.wanbind.assignments": [
+		"assignments",
+		"capped",
+		"filteredCount",
+		"limit",
+		"offset",
+		"sort",
+		"total"
+	],
+	"bm.wanbind.bind": [
+		"binding",
+		"guard",
+		"ok"
+	],
+	"bm.wanbind.bind_check": [
+		"findings",
+		"ok"
+	],
+	"bm.wanbind.bind_many": [
+		"due",
+		"guard",
+		"ok",
+		"pending",
+		"refused",
+		"results",
+		"written"
+	],
+	"bm.wanbind.bindings": [
+		"band",
+		"bindings",
+		"capped",
+		"counts",
+		"filtered",
+		"filteredCount",
+		"instances",
+		"limit",
+		"maintained",
+		"offset",
+		"sort",
+		"total"
+	],
+	"bm.wanbind.events": [
+		"capped",
+		"events",
+		"instance",
+		"limit",
+		"offset",
+		"ok",
+		"total"
+	],
+	"bm.wanbind.flush": [
+		"bindings",
+		"forwardings",
+		"ok",
+		"reason",
+		"removed"
+	],
+	"bm.wanbind.info": [
+		"apiVersion",
+		"auditing",
+		"bindingsMaintained",
+		"complete",
+		"configured",
+		"core",
+		"enabled",
+		"instances",
+		"interval",
+		"local",
+		"name",
+		"netifd",
+		"netlink",
+		"read",
+		"release",
+		"settings",
+		"started",
+		"supportAvailable",
+		"uptime"
+	],
+	"bm.wanbind.instance_check": [
+		"allocated",
+		"effective",
+		"findings",
+		"moves",
+		"ok",
+		"pool",
+		"scope"
+	],
+	"bm.wanbind.instance_delete": [
+		"forwardings",
+		"guard",
+		"id",
+		"ok",
+		"reason",
+		"removed"
+	],
+	"bm.wanbind.instance_set": [
+		"findings",
+		"flushed",
+		"guard",
+		"instance",
+		"ok",
+		"pass",
+		"prepared",
+		"read",
+		"reason",
+		"unverified",
+		"verified"
+	],
+	"bm.wanbind.layout": [
+		"auditing",
+		"capped",
+		"filteredCount",
+		"interfaces",
+		"limit",
+		"offset",
+		"ok",
+		"read",
+		"sort",
+		"stated",
+		"total"
+	],
+	"bm.wanbind.lease": [
+		"handled",
+		"ok"
+	],
+	"bm.wanbind.options": [
+		"auditing",
+		"capped",
+		"filteredCount",
+		"limit",
+		"offset",
+		"ok",
+		"options",
+		"read",
+		"reason",
+		"sort",
+		"total"
+	],
+	"bm.wanbind.pin": [
+		"evicted",
+		"mac",
+		"ok",
+		"wan"
+	],
+	"bm.wanbind.reassign": [
+		"from",
+		"mac",
+		"ok",
+		"wan"
+	],
+	"bm.wanbind.reconcile": [
+		"core",
+		"ok",
+		"passes"
+	],
+	"bm.wanbind.release": [
+		"mac",
+		"ok",
+		"queued"
+	],
+	"bm.wanbind.reload": [
+		"due",
+		"instances",
+		"kept",
+		"ok",
+		"pending",
+		"rebuilt"
+	],
+	"bm.wanbind.rule_explain": [
+		"found",
+		"ok",
+		"read",
+		"rule"
+	],
+	"bm.wanbind.rules": [
+		"bands",
+		"capped",
+		"count",
+		"limit",
+		"main",
+		"offset",
+		"ok",
+		"raw",
+		"read",
+		"reasonsOmitted",
+		"rules",
+		"tables"
+	],
+	"bm.wanbind.settings_get": [
+		"band",
+		"catch_all_pref_base",
+		"catch_all_table",
+		"direct_pref_base",
+		"enabled",
+		"interval",
+		"lan_local",
+		"local",
+		"local_pref_base",
+		"release_grace",
+		"rule_pref_base",
+		"wan_error_grace",
+		"wan_table_base",
+		"wan_warn_uptime"
+	],
+	"bm.wanbind.settings_set": [
+		"guard",
+		"ok",
+		"reason",
+		"settings"
+	],
+	"bm.wanbind.stats": [
+		"assigned",
+		"core",
+		"eventsHandled",
+		"lastPassMs",
+		"netifd",
+		"netlink",
+		"pass",
+		"passTotals",
+		"queueDepth",
+		"released",
+		"rssKb",
+		"served",
+		"ticks",
+		"timings",
+		"uptime"
+	],
+	"bm.wanbind.unassign": [
+		"mac",
+		"ok"
+	],
+	"bm.wanbind.unbind": [
+		"guard",
+		"id",
+		"ok",
+		"reason",
+		"removed",
+		"swept"
+	],
+	"bm.wanbind.unbind_many": [
+		"due",
+		"guard",
+		"ok",
+		"pending",
+		"removed",
+		"results"
+	],
+	"bm.wanbind.verify": [
+		"checked",
+		"extra",
+		"missing",
+		"ok",
+		"present",
+		"read",
+		"reason"
+	],
+	"bm.wanbind.waiting": [
+		"capped",
+		"counts",
+		"limit",
+		"offset",
+		"total",
+		"waiting"
+	],
+	"bm.wanbind.wans": [
+		"auditing",
+		"capped",
+		"carriers",
+		"filteredCount",
+		"limit",
+		"offset",
+		"ok",
+		"read",
+		"reason",
+		"sort",
+		"total",
+		"wans"
+	]
+}

@@ -1,0 +1,34 @@
+[
+	{
+		"label": "bind dropping the pool's claim of the WAN it just handed out - wanHolders and wanLoad stop counting the seat, so the next client sees the same line as empty and a WAN meant for one client at a time ends up carrying two - reds wanbind-generator",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/engine.uc",
+		"find": "\tpool.claimWan(st, wan, mac);\n\tqueue.dequeue(st, mac);",
+		"replace": "\tqueue.dequeue(st, mac);",
+		"probe": "packages/ci/probes/wanbind-generator.uc",
+		"expect": "each client is on a WAN of its own"
+	},
+	{
+		"label": "unbind not giving the WAN back to the model's pool bookkeeping - a client moved off a failed line still shows as holding it, so wanLoad never drops to zero and the WAN it just left is never handed to anybody waiting - reds wanbind-generator",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/engine.uc",
+		"find": "\tpool.releaseWan(st, device.wan, mac);\n\tpool.poolPut(st, device.wan);",
+		"replace": "\tpool.poolPut(st, device.wan);",
+		"probe": "packages/ci/probes/wanbind-generator.uc",
+		"expect": "the clients on a failed WAN are moved off it"
+	},
+	{
+		"label": "readdress's out-of-room branch re-adding the client's old address instead of the new one - the kernel keeps routing where the client just left while every in-memory record already says it has moved, so a renewal on a router running its priority range to the edge sends the client's new traffic nowhere - reds wanbind-generator",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/engine.uc",
+		"find": "rtnl.add(device.pref, ip + '/32', device.table)",
+		"replace": "rtnl.add(device.pref, device.ip + '/32', device.table)",
+		"probe": "packages/ci/probes/wanbind-generator.uc",
+		"expect": "the kernel carries the new address at that priority and table"
+	},
+	{
+		"label": "readdress's out-of-room branch dropping the removal of the old rule before writing the new one - the old address is never taken off the router, so a renewal there leaves the client answering to two rules at once instead of moving the one it had - reds wanbind-generator",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/engine.uc",
+		"find": "\t\trtnl.remove(device.pref, device.ip + '/32', device.table);\n\t\tif (rtnl.add(device.pref, ip + '/32', device.table)) {",
+		"replace": "\t\tif (rtnl.add(device.pref, ip + '/32', device.table)) {",
+		"probe": "packages/ci/probes/wanbind-generator.uc",
+		"expect": "and no longer carries the address it renewed away from"
+	}
+]

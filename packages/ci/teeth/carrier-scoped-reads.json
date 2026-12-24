@@ -1,0 +1,66 @@
+[
+  {
+    "label": "named device reads accidentally send an aggregate payload",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+    "find": "callBus('network.device', 'status', { name: name })",
+    "replace": "callBus('network.device', 'status', {})",
+    "probe": "packages/ci/probes/api/netifd.uc",
+    "expect": "named device reads return only present requested devices"
+  },
+  {
+    "label": "unknown device makes the complete named snapshot unread",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+    "find": "if (answer.ok !== true && answer.status == STATUS_INVALID_ARGUMENT) continue;",
+    "replace": "if (false) continue;",
+    "probe": "packages/ci/probes/api/netifd.uc",
+    "expect": "named device reads return only present requested devices"
+  },
+  {
+    "label": "malformed presence is silently converted to absent",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+    "find": "!deviceFlag(answer.data.present)",
+    "replace": "false",
+    "probe": "packages/ci/probes/api/netifd.uc",
+    "expect": "a malformed presence flag invalidates the whole named snapshot"
+  },
+  {
+    "label": "malformed up state is silently converted to down",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+    "find": "(flag(answer.data.present, false) && !deviceFlag(answer.data.up))",
+    "replace": "false",
+    "probe": "packages/ci/probes/api/netifd.uc",
+    "expect": "a missing up fact is unknown, not a down carrier"
+  },
+  {
+    "label": "named sysfs read still walks the entire oversized inventory",
+    "file": "packages/bm-agent/files/usr/share/ucode/bm/api/sysfs.uc",
+    "find": "if (selected !== null) names = filter(names, (name) => selected[name] === true);",
+    "replace": "if (false) names = filter(names, (name) => selected[name] === true);",
+    "probe": "packages/ci/probes/api/sysfs.uc",
+    "expect": "named sysfs read works above the total device ceiling"
+  },
+  {
+    "label": "large carrier discovery still asks for the aggregate",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+    "find": "if (type(names) == 'array' && length(names) > 512)",
+    "replace": "if (false)",
+    "probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+    "expect": "large inventory keeps the physical carrier MAC"
+  },
+  {
+    "label": "single carrier MAC lookup reads every carrier",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/pools.uc",
+    "find": "let info = devices ? devices : deviceInfo([name]);",
+    "replace": "let info = devices ? devices : deviceInfo();",
+    "probe": "packages/ci/probes/pppoe/ctl_pools.uc",
+    "expect": "one carrier MAC reads only that device"
+  },
+  {
+    "label": "startup carrier snapshot becomes an aggregate device request",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+    "find": "let devices = pools.deviceInfo(keys(carriers));",
+    "replace": "let devices = pools.deviceInfo();",
+    "probe": "packages/ci/probes/pppoe/ctl_live.uc",
+    "expect": "startup reads each configured carrier once by name"
+  }
+]

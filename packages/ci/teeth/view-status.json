@@ -1,0 +1,74 @@
+[
+	{
+		"label": "the password strip narrowed to skip 'password' only, letting it reach the reply - reds view/status",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/status.uc",
+		"find": "\t\tif (key != 'password' && key != 'username')\n",
+		"replace": "\t\tif (key != 'username')\n",
+		"probe": "packages/ci/probes/view/status.uc",
+		"expect": "and carries no password or username anywhere"
+	},
+	{
+		"label": "the username strip narrowed to skip 'username' only, letting it reach the reply - reds view/status",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/status.uc",
+		"find": "\t\tif (key != 'password' && key != 'username')\n",
+		"replace": "\t\tif (key != 'password')\n",
+		"probe": "packages/ci/probes/view/status.uc",
+		"expect": "and carries no password or username anywhere"
+	},
+	{
+		"label": "hasPassword hard-coded false regardless of what the section actually carried - reds view/status",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/status.uc",
+		"find": "\treturn (value != null) && (length(value) > 0);\n",
+		"replace": "\treturn false;\n",
+		"probe": "packages/ci/probes/view/status.uc",
+		"expect": "poolA has a password"
+	},
+	{
+		"label": "bm_wanbind/direct added to the allowlist, reaching the pair the design refuses above every other one - reds view/status",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/status.uc",
+		"find": "\tbm_wanbind: ['wanbind', 'instance'],\n",
+		"replace": "\tbm_wanbind: ['wanbind', 'instance', 'direct'],\n",
+		"probe": "packages/ci/probes/view/status.uc",
+		"expect": "cold: bm_wanbind/direct is refused type-not-allowed with nothing seeded"
+	},
+	{
+		"label": "the fresh cursor per call replaced by a cache that remembers the first answer for each pair - reds view/status",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/status.uc",
+		"find": " */\nexport function config(pkg, kind) {\n\tlet pkgOk = (type(pkg) == 'string');\n\tlet kindOk = (type(kind) == 'string');\n\tlet takes = pkgOk && kindOk && (type(ALLOWED[pkg]) == 'array') && (index(ALLOWED[pkg], kind) >= 0);\n\n\tif (!takes)\n\t\treturn refusal('type-not-allowed', { package: pkgOk ? pkg : '', type: kindOk ? kind : '' });\n\n\t// A FRESH cursor every call, never a kept one: `sectionsOfType` opens and\n\t// drops its own (`bm/api/uci_cursor.uc`'s header, \"EVERY FUNCTION HERE\n\t// OPENS ITS OWN CURSOR AND DROPS IT\") - load-bearing here specifically,\n\t// because rpcd keeps this whole script's interpreter for its own life\n\t// (`rpcd-src/ucode.c:56-63`), so a cursor kept at this file's own module\n\t// scope would go on answering the file as it read on rpcd's last restart.\n\tlet sections = sectionsOfType(pkg, kind);\n",
+		"replace": " */\n\nlet STALE = {};\n\nexport function config(pkg, kind) {\n\tlet pkgOk = (type(pkg) == 'string');\n\tlet kindOk = (type(kind) == 'string');\n\tlet takes = pkgOk && kindOk && (type(ALLOWED[pkg]) == 'array') && (index(ALLOWED[pkg], kind) >= 0);\n\n\tif (!takes)\n\t\treturn refusal('type-not-allowed', { package: pkgOk ? pkg : '', type: kindOk ? kind : '' });\n\n\t// A FRESH cursor every call, never a kept one: `sectionsOfType` opens and\n\t// drops its own (`bm/api/uci_cursor.uc`'s header, \"EVERY FUNCTION HERE\n\t// OPENS ITS OWN CURSOR AND DROPS IT\") - load-bearing here specifically,\n\t// because rpcd keeps this whole script's interpreter for its own life\n\t// (`rpcd-src/ucode.c:56-63`), so a cursor kept at this file's own module\n\t// scope would go on answering the file as it read on rpcd's last restart.\n\tlet cacheKey = pkg + '/' + kind;\n\n\tif (!exists(STALE, cacheKey))\n\t\tSTALE[cacheKey] = sectionsOfType(pkg, kind);\n\n\tlet sections = STALE[cacheKey];\n",
+		"probe": "packages/ci/probes/view/status.uc",
+		"expect": "a fresh cursor per call sees a write made between two calls"
+	},
+	{
+		"label": "the 512 KB paging guard dropped, so an over-budget reply is sent whole rather than refused - reds view/status",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/status.uc",
+		"find": "\tlet refused = pageGuard(reply, { rows: 'sections' });\n",
+		"replace": "\tlet refused = null;\n",
+		"probe": "packages/ci/probes/view/status.uc",
+		"expect": "an over-budget reply is refused rather than sent whole"
+	},
+	{
+		"label": "the read:false branch deleted, so a package uci never answered reads as loaded and empty - reds view/status",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/status.uc",
+		"find": "\tif (sections === null)\n\t\treturn { package: pkg, type: kind, sections: [], read: false };\n",
+		"replace": "",
+		"probe": "packages/ci/probes/view/status.uc",
+		"expect": "cold: an unseeded package answers read:false"
+	},
+	{
+		"label": "the running mapping broken - every service reads false regardless of what procd actually answered - reds view/status",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/status.uc",
+		"find": "\t\tpush(out, { name: name, running: procdRunning(name) });\n",
+		"replace": "\t\tpush(out, { name: name, running: false });\n",
+		"probe": "packages/ci/probes/view/status.uc",
+		"expect": "cold: and every one reads null - procd was never told about any of them"
+	},
+	{
+		"label": "the signature's args shape changed in bm_status.uc - package no longer a string default - reds view/status",
+		"file": "packages/bm-ui/files/usr/share/rpcd/ucode/bm_status.uc",
+		"find": "config: { args: { package: '', type: '' }, call: (req) => config(req.args.package, req.args.type) }\n",
+		"replace": "config: { args: { package: 0, type: '' }, call: (req) => config(req.args.package, req.args.type) }\n",
+		"probe": "packages/ci/probes/view/status.uc",
+		"expect": "cold: config.args.package is a string"
+	}
+]

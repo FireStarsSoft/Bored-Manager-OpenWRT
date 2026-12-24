@@ -1,0 +1,34 @@
+[
+	{
+		"label": "rollback worker leaves durable completion to a parent the package hooks can replace",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "return (type(complete) == 'function') ? fencedCall(complete, result) : result;",
+		"replace": "return result;",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "rollback worker closes the durable record before any parent callback"
+	},
+	{
+		"label": "rollback drops companion exclusions and cannot return to a release before bm-ui",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/update.uc",
+		"find": "paths: paths, remove: remove, timeoutMs: INSTALL_TIMEOUT_MS",
+		"replace": "paths: paths, remove: [], timeoutMs: INSTALL_TIMEOUT_MS",
+		"probe": "packages/ci/probes/agent/ctl_update.uc",
+		"expect": "rollback excludes only introduced UI/native companions absent from the old set"
+	},
+	{
+		"label": "rollback package-set comparison forgets introduced companions",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc",
+		"find": "return filter([ 'bm-ui', 'bm-native' ], (name) => contains(current, name) && !contains(previous, name));",
+		"replace": "return [];",
+		"probe": "packages/ci/probes/agent/manifest.uc",
+		"expect": "rollback removes introduced UI/native absent from an old full set"
+	},
+	{
+		"label": "APK replacement adds a package instead of excluding it in the transaction",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "push(files, '!' + name);",
+		"replace": "push(files, name);",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "the solver receives both exclusions beside the archive"
+	}
+]

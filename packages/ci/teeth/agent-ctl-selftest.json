@@ -1,0 +1,50 @@
+[
+	{
+		"label": "the missing-entry count inverted - a router with no unresolvable name in its list reports the whole thing missing instead of none of it",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/selftest.uc",
+		"find": "\t\tif (row.shape == 'missing')\n\t\t\tmissing++;",
+		"replace": "\t\tif (row.shape != 'missing')\n\t\t\tmissing++;",
+		"probe": "packages/ci/probes/agent/ctl_selftest.uc",
+		"expect": "and nothing is missing either - every name in the list resolves on this table"
+	},
+	{
+		"label": "the raised count inverted - every read that succeeded against the fakes is reported as one that raised, and the one it did happen to would go unseen",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/selftest.uc",
+		"find": "\t\telse if (!row.ok)\n\t\t\traised++;",
+		"replace": "\t\telse if (row.ok)\n\t\t\traised++;",
+		"probe": "packages/ci/probes/agent/ctl_selftest.uc",
+		"expect": "NOTHING RAISED ON THE FAKES"
+	},
+	{
+		"label": "the trim loop's comparison flipped - a reply already well under budget gets truncated to nothing, and one actually over budget never gets cut at all",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/selftest.uc",
+		"find": "while (length(out.reads) > 0 && bytes(out) > budget) {",
+		"replace": "while (length(out.reads) > 0 && bytes(out) < budget) {",
+		"probe": "packages/ci/probes/agent/ctl_selftest.uc",
+		"expect": "the reply is not truncated at the real 64 KB ceiling"
+	},
+	{
+		"label": "count recomputed AFTER the trim instead of taken before it - a truncated reply can no longer say how much of the router it actually walked",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/selftest.uc",
+		"find": "\tout.bytes = bytes(out);",
+		"replace": "\tout.count = length(out.reads);\n\tout.bytes = bytes(out);",
+		"probe": "packages/ci/probes/agent/ctl_selftest.uc",
+		"expect": "count still reports how many entries were walked, even though reads is now shorter"
+	},
+	{
+		"label": "the row's ok key renamed - the four-key shape the controller promises silently becomes a different four keys",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/selftest.uc",
+		"find": "ok: ok, shape: type(answer) ?? 'null' };",
+		"replace": "okay: ok, shape: type(answer) ?? 'null' };",
+		"probe": "packages/ci/probes/agent/ctl_selftest.uc",
+		"expect": "every row carries exactly the four keys the controller promises"
+	},
+	{
+		"label": "subscriber stops answering the store's own rejoin state - selftest can no longer say which re-attach path fired the last time this process lost netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/selftest.uc",
+		"find": "\t\tsubscriber: rejoin(),",
+		"replace": "\t\tsubscriber: null,",
+		"probe": "packages/ci/probes/agent/ctl_selftest.uc",
+		"expect": "subscriber is the store's own rejoin answer, not a copy this controller invented"
+	}
+]

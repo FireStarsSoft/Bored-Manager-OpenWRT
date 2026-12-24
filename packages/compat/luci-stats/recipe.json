@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "id": "openwrt-25.12.5-x86-64-luci-ipv6-stats",
+  "portable": false,
+  "firmware": {
+    "version": "25.12.5",
+    "revision": "r33051-f5dae5ece4",
+    "target": "x86/64",
+    "architecture": "x86_64"
+  },
+  "sdk": {
+    "file": "openwrt-sdk-25.12.5-x86-64_gcc-14.3.0_musl.Linux-x86_64.tar.zst",
+    "sha256": "0c8df0151a1e88feb7c03d694d61f6a18d51872815b7c811d76e2b77504d5e9c"
+  },
+  "owner": "luci-base-26.180.75667~128a781",
+  "path": "/usr/share/rpcd/ucode/luci",
+  "originalSha256": "6f9d972958d9cfb8a7ba421f38f0a5b03718ffeb0e30d460b64c9faf725fc54e",
+  "patchedSha256": "8fb88cb637b8e3c38f0ac1a3740ece6c822005afab929a88f5ebf628b45ef081",
+  "patch": {
+    "file": "100-published-ipv6-stats.patch",
+    "sha256": "59a714a2fcb0ed3f29ca995f8996eefa59fb3093eac03b70d56a3ad0f7e1b1d1"
+  },
+  "source": "feeds/luci/modules/luci-base/root/usr/share/rpcd/ucode/luci",
+  "sourceCommit": "128a7812f4be233c5dd7f7466f534fd888785caf"
+}

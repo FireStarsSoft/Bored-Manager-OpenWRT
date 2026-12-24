@@ -11,13 +11,14 @@
  * before 2.4.0 answers "Method not found", which the manager turns into the
  * sentence naming the update rather than into a failed call.
  *
- * Everything below is optional, and that is the contract rather than
- * defensiveness: the report is built from facts a router may not answer, and a
- * fact it would not answer arrives as null. `normalize.ts` is where null
- * becomes something a page can render, and it is the only place that decides
- * what an absent fact looks like.
+ * Every top-level key is optional, because a refusal answers `{ok:false,
+ * reason}` and nothing else; inside a part, a fact the router could not read
+ * arrives as null rather than absent, and the records say which ones can.
+ * `normalize.ts` is where null becomes something a page can render, and it is
+ * the only place that decides what an absent fact looks like.
  */
 import { AGENT_OBJECT, objectCall, type AgentCallResult, type AgentDeps } from './client'
+import type { AgentRecords, AgentReplies } from './contract'
 
 /** The first packages release whose agent publishes `capacity`. */
 export const CAPACITY_AGENT_RELEASE = '2.4.0'
@@ -29,145 +30,21 @@ export const CAPACITY_AGENT_RELEASE = '2.4.0'
  */
 const CAPACITY_TIMEOUT_MS = 20_000
 
-export interface RawCapacityFix {
-  kind?: string
-  args?: Record<string, unknown>
-}
-
-export interface RawCapacityFinding {
-  key?: string
-  level?: string
-  label?: string
-  detail?: string
-  fix?: RawCapacityFix | null
-  values?: Record<string, unknown>
-}
-
-export interface RawCapacityTier {
-  current?: string
-  label?: string
-  needs?: string[]
-  next?: { at?: number; label?: string; changes?: string[] } | null
-}
-
-export interface RawCapacityDimension {
-  sessions?: number | null
-  bindings?: number | null
-}
-
-export interface RawCapacity {
-  ok?: boolean
-  reason?: string
-  at?: number
-  estimate?: boolean
-  cachedAt?: number
-  fresh?: boolean
-  stale?: boolean
-
-  hardware?: {
-    board?: string
-    arch?: string
-    target?: string
-    openwrt?: string
-    kernel?: string
-    cpus?: number | null
-    cpuModel?: string
-    memTotalKb?: number | null
-    memAvailableKb?: number | null
-    memAvailableEstimated?: boolean
-    flashTotalKb?: number | null
-    flashFreeKb?: number | null
-    flashMount?: string
-    nicCount?: number
-    nicsKnown?: boolean
-    load1?: number
-    load5?: number
-    load15?: number
-  }
-
-  software?: {
-    release?: string
-    packages?: { agent?: string; wanbind?: string | null; pppoe?: string | null; luci?: string | null }
-    fw4?: boolean
-    fw4Loaded?: boolean | null
-    flowOffload?: boolean | null
-    flowOffloadKernel?: boolean | null
-    hwOffload?: { configured?: boolean | null; capable?: string }
-    conntrackMax?: number | null
-    conntrackCount?: number | null
-    gcThresh1?: number | null
-    gcThresh2?: number | null
-    gcThresh3?: number | null
-    leaseMax?: number | null
-    leaseMaxDefault?: boolean
-  }
-
-  load?: {
-    configured?: {
-      pools?: Array<{ id?: string; prefix?: string; zone?: string; members?: number }>
-      members?: number
-      instances?: number
-      bindings?: number
-      prefsClaimed?: number
-      rangedClients?: number
-      zones?: Array<{ name?: string; networks?: number; devices?: number }>
-    }
-    live?: {
-      sessionsUp?: number
-      bound?: number
-      leases?: number
-      ipRules?: number | null
-      conntrackCount?: number | null
-    }
-    answered?: { wanbind?: boolean; pppoe?: boolean }
-    clients?: number
-    instanceId?: string
-  }
-
-  needed?: {
-    memKb?: number | null
-    idleKb?: number | null
-    reserveKb?: number | null
-    conntrackFullKb?: number
-    cpus?: number
-    flashKb?: number
-    flowOffload?: boolean
-    conntrackMax?: number
-    gcThresh1?: number
-    gcThresh2?: number
-    gcThresh3?: number
-    conntrackMemCapped?: boolean
-    leaseMax?: number
-    prefs?: number
-    pools?: number
-  }
-
-  requirements?: RawCapacityFinding[]
-  issues?: RawCapacityFinding[]
-
-  tiers?: { sessions?: RawCapacityTier; bindings?: RawCapacityTier }
-
-  ceiling?: {
-    sessions?: number | null
-    bindings?: number | null
-    limitedBy?: { sessions?: string; bindings?: string }
-    dimensions?: Record<string, RawCapacityDimension | number | null>
-    basis?: {
-      kbPerSession?: number
-      kbPerBinding?: number
-      kbPerClient?: number
-      reserveKb?: number | null
-      calibrated?: boolean
-      calibratedOn?: string
-      arch?: string
-      archMatch?: boolean
-      definition?: string
-    }
-  }
-
-  stability?: { level?: string; reason?: string }
-  constants?: Array<{ name?: string; value?: number; unit?: string; source?: string; calibrated?: boolean }>
-}
+/**
+ * The reply and its parts, as the contract records them.
+ *
+ * Generated since T83 (O114), not written here: the records are measured off
+ * `ctl/capacity.uc`, `ctl/hardware.uc` and `model/capacity_*.uc`, and the
+ * hand copy this replaced had drifted from them in the direction that costs
+ * most - it said `load1` was always a number (the router sends null when
+ * `/proc/loadavg` will not parse), and it had no room for the table band,
+ * the per-port list or `swapKb`, which the router sends on every call.
+ */
+export type RawCapacity = AgentReplies.CapacityReply
+export type RawCapacityFinding = AgentRecords.CapacityFinding
+export type RawCapacityFix = AgentRecords.CapacityFix
+export type RawCapacityTier = AgentRecords.CapacityTier
+export type RawCapacityDimension = AgentRecords.CapacityDimension
 
 /** Ask the router. `refresh` skips the agent's own ten-second cache. */
 export function agentCapacity(

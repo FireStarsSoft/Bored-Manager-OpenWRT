@@ -1,0 +1,202 @@
+[
+	{
+		"label": "lastErrorOf reading the FIRST error - a session that failed for one reason and then another shows the reason it failed an hour ago, and an operator chases a cable for an authentication fault - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tlet last = list[length(list) - 1];",
+		"replace": "\tlet last = list[0];",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "AND CARRIES THE LAST ERROR, NOT THE FIRST - netifd appends, so the last entry is why it failed THIS time, while api/netifd.errorCode hands back errors[0]"
+	},
+	{
+		"label": "foldOne taking api/netifd-s own errorCode - which is errors[0], the oldest entry, so every row shows the first failure of the day for ever - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\t\terrorCode: lastErrorOf(one),",
+		"replace": "\t\terrorCode: one.errorCode,",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "AND CARRIES THE LAST ERROR, NOT THE FIRST - netifd appends, so the last entry is why it failed THIS time, while api/netifd.errorCode hands back errors[0]"
+	},
+	{
+		"label": "foldOne handing the address through as the api built it - `ptp` appears inside every SessionRow.ipv4 on the wire, a contract key nobody declared - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\t\tipv4: (type(one.ipv4) == 'object') ? { addr: one.ipv4.addr, mask: number(one.ipv4.mask, 32) } : null,",
+		"replace": "\t\tipv4: one.ipv4,",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "and no third key inside the address, which the wire has never carried"
+	},
+	{
+		"label": "foldOne writing table 0 where netifd carries none - netifd omits ip4table for 0 (ubus.c:858-859), so every down session claims routing table zero and a page draws it as a table the session owns - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\t\ttable: number(one.table, 0) ? number(one.table, 0) : null",
+		"replace": "\t\ttable: number(one.table, 0)",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "an interface with no ip4table reads as null rather than as table zero"
+	},
+	{
+		"label": "foldOne counting an interface no pool owns - the router-s own lan and every foreign interface are counted as folds, so the one number that says how much of a dump was ours says the whole dump was - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tlet st = state.bySection[one.name];\n\n\tif (!st)\n\t\treturn false;\n\n\tstate.counts.folds++;",
+		"replace": "\tlet st = state.bySection[one.name];\n\n\tstate.counts.folds++;\n\n\tif (!st)\n\t\treturn false;",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "the fill folded three interfaces and ignored the router-s own lan"
+	},
+	{
+		"label": "a notify completing the table it lands in - one session arriving makes the daemon claim it has read all five thousand, and the watchdog redials every one it has not looked at - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tif (!length(text(one.name)))\n\t\treturn false;\n\n\treturn foldOne(one, time());",
+		"replace": "\tif (!length(text(one.name)))\n\t\treturn false;\n\n\tlet folded = foldOne(one, time());\n\n\tif (folded)\n\t\tstate.complete = true;\n\n\treturn folded;",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "a notify does not make a table complete"
+	},
+	{
+		"label": "begin() not subscribing at all - every session state arrives only when the audit reaches it, so a line that dropped is up for as long as a sweep takes - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tlet handle = netifdSubscribe(fold, (type(onLost)",
+		"replace": "\tlet handle = null; let unused = (fold, (type(onLost)",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "the daemon subscribed BEFORE it filled"
+	},
+	{
+		"label": "a refused dump treated as a fill - the tables say they have been read whole when nothing has read them, which is the precise lie the complete flag exists to refuse - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\t\tstate.counts.refused++;\n\t\tstate.source = 'audit';",
+		"replace": "\t\tstate.counts.refused++;\n\t\tstate.source = 'audit';\n\t\tsetComplete(true);",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "and the tables say they have not been read"
+	},
+	{
+		"label": "a refused dump counted as netifd being silent - a router that is simply bigger than one dump reads as a router whose netifd has stopped answering, and every page draws the blind warning for ever - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\t\tarmAudit();\n\t\tcarryProgress();\n\t\tdebug('live: the dump was refused (' + reasonOf(answer) +",
+		"replace": "\t\tarmAudit();\n\t\tcarryProgress();\n\t\tnoteBlind('dump', now);\n\t\tdebug('live: the dump was refused (' + reasonOf(answer) +",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "a refusal is not a silence: nothing is counted blind"
+	},
+	{
+		"label": "the 60 s dump audit asking above the ceiling - the one call §2.2-s H3 row exists to stop is made every minute on the largest routers in the fleet, and refused every time - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tif (state.indexSize > dumpMax(null))\n\t\treturn null;",
+		"replace": "\tif (false)\n\t\treturn null;",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "the dump audit does not even ask above the ceiling"
+	},
+	{
+		"label": "tick() sweeping while netifd itself is known to be gone - every name answers NOT_FOUND, the sweep finishes over an empty router and the tables report themselves completely read five seconds after a network restart - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tif (state.detached || state.auditor === null)\n\t\treturn null;",
+		"replace": "\tif (state.auditor === null)\n\t\treturn null;",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "NOTHING IS ASKED WHILE THE ANSWERER IS KNOWN TO BE GONE - a sweep against no netifd reads NOT_FOUND for every name and would finish a sweep over an empty router"
+	},
+	{
+		"label": "a sweep that went dark saying nothing - netifd stops answering per-name reads and the daemon keeps drawing every row as live, with no warning anywhere - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\t\tstate.counts.dark += length(answer.dark);\n\t\tnoteBlind('audit', now);",
+		"replace": "\t\tstate.counts.dark += length(answer.dark);",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "a router whose audit went dark is one this daemon says it cannot see"
+	},
+	{
+		"label": "the sweep counter moving only when the tables first go complete - `sweeps` stops being a count of passes over the member list and becomes a boolean nobody can read as a rate - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tif (swept > state.sweepSeen) {\n\t\tstate.counts.sweeps += (swept - state.sweepSeen);\n\t\tstate.sweepSeen = swept;\n\t}",
+		"replace": "\tif (swept > state.sweepSeen && !state.complete) {\n\t\tstate.counts.sweeps += (swept - state.sweepSeen);\n\t\tstate.sweepSeen = swept;\n\t}",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "and when it answers again the sweep counts"
+	},
+	{
+		"label": "carryProgress leaving `auditing` on a table that has been read - every reply says the daemon is part way through an audit that finished, so a page shows a progress bar that never disappears - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\t\tsessionsModel.setAuditing(st, state.complete ? null : held);",
+		"replace": "\t\tsessionsModel.setAuditing(st, held);",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "and the table stops saying it too"
+	},
+	{
+		"label": "readState answering read:true whatever the tables hold - the envelope key every surface trusts stops meaning anything, and a router one tick into a five-thousand-session audit reports itself fully read - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\t\tread: state.complete && configRead,\n\t\tcomplete: state.complete && configRead,",
+		"replace": "\t\tread: true,\n\t\tcomplete: state.complete && configRead,",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "info says so in the envelope-s own word"
+	},
+	{
+		"label": "kernelEvent reading the wrong attribute off the netlink message - `dev` is what rtnl carries, so nothing is ever queued and the kernel road is dead code that looks alive - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tlet dev = text(objectOr(message.msg).dev);",
+		"replace": "\tlet dev = text(objectOr(message.msg).ifname);",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "a netlink message about one of our devices queues a read"
+	},
+	{
+		"label": "listenKernel handing groups and commands over the wrong way round - the listener registers, is valid, and is never called: `groups` decides what reaches the socket and `cmds` which listener is called once it has - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\t\t[ C.RTNLGRP_LINK, C.RTNLGRP_IPV4_IFADDR ],\n\t\t[ C.RTM_NEWLINK, C.RTM_DELLINK, C.RTM_NEWADDR, C.RTM_DELADDR ],",
+		"replace": "\t\t[ C.RTM_NEWLINK, C.RTM_DELLINK, C.RTM_NEWADDR, C.RTM_DELADDR ],\n\t\t[ C.RTNLGRP_LINK, C.RTNLGRP_IPV4_IFADDR ],",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "a netlink message about one of our devices queues a read"
+	},
+	{
+		"label": "markPriority queueing a device no pool owns - every ppp interface on the router, ours or not, costs a status call, and a busy router spends its whole budget reading somebody else-s sessions - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tif (!exists(state.bySection, section) || state.priority[section] === true)",
+		"replace": "\tif (state.priority[section] === true)",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "a message about a device no pool owns queues nothing"
+	},
+	{
+		"label": "the priority queue never drained - the kernel names the member that just changed and the daemon still waits for its turn in a sweep a hundred seconds long - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tif (state.priorityCount == 0)\n\t\treturn 0;",
+		"replace": "\tif (true)\n\t\treturn 0;",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "the tick read the queued name first and then swept the three members"
+	},
+	{
+		"label": "the lost handler never bound - ucode does not hoist, so `begin()` reaching for a function declared below it is exactly this: the object goes away, nothing answers, and every reply keeps claiming the rows are live - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "lostHandler = lost;",
+		"replace": "lostHandler = null;",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "the store hears the object go and says it cannot vouch for the rows"
+	},
+	{
+		"label": "lost() keeping the tables marked read - the daemon holds the last thing netifd said and presents it as the router, with netifd gone and nothing correcting it - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tstate.sweepSeen = 0;\n\n\tsetComplete(false);",
+		"replace": "\tstate.sweepSeen = 0;",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "the store hears the object go and says it cannot vouch for the rows"
+	},
+	{
+		"label": "nothing re-subscribing after netifd came back - the rows are kept, the flag is dropped, and the daemon waits for a restart that nobody will do: every reply says read:false for ever - reds runtime/pppoe_daemon",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/runtime/rejoin.uc",
+		"find": "\tonRemove = function(id) {\n\t\tstoreLost();\n\t\tsubscribed = false;\n\t\tarm();\n\t};",
+		"replace": "\tonRemove = function(id) {\n\t\tstoreLost();\n\t\tsubscribed = false;\n\t};",
+		"probe": "packages/ci/probes/runtime/pppoe_daemon.uc",
+		"expect": "and is no longer detached"
+	},
+	{
+		"label": "the watchdog redialling off the waiting set rather than through the model - the one refusal that holds while a table has not been read whole is bypassed, and a daemon a tenth of the way through an audit redials the nine tenths it has not looked at - reds pppoe/ctl/live",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\t\tlet due = sessionsModel.dueForRedial(st, state.main.redialAfter, budget, now);",
+		"replace": "\t\tlet due = keys(st.waiting);",
+		"probe": "packages/ci/probes/pppoe/ctl_live.uc",
+		"expect": "the watchdog redialled nothing while the tables are not read whole"
+	},
+	{
+		"label": "the pass no longer reporting what was folded into it - the one number that says how much of the router reached the tables in the last window reads zero on every router, healthy or blind - reds pool-scale",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tstate.pass.dumpEntries = state.folded;",
+		"replace": "\tstate.pass.dumpEntries = 0;",
+		"probe": "packages/ci/probes/pool-scale.uc",
+		"expect": "the fill folded every member and nothing else"
+	},
+	{
+		"label": "load() not re-pointing the audit at the members a rebuild added - a pool created while the daemon is running is never swept, so its sessions stay unread until a restart - reds pool-scale",
+		"file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/ctl/live.uc",
+		"find": "\tif (state.auditor !== null) {\n\t\tstate.auditor.names(auditNames());\n\t\tcarryProgress();\n\t}",
+		"replace": "\tif (false) {\n\t\tstate.auditor.names(auditNames());\n\t\tcarryProgress();\n\t}",
+		"probe": "packages/ci/probes/pool-scale.uc",
+		"expect": "a pool created while the daemon is running joins the sweep at once"
+	}
+]

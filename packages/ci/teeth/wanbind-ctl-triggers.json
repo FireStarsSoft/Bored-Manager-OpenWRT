@@ -1,0 +1,58 @@
+[
+	{
+		"label": "the trigger set built from usable bindings only - the shell hook's `uci show | sed` read the file as text and knew nothing of `refuseDirect`'s verdict, so a binding refused for its numbers still named a real WAN; built from `directBindings` instead, the interface an operator is staring at while they fix a bad pref stops reconciling early the moment it is refused - reds wanbind/ctl_triggers",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/triggers.uc",
+		"find": "\tfor (let one in cfg.directConfigured(snap)) {",
+		"replace": "\tfor (let one in cfg.directBindings(snap)) {",
+		"probe": "packages/ci/probes/wanbind/ctl_triggers.uc",
+		"expect": "a refused binding's wan and lan are in the set anyway, and a disabled instance's lan is not"
+	},
+	{
+		"label": "a disabled instance's lan and carrier recorded anyway - an instance that is switched off seats nobody and `ctl/reload.uc` never builds it an engine state, so its carrier arming this file's coalescer is a pass for a LAN nothing here is running - reds wanbind/ctl_triggers",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/triggers.uc",
+		"find": "\t\tif (!one.enabled)\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/wanbind/ctl_triggers.uc",
+		"expect": "a carrier belonging only to a disabled instance does not pass"
+	},
+	{
+		"label": "the up/down edge dropped, so every fold is read as a transition - the hook's own filter was `ifupdate is netifd's running commentary... while up and down are the two events a binding's state actually turns on`; dropped, a router that dials arms this daemon's coalescer once a second for every session's address renewal - reds wanbind/ctl_triggers",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/triggers.uc",
+		"find": "\treturn before.up !== after.up;",
+		"replace": "\treturn true;",
+		"probe": "packages/ci/probes/wanbind/ctl_triggers.uc",
+		"expect": "a named wan with no up/down edge does not pass"
+	},
+	{
+		"label": "an interface's arrival or departure no longer counts as a transition - `before`/`after` either side of one fold is exactly what `fold()` cannot hand this file any other way, and reading a null side as \"nothing changed\" is a WAN that comes up dialled and never triggers the early pass its own binding was waiting for - reds wanbind/ctl_triggers",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/triggers.uc",
+		"find": "\tif (before == null || after == null)\n\t\treturn before != after;",
+		"replace": "\tif (before == null || after == null)\n\t\treturn false;",
+		"probe": "packages/ci/probes/wanbind/ctl_triggers.uc",
+		"expect": "a named direct wan passes on arrival"
+	},
+	{
+		"label": "the name lookup dropped, so only carrier decides - a one-to-one binding's own wan is not on any instance's carrier at all, so with this gone a binding's WAN coming back never arms the coalescer the hook always fired for - reds wanbind/ctl_triggers",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/triggers.uc",
+		"find": "\tif (state.names[name] === true)\n\t\treturn true;\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/ctl_triggers.uc",
+		"expect": "a named instance lan passes on departure"
+	},
+	{
+		"label": "the carrier test dropped to `device` alone - a PPPoE pool in direct carrier mode rides one macvlan per member and a member's `l3Device` is what a session actually dials over, so a pool WAN that never surfaces on `device` stops arming a pass the moment it comes up or drops - reds wanbind/ctl_triggers",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/triggers.uc",
+		"find": "\t\tif (carrierMatches(one.device, carrier) || carrierMatches(one.l3Device, carrier))",
+		"replace": "\t\tif (carrierMatches(one.device, carrier))",
+		"probe": "packages/ci/probes/wanbind/ctl_triggers.uc",
+		"expect": "an unnamed pool WAN passes by carrier, off the last-known l3Device"
+	},
+	{
+		"label": "the carrier test always reads `before` - an interface that just arrived has no `before` at all, so a pool WAN dialling for the first time is read off nothing and this file never learns it exists until the thirty-second timer gets there - reds wanbind/ctl_triggers",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/triggers.uc",
+		"find": "\tlet one = (after != null) ? after : before;",
+		"replace": "\tlet one = before;",
+		"probe": "packages/ci/probes/wanbind/ctl_triggers.uc",
+		"expect": "an unnamed pool WAN passes by carrier on arrival, off the fresh device"
+	}
+]

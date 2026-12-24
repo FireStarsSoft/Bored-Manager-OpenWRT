@@ -1,0 +1,106 @@
+[
+	{
+		"label": "the check allocates the WAN's routing table the way the write does - a page asking on every keystroke writes `option ip4table` into /etc/config/network and reloads netifd for a binding nobody has saved - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_check.uc",
+		"find": "\tlet planned = planModel.plan(args, bindCtl.context(args, ctx));",
+		"replace": "\tlet planned = planModel.plan(args, bindCtl.context(args, ctx));\n\tif (planned.ok && planned.allocated.writeTable)\n\t\tbindCtl.bind(args);",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "and the WAN it named was not given a routing table either"
+	},
+	{
+		"label": "the write controller building its own receipt - `bindings()` folds this daemon's pass rows into what the file says, which is a surface's question; a write controller reaching for it is a controller importing a view - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\tif (due)\n\t\treturn { ok: true, id: id, pending: true, due: due };\n\n\treturn { ok: true, id: id };",
+		"replace": "\tif (due)\n\t\treturn { ok: true, id: id, pending: true, due: due, binding: null };\n\n\treturn { ok: true, id: id, binding: null };",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "and hands back no row - that is the door-s to compose"
+	},
+	{
+		"label": "the section restored from the record instead of from the raw options - a section put back comes back carrying an `option when_down` this daemon invented, and reads differently the day a default moves - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\tlet all = uci.get_all(PACKAGE, id);\n\treturn (type(all) == 'object') ? all : null;",
+		"replace": "\tlet all = uci.get_all(PACKAGE, id);\n\n\tif (type(all) != 'object')\n\t\treturn null;\n\n\tall.when_down = 'fallback';\n\n\treturn all;",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "and does NOT carry a when_down the section never had"
+	},
+	{
+		"label": "a restore that leaves behind what the refused write added - the option the edit wrote stays in the file after the edit was undone, so a section nobody accepted keeps half of it - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\t// And the options this write added that were not there before it.\n\tif (type(now) == 'object') {",
+		"replace": "\t// And the options this write added that were not there before it.\n\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "the restore took the option the edit added back out"
+	},
+	{
+		"label": "the undo of a refused CREATE stops being the delete - a section nothing accepted is left in /etc/config/bm_wanbind for the next pass to act on - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\t// The correct undo of a refused create is the delete.\n\tif (!kept) {\n\t\tuci.delete(PACKAGE, id);\n\t\treturn true;\n\t}",
+		"replace": "\t// The correct undo of a refused create is the delete.\n\tif (!kept)\n\t\treturn true;",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "restoring a create that was refused deletes the section"
+	},
+	{
+		"label": "a batch committing per entry - five hundred bindings are five hundred commits to flash, which is what handing the write path to the router was meant to stop - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_many.uc",
+		"find": "\t\tbindCtl.writeBindSection(uci, planned.spec);\n\t\tpush(specs, planned.spec);",
+		"replace": "\t\tbindCtl.writeBindSection(uci, planned.spec);\n\t\tuci.commit(PACKAGE);\n\t\tpush(specs, planned.spec);",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "in ONE commit of bm_wanbind, not one per entry"
+	},
+	{
+		"label": "one refused entry refusing the batch - a module handing over five hundred records loses four hundred and ninety-nine of them to one bad row - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_many.uc",
+		"find": "\t\tif (!planned.ok) {\n\t\t\tpush(results, { id: trim(text(entry.id)), ok: false, pref: 0, table: 0, reason: planned.reason });\n\t\t\tcontinue;\n\t\t}",
+		"replace": "\t\tif (!planned.ok)\n\t\t\treturn { ok: false, reason: planned.reason };",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "a batch with one bad entry still writes the good one"
+	},
+	{
+		"label": "the door answering the controller's own shape instead of composing the row (`view/ubus_write.uc`'s `receipt` since T64, moved from `service.receipt`) - every surface that draws a binding after a save gets `binding: null` and reads it as a write that did nothing - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/view/ubus_write.uc",
+		"find": "\tlet listed = bindCtl.bindings(answer.id);\n\tlet row = length(listed.bindings) ? listed.bindings[0] : null;",
+		"replace": "\tlet row = null;",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "and carries the row a surface draws"
+	},
+	{
+		"label": "binding validation writes a routing table and binding before Save - reds the no-commit assertion in wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_check.uc",
+		"find": "\tlet planned = planModel.plan(args, bindCtl.context(args, ctx));",
+		"replace": "\tlet planned = planModel.plan(args, bindCtl.context(args, ctx));\n\tif (planned.ok && planned.allocated.writeTable)\n\t\tbindCtl.bind(args);",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "it commits nothing at all"
+	},
+	{
+		"label": "binding validation reports a different refusal from the write for the same input - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_check.uc",
+		"find": "\tlet planned = planModel.plan(args, bindCtl.context(args, ctx));",
+		"replace": "\tlet planned = planModel.plan(args, bindCtl.context(args, ctx));\n\tif (!planned.ok)\n\t\tfor (let one in planned.findings)\n\t\t\tif (one.level == 'error') one.detail = 'A different refusal';",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "the check had already shown the sentence the write gives"
+	},
+	{
+		"label": "the four writes no longer arming when asked - O109 resolved at T63, and a caller that sends guard:'arm' through the door gets no snapshot - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\treturn withGuardAsync(guardFor(sent, arms), 'bind', () => write(sent), caller, done);",
+		"replace": "\treturn withGuardAsync('off', 'bind', () => write(sent), caller, done);",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "bind asked for a guard through the door reaches guard_arm"
+	},
+	{
+		"label": "unbind_many no longer arming when asked - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind_many.uc",
+		"find": "\treturn withGuardAsync(bindCtl.guardFor(sent, arms), 'unbind_many', () => removeMany(sent), caller, done);",
+		"replace": "\treturn withGuardAsync('off', 'unbind_many', () => removeMany(sent), caller, done);",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "and so do bind_many, unbind and unbind_many"
+	},
+	{
+		"label": "guard:'off' read as a request to arm - a caller that deliberately sent off, the handover among them, gets a snapshot and a countdown - reds wanbind/ctl_bind",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/bind.uc",
+		"find": "\tif (guard == null || (type(guard) == 'string' && (trim(guard) == '' || lc(trim(guard)) == 'off')))\n\t\treturn 'off';",
+		"replace": "\tif (guard == null || (type(guard) == 'string' && (trim(guard) == '' || lc(trim(guard)) == 'off')))\n\t\treturn 'arm';",
+		"probe": "packages/ci/probes/wanbind/ctl_bind.uc",
+		"expect": "none of the four write verbs reaches guard_arm when told off"
+	}
+]

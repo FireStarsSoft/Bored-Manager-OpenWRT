@@ -1,0 +1,434 @@
+[
+	{
+		"label": "the legacy data.ip4table spelling is no longer read - a 2.5.0 proto handler's table becomes invisible - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tif (!table)\n\t\ttable = number(data.ip4table, 0);",
+		"replace": "\tif (false)\n\t\ttable = number(data.ip4table, 0);",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "THE LEGACY data.ip4table SPELLING IS STILL READ"
+	},
+	{
+		"label": "errors[] never becomes errorCode - a session down on AUTH_FAILED reports no reason at all - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\terrorCode: length(errors) ? errors[0].code : null,",
+		"replace": "\t\terrorCode: null,",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "ERRORS BECOME errorCode"
+	},
+	{
+		"label": "ptpaddress dropped - the PPPoE peer, which is the gateway, is gone (ubus.c:547-551) - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\treturn { addr: addr, mask: number(one.mask, 32), ptp: length(ptp) ? ptp : null };",
+		"replace": "\t\treturn { addr: addr, mask: number(one.mask, 32), ptp: null };",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND ITS POINT-TO-POINT PEER, which for PPPoE is the gateway (ubus.c:547-551)"
+	},
+	{
+		"label": "the DUMP_MAX policy refusal removed - a pass on a 2000-interface router asks netifd for the lot - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tif (known > max)\n\t\treturn tooLarge('known', known, max);",
+		"replace": "\tif (false)\n\t\treturn tooLarge('known', known, max);",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "dump ABOVE dump_max IS REFUSED BY POLICY"
+	},
+	{
+		"label": "boot bypasses the size guard and can disconnect netifd with an oversized dump - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tif (known > max)\n\t\treturn tooLarge('known', known, max);",
+		"replace": "\tif (options.atStart !== true && known > max)\n\t\treturn tooLarge('known', known, max);",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AT START AN OVERSIZED DUMP IS REFUSED BEFORE RPC"
+	},
+	{
+		"label": "dump_max no longer read from uci - an operator raising the ceiling changes nothing - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tlet want = number(uci.get('bm_agent', 'main', 'dump_max'), DUMP_MAX);",
+		"replace": "\tlet want = DUMP_MAX;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "and bm_agent.main.dump_max overrides it"
+	},
+	{
+		"label": "a dump netifd did not answer becomes an EMPTY LIST - every interface on the router reads as gone - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\treturn blind('network.interface dump', answer.reason);",
+		"replace": "\t\treturn { ok: true, ifaces: [], bytes: 0 };",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "A DUMP NETIFD DOES NOT ANSWER IS NULL, NOT AN EMPTY LIST"
+	},
+	{
+		"label": "status forgets to put the name back - the per-name reply carries none, so every status answers a null iface - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tlet iface = normalise(answer.data, name);",
+		"replace": "\tlet iface = normalise(answer.data, null);",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "and the reply became an interface object"
+	},
+	{
+		"label": "status stops validating the name - anything a caller holds goes into a ubus object path - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tif (type(name) != 'string' || !match(name, NAME)) {\n\t\terr('netifd.status refused: '",
+		"replace": "\tif (false) {\n\t\terr('netifd.status refused: '",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "with INVALID_ARGUMENT rather than a bus status"
+	},
+	{
+		"label": "up/down stop validating the name - the same hole on the two calls that change the router - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tif (type(name) != 'string' || !match(name, NAME)) {\n\t\terr('netifd.' + method + ' refused: '",
+		"replace": "\tif (false) {\n\t\terr('netifd.' + method + ' refused: '",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "and it was THIS FILE that refused it, before any path was built"
+	},
+	{
+		"label": "a name netifd genuinely does not have counted as blind - an answer read as a silence - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tif (code != STATUS_NOT_FOUND)\n\t\t\tblind(PREFIX + name + ' status', answer.reason);",
+		"replace": "\t\tblind(PREFIX + name + ' status', answer.reason);",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "a name netifd does not know is NOT counted as blind - it is an answer"
+	},
+	{
+		"label": "reload answers true without reaching netifd - and only the status read-back can tell, because there is no notify - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tlet answer = callBus('network', 'reload', {});",
+		"replace": "\tlet answer = { ok: true };",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "THE EFFECT IS READ BACK WITH status(name), which is reload's whole contract"
+	},
+	{
+		"label": "the notify type filter passes everything - a renew is delivered as an interface event - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tif (kind != 'interface.update' && kind != 'interface.down')\n\t\t\treturn;",
+		"replace": "\t\tif (false)\n\t\t\treturn;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "a notify of another type is not delivered as an interface event"
+	},
+	{
+		"label": "every notify reported as an update - an interface going down looks like one coming up - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tcb({ event: (kind == 'interface.update') ? 'update' : 'down', iface: one });",
+		"replace": "\t\tcb({ event: 'update', iface: one });",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "as a down event"
+	},
+	{
+		"label": "the audit stops at the end of the first sweep - the initial fill happens and nothing is ever corrected again - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tif (at >= length(list)) {\n\t\t\tat = 0;\n",
+		"replace": "\t\tif (at >= length(list)) {\n",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "THE FOURTH SECOND STARTS THE NEXT SWEEP RATHER THAN STOPPING"
+	},
+	{
+		"label": "a router with no interfaces never completes a sweep - complete:false for the life of the process - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tif (length(list) == 0) {\n\t\t\tif (!emptySwept) {\n\t\t\t\temptySwept = true;\n\t\t\t\tsweep++;",
+		"replace": "\t\tif (length(list) == 0) {\n\t\t\tif (!emptySwept) {\n\t\t\t\temptySwept = true;\n\t\t\t\tat = 0;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "a router with no interfaces sweeps in one tick"
+	},
+	{
+		"label": "the audit drops the names it could not read instead of naming them - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\t\t\tpush(missing, list[at]);",
+		"replace": "\t\t\t\tmissing;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND NAMING THE ONE THAT IS NOT"
+	},
+	{
+		"label": "the audit takes any name at all - a hostile one reaches an object path once per sweep, for ever - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tif (type(one) == 'string' && match(one, NAME))\n\t\t\tpush(out, one);",
+		"replace": "\t\tif (type(one) == 'string')\n\t\t\tpush(out, one);",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "a name that is not a section name never reaches the sweep"
+	},
+	{
+		"label": "macaddr answers an empty string where DEV_OPT_MACADDR is not set - absent and blank become the same fact - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tmacaddr: length(mac) ? mac : null,",
+		"replace": "\t\tmacaddr: mac,",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND IT IS NULL WHEN IT IS NOT SET, never an empty string"
+	},
+	{
+		"label": "the old subscription dropped by assignment rather than removed - O34's shape, on netifd's own object - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tif (bus !== deps.bus)\n\t\tdropSubscription('attach');",
+		"replace": "\tif (false)\n\t\tdropSubscription('attach');",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND THE OLD SUBSCRIPTION NO LONGER FIRES"
+	},
+	{
+		"label": "status answers ok:true with a null iface - the caller's next property read raises, and a raise in a ubus handler ends the daemon - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\treturn { ok: (iface !== null), iface: iface, status: 0 };",
+		"replace": "\treturn { ok: true, iface: iface, status: 0 };",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "A REPLY THE BUS CARRIED IS NOT THE SAME AS AN INTERFACE"
+	},
+	{
+		"label": "a second subscribe leaves the first registered - O34's other door, the one a re-subscribe after onRemove goes through - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tdropSubscription('subscribe');",
+		"replace": "\tsubscription;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND THE FIRST ONE NO LONGER DOES - a second subscribe disowns the first"
+	},
+	{
+		"label": "the fake's per-name status reply carries `interface`, which would hide a status that forgot the name - reds api/netifd",
+		"file": "packages/ci/fakes/netifd.uc",
+		"find": "\t\t\t\tdelete reply.interface;",
+		"replace": "\t\t\t\treply.interface = name;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "THE PER-NAME REPLY CARRIES NO interface KEY, so normalise really is given the name"
+	},
+	{
+		"label": "the answer-side ceiling removed - the one dump F16 says is unbounded ingests a router of any size and refusals stays at zero - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tif (length(ifaces) > max)\n\t\treturn tooLarge('answered', length(ifaces), max);",
+		"replace": "\tif (false)\n\t\treturn tooLarge('answered', length(ifaces), max);",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "A DUMP WHOSE ANSWER IS ABOVE THE CEILING IS REFUSED, atStart INCLUDED"
+	},
+	{
+		"label": "the entries a dump could not use are dropped without a count - a short list and a shrinking router become the same fact - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\t\tdropped++;\n\t\t\tcontinue;",
+		"replace": "\t\t\tcontinue;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "THE ENTRIES THAT DO NOT ARE COUNTED, not silently dropped"
+	},
+	{
+		"label": "the dump stops de-duplicating - one name twice becomes two interfaces and the later one wins - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tif (one === null || seen[one.name] === true) {",
+		"replace": "\t\tif (one === null) {",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "and the second name is still there behind it"
+	},
+	{
+		"label": "cold boot ignores configured interfaces and sends an oversized dump - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tif (type(configured) == 'array' && length(configured) > max)",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "COLD START DOES NOT SEND AN OVERSIZED DUMP REQUEST"
+	},
+	{
+		"label": "the sweep folds dark names into missing - a bus that answered nothing reports every interface as gone - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\t\telse if (answer.status == STATUS_NOT_FOUND)\n\t\t\t\tpush(missing, list[at]);",
+		"replace": "\t\t\telse if (true)\n\t\t\t\tpush(missing, list[at]);",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "THE TWO NAMES NETIFD WENT SILENT ON ARE DARK"
+	},
+	{
+		"label": "a sweep that could not read part of itself still counts - the store reads complete off a netifd that answered nothing - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\t\tif (!darkened) {\n\t\t\t\tsweep++;",
+		"replace": "\t\t\tif (true) {\n\t\t\t\tsweep++;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND THE SWEEP DOES NOT COUNT - a sweep that could not read itself is not evidence"
+	},
+	{
+		"label": "the dark latch is read per tick instead of per sweep - a bus that was down for the middle tick of three is forgotten by the tick that finishes the sweep - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tif (at == 0) {\n\t\t\tdone = 0;\n\t\t\tdarkened = false;\n\t\t}",
+		"replace": "\t\tif (at == 0)\n\t\t\tdone = 0;\n\n\t\tdarkened = false;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND THE SWEEP IT FINISHES STILL DOES NOT COUNT - the latch is held across ticks"
+	},
+	{
+		"label": "reset keeps the sweep count - after a netifd restart the store reads complete off readings taken from the daemon that died - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\treset: function() {\n\t\t\tat = 0;\n\t\t\tdone = 0;\n\t\t\tsweep = 0;",
+		"replace": "\t\treset: function() {\n\t\t\tat = 0;\n\t\t\tdone = 0;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND THE SWEEP COUNT WITH IT - the readings behind it came off a netifd that is gone"
+	},
+	{
+		"label": "a retargeted auditor restarts instead of keeping its cursor - a router whose names churn never finishes a sweep - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\t\tat = (index(list, where) >= 0) ? index(list, where) : 0;",
+		"replace": "\t\t\tat = 0;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND THE CURSOR IS KEPT ON THE NAME IT WAS ON - lan is still next"
+	},
+	{
+		"label": "a retargeted list is not filtered - a name that could never reach an object path at construction reaches one through names() - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\t\tlist = validNames(next);",
+		"replace": "\t\t\tlist = arrayOr(next);",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "and a retargeted list is filtered the same way the first one was"
+	},
+	{
+		"label": "reload answers true whatever netifd said - and with no notify to contradict it, the caller reads the old table for ever - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tif (answer.ok === true)\n\t\treturn true;\n\n\terr('netifd.reload was not accepted: '",
+		"replace": "\tif (answer !== null)\n\t\treturn true;\n\n\terr('netifd.reload was not accepted: '",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "A RELOAD NETIFD REFUSES IS FALSE, not a silent success"
+	},
+	{
+		"label": "the fake stops being able to refuse a reload - the one road reload() has that is not the happy one disappears from the fixture - reds api/netifd",
+		"file": "packages/ci/fakes/netifd.uc",
+		"find": "\t\t\t\tif (mute.reload === true)\n\t\t\t\t\treturn null;",
+		"replace": "\t\t\t\tif (false)\n\t\t\t\t\treturn null;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND NOTHING PENDING WAS APPLIED - the read-back still reads the old table"
+	},
+	{
+		"label": "busUsable stops requiring call() - a bus this file said yes to answers null for every read one layer away from the refusal - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\treturn (type(candidate) == 'object' && type(candidate.call) == 'function' &&",
+		"replace": "\treturn (type(candidate) == 'object' &&",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "and a bus with no call() is refused too"
+	},
+	{
+		"label": "only the first error is kept - a session that failed twice reports half of why - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tpush(out, { subsystem: text(one.subsystem), code: code, data: data });",
+		"replace": "\t\tif (!length(out))\n\t\t\tpush(out, { subsystem: text(one.subsystem), code: code, data: data });",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "BOTH ERRORS ARE KEPT - errors is the whole list netifd sent"
+	},
+	{
+		"label": "errorCode taken from the last error rather than the first - the reason a reader keys off is the one netifd recorded last - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\terrorCode: length(errors) ? errors[0].code : null,",
+		"replace": "\t\terrorCode: length(errors) ? errors[length(errors) - 1].code : null,",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND errorCode IS THE FIRST, not the last"
+	},
+	{
+		"label": "errorLast taken from the first error rather than the last - the newest reason, the one the interface is failing for now, is never shown - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\terrorLast: length(errors) ? errors[length(errors) - 1].code : null,",
+		"replace": "\t\terrorLast: length(errors) ? errors[0].code : null,",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND errorLast IS THE LAST - the newest error, why it is failing now (O101)"
+	},
+	{
+		"label": "the address list is read backwards - an interface with a configured and a proto-assigned address answers the wrong one - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tfor (let one in arrayOr(entry['ipv4-address'])) {",
+		"replace": "\tfor (let one in reverse(arrayOr(entry['ipv4-address']))) {",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "THE FIRST ENTRY WINS, which is the CONFIGURED address (ubus.c:868 before :869)"
+	},
+	{
+		"label": "an address entry with no address is taken rather than skipped - the caller is handed an empty string to route on - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tif (!length(addr))\n\t\t\tcontinue;",
+		"replace": "\t\tif (false)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AN ENTRY WITH NO ADDRESS IS SKIPPED, not answered"
+	},
+	{
+		"label": "a missing mask defaults to 24 instead of 32 - a host address becomes a subnet - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "mask: number(one.mask, 32), ptp:",
+		"replace": "mask: number(one.mask, 24), ptp:",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "and an entry with no mask is a host route, 32 (ubus.c:545)"
+	},
+	{
+		"label": "a dot is allowed in a section name - wan.lan addresses network.interface.wan.lan, another object entirely - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "const NAME = /^[A-Za-z0-9_]+$/;",
+		"replace": "const NAME = /^[A-Za-z0-9_.]+$/;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "A NAME WITH A DOT IN IT IS REFUSED - it would address another object"
+	},
+	{
+		"label": "a notify carrying no interface name is delivered anyway - the subscriber is handed an event whose iface is null - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tif (one === null) {\n\t\t\terr('netifd: an ' + kind + ' notify carried no interface name and was dropped');",
+		"replace": "\t\tif (false) {\n\t\t\terr('netifd: an ' + kind + ' notify carried no interface name and was dropped');",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AN UPDATE NOTIFY WITH NO INTERFACE NAME IS DROPPED, not delivered half-built"
+	},
+	{
+		"label": "onRemove is dropped on the floor - the whole netifd-restart recovery path never starts - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\t(type(onRemove) == 'function') ? onRemove : null, [ AGGREGATE ]);",
+		"replace": "\t\tnull, [ AGGREGATE ]);",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "THE onRemove IS CALLED WHEN THE OBJECT GOES AWAY"
+	},
+	{
+		"label": "notifies are never counted - selftest reports a subscription that has delivered nothing - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tcounts.notifies++;",
+		"replace": "\t\tcounts;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "NOTIFIES ARE COUNTED"
+	},
+	{
+		"label": "refusals are never counted - the policy ceiling fires and nothing records that it did - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tcounts.refusals++;",
+		"replace": "\tcounts;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "REFUSALS ARE COUNTED, and separately from blind"
+	},
+	{
+		"label": "completed sweeps are never counted - selftest cannot say whether the audit has been round once - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\t\tif (!darkened) {\n\t\t\t\tsweep++;\n\t\t\t\tcounts.sweeps++;",
+		"replace": "\t\t\tif (!darkened) {\n\t\t\t\tsweep++;\n\t\t\t\tcounts;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "SWEEPS ARE COUNTED"
+	},
+	{
+		"label": "stats hands back the live counter table - a caller can move this file's own numbers and selftest reports whatever it left - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\treturn { ...counts };",
+		"replace": "\treturn counts;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "STATS HANDS BACK A COPY, never the live counters"
+	},
+	{
+		"label": "the sweep reads five names a tick while budget() still says fifty - a 5000-interface router takes a quarter of an hour to fill instead of 100 seconds - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\twhile (taken < step && at < length(list)) {",
+		"replace": "\t\twhile (taken < 5 && at < length(list)) {",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "AND THE DEFAULTED AUDITOR REALLY READS 50 NAMES A TICK"
+	},
+	{
+		"label": "the ceiling a caller hands over is ignored and uci wins instead - a controller loses its own policy - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tif (asked >= 1)\n\t\t\treturn asked;",
+		"replace": "\t\tif (false)\n\t\t\treturn asked;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "A CEILING HANDED OVER BEATS UCI"
+	},
+	{
+		"label": "dump() stops passing opts.max down, so the per-call ceiling silently becomes the uci one - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\tlet max = dumpMax(options.max);",
+		"replace": "\tlet max = dumpMax();",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "and dump() passes opts.max down to it"
+	},
+	{
+		"label": "the guard on a handed-over ceiling dropped - an unusable one becomes the ceiling instead of falling through to uci - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\tif (asked >= 1)\n\t\t\treturn asked;",
+		"replace": "\t\treturn asked;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "a zero handed over falls through to uci"
+	},
+	{
+		"label": "an empty interface list counts a sweep on every tick again - the runtime ticks once a second, so the quietest router in the fleet adds 86,400 sweeps a day - reds api/netifd",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/netifd.uc",
+		"find": "\t\t\tif (!emptySwept) {\n\t\t\t\temptySwept = true;",
+		"replace": "\t\t\tif (true) {\n\t\t\t\temptySwept = true;",
+		"probe": "packages/ci/probes/api/netifd.uc",
+		"expect": "and a second tick over the same empty list adds none"
+	}
+]

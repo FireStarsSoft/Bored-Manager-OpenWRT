@@ -3,9 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { OkResult } from '@shared/types'
 import type { ModuleExecResult } from '@shared/modules'
 import activate from '../../openwrt/main/index'
+import { fakeAgent } from '../helpers/agent'
 import { moduleHarness, sharedModuleConfig } from '../helpers/module-harness'
-import { BINDING_AGENT_INFO, isProbeCommand, routerProbeOutput } from '../helpers/router'
-import { fakeWanbind, instanceConfig, type WanbindDaemon } from '../helpers/wanbind'
+import { BINDING_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
+import { fakeWanbind, instanceConfig, wanbindClient, type WanbindDaemon } from '../helpers/wanbind'
 
 /**
  * An instance could be created, started, stopped and deleted, and never edited.
@@ -53,54 +54,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers()
 })
-
-/**
- * One LAN with an address, one WAN with a table, and one lease on it.
- *
- * `===RULESOK===` has to say 1 or the sweep reads as "the router would not
- * answer about its rules" and no sample is produced at all - which is not a
- * detail here, because the tick that fetches the daemon's answers is the same
- * tick, so every case below would run against a module that has never asked.
- */
-function sweepAnswer(): ModuleExecResult {
-  return ok(
-    [
-      '===SYS===',
-      JSON.stringify({ uptime: 3600, load: [0, 0, 0], memory: { total: 1, free: 1 } }),
-      '===DEV===',
-      '===POOL=== 0 0 0',
-      '===LEASES===',
-      '1900000000 aa:bb:cc:dd:ee:01 10.0.0.11 laptop *',
-      '===RULES===',
-      '===RULESOK===',
-      '1',
-      '===DUMP===',
-      JSON.stringify({
-        interface: [
-          {
-            interface: 'lan',
-            proto: 'static',
-            device: 'br-lan',
-            l3_device: 'br-lan',
-            up: true,
-            'ipv4-address': [{ address: '10.0.0.1', mask: 24 }],
-            uptime: 3600
-          },
-          {
-            interface: 'wan1',
-            proto: 'dhcp',
-            device: 'eth1',
-            l3_device: 'eth1',
-            up: true,
-            'ipv4-address': [{ address: '203.0.113.5', mask: 24 }],
-            uptime: 3600,
-            ip4table: 101
-          }
-        ]
-      })
-    ].join('\n')
-  )
-}
 
 const OFFICE = 'bmi_office'
 const GUEST = 'bmi_guest'
@@ -156,11 +109,18 @@ async function moduleUnder(daemon: WanbindDaemon = fakeWanbind({ configured: con
     hostData: null,
     config: sharedModuleConfig(null)
   })
+  // Every fixture in `tests/helpers/router.ts` publishes `dashboard`
+  // (2.6.0+ agents do), so the fast tick takes the ubus road - it needs
+  // `bm.agent dashboard` answered so `onSample` fires and the instance cache
+  // this suite depends on gets filled. There is no shell road left to fall
+  // back to at all.
+  const agentDaemon = fakeAgent()
   harness.exec.mockImplementation(async (command) => {
-    if (isProbeCommand(command)) return ok(routerProbeOutput({ agent: BINDING_AGENT_INFO }))
+    if (isBootstrapCommand(command)) return ok(routerBootstrapOutput({ agent: BINDING_AGENT_INFO }))
     const answered = daemon.answer(command)
     if (answered) return answered
-    if (command.includes("echo '===SYS==='")) return sweepAnswer()
+    const agentAnswered = agentDaemon.answer(command)
+    if (agentAnswered) return agentAnswered
     return ok()
   })
 
@@ -387,6 +347,88 @@ describe('what editing refuses', () => {
     module.dispose()
   })
 
+  it('shows the daemon findings behind a refusal, not just its flat sentence', async () => {
+    // `instance_set` refuses with one sentence - "the spec did not pass
+    // validation" - and puts *why* in `findings`, one per field. `unwrap` leaves
+    // those on `data`, so they arrive here intact, and this file used to read
+    // only `error`: an operator pressing Stop on an instance the daemon had
+    // started refusing got a sentence naming nothing to fix, while `bmwan`,
+    // which prints the findings, named the LAN on the carrier and why it is one.
+    //
+    // Read off the job rather than off the call: the call answers with the job's
+    // id as soon as the work is queued, and what the operator is shown is what
+    // the job failed with.
+    const daemon = fakeWanbind({ configured: configured() })
+    daemon.on('instance_set', () => ({
+      ok: false,
+      reason: 'the spec did not pass validation',
+      findings: [
+        { level: 'warning', label: 'tables', detail: 'a WAN has no table of its own' },
+        {
+          level: 'error',
+          label: 'carrier',
+          detail: "LAN_WIRED sits on eth0 and is one of this router's own LANs"
+        }
+      ]
+    }))
+
+    const client = wanbindClient({ daemon })
+    await client.tick()
+
+    await client.manager.update(OFFICE, { name: 'Floor 2' })
+    await settle()
+
+    const failed = client.jobs.at(-1)
+
+    expect(failed?.ok).toBe(false)
+    expect(failed?.error).toContain('the spec did not pass validation')
+    expect(failed?.error).toContain('LAN_WIRED sits on eth0')
+    // And only the findings that refused it. A warning listed beside them reads
+    // as one of the reasons the Save did not go through, which it is not.
+    expect(failed?.error).not.toContain('no table of its own')
+
+    client.dispose()
+  })
+
+  it('does not report a raised lease ceiling the router did not raise', async () => {
+    // `instance_set` reports a failed raise inside `prepared.dhcp`, not in `ok`:
+    // writing the ceilings is one step of a call whose other steps succeeded, so
+    // the daemon logs it and carries on. Reading only `ok`, this row answered
+    // "done" on exactly the four routers it fails on - no `config dhcp` for the
+    // LAN, no `config dnsmasq`, a /etc/config/dhcp that would not commit, and
+    // ceilings written with dnsmasq not restarted - and those are the routers the
+    // capacity report offers the button on.
+    const daemon = fakeWanbind({ configured: configured() })
+    daemon.on('instance_set', () => ({
+      ok: true,
+      findings: [],
+      flushed: 0,
+      prepared: {
+        tables: [],
+        forwardings: 0,
+        catchAll: [],
+        dhcp: {
+          ok: false,
+          wrote: false,
+          reason: 'lan has no dhcp section this router will take a limit on'
+        }
+      },
+      read: true,
+      verified: 0,
+      unverified: 0
+    }))
+
+    const client = wanbindClient({ daemon })
+    await client.tick()
+
+    const result = await client.manager.raiseDhcpLimits(OFFICE)
+
+    expect(result.ok).toBe(false)
+    expect(result.error).toContain('no dhcp section')
+
+    client.dispose()
+  })
+
   it('refuses to move it to another carrier', async () => {
     const module = await moduleUnder()
 
@@ -448,7 +490,7 @@ describe('what editing refuses', () => {
       config: sharedModuleConfig(null)
     })
     harness.exec.mockImplementation(async (command) => {
-      if (isProbeCommand(command)) return ok(routerProbeOutput({ agent: null }))
+      if (isBootstrapCommand(command)) return ok(routerBootstrapOutput({ agent: null }))
       return daemon.answer(command) ?? ok()
     })
     const runtime = activate(harness.ctx)

@@ -50,7 +50,14 @@ export function wanView(iface: IfaceState): PoolWan {
 
 /** A carrier names a device and every VLAN sub-device under it. */
 export function carrierMatches(device: string, carrier: string): boolean {
-  return device === carrier || device.startsWith(`${carrier}.`)
+  if (device === carrier || device.startsWith(`${carrier}.`)) return true
+  // A macvlan slot of the same carrier, which a PPPoE pool in direct mode
+  // writes as `eth4m1`. The daemon learned this shape in `wans.uc`; a module
+  // that had not would disagree with the router about the size of the very
+  // pool the change was made to fix. Digits after the `m`, or `eth4mesh` would
+  // be a slot of `eth4`.
+  const tail = device.startsWith(`${carrier}m`) ? device.slice(carrier.length + 1) : ''
+  return tail.length > 0 && /^[0-9]+$/.test(tail)
 }
 
 /**

@@ -1,0 +1,122 @@
+[
+	{
+		"label": "the pool id dropped out of the MAC hash - two pools on one carrier dial as one - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\tlet hash = fnv1a(lc(text(carrierMac)) + '|' + poolId);",
+		"replace": "\tlet hash = fnv1a(lc(text(carrierMac)));",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "two pools on one carrier get different MACs"
+	},
+	{
+		"label": "the carrier MAC no longer case-folded - the same pool derives two MACs - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\tlet hash = fnv1a(lc(text(carrierMac)) + '|' + poolId);",
+		"replace": "\tlet hash = fnv1a(text(carrierMac) + '|' + poolId);",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "the carrier MAC is read case-insensitively"
+	},
+	{
+		"label": "deviceFor losing the 4094 bound - a tag 802.1Q has no room for - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\treturn (vlan >= 1 && vlan <= VLAN_MAX) ? sprintf('%s.%d', carrier, vlan) : carrier;",
+		"replace": "\treturn (vlan >= 1) ? sprintf('%s.%d', carrier, vlan) : carrier;",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "and so does anything above 4094 - there is no such tag"
+	},
+	{
+		"label": "the leading-zero rule dropped - two spellings name one VLAN - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\tif (length(tail) > 1 && substr(tail, 0, 1) == '0')\n\t\treturn null;",
+		"replace": "\tif (length(tail) > 99 && substr(tail, 0, 1) == '0')\n\t\treturn null;",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "a leading zero is not a VLAN"
+	},
+	{
+		"label": "vlanOfSection losing the VLAN bound - f05500 is a member again, and its table is outside every window - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\treturn (vlan >= 0 && vlan <= VLAN_MAX) ? vlan : null;",
+		"replace": "\treturn (vlan >= 0) ? vlan : null;",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "and neither is 5500 - the case the two spellings disagreed about"
+	},
+	{
+		"label": "memberOf taking the first prefix instead of the longest - a WAN in the wrong pool's window - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\t\tif (best == null || length(one.prefix) > length(best.prefix)) {",
+		"replace": "\t\tif (best == null) {",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "the longer prefix wins"
+	},
+	{
+		"label": "memberOf answering the pool's base rather than the member's table - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "table: tableFor(number(best.tableBase, 0), bestVlan) };",
+		"replace": "table: tableFor(number(best.tableBase, 0), 0) };",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "and the table that VLAN owns"
+	},
+	{
+		"label": "carrierMatches accepting any suffix - eth4mesh becomes a slot of eth4 - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\treturn (match(substr(device, length(carrier) + 1), /^[0-9]+$/) != null);",
+		"replace": "\treturn true;",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "a device whose suffix is not digits does not"
+	},
+	{
+		"label": "the Host-Uniq slot suffix narrowed to one byte - slot 16 collides with slot 0x10 - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\t\treturn stem + sprintf('%04x', slot);",
+		"replace": "\t\treturn stem + sprintf('%02x', slot);",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "slot 16 is 0010, not 16"
+	},
+	{
+		"label": "tableFor off by one - every member's routes land in the next member's table - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\treturn tableBase + vlan;",
+		"replace": "\treturn tableBase + vlan + 1;",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "a member owns base + VLAN"
+	},
+	{
+		"label": "the macvlan naming rule changed - the device the pool creates is not the one it dials - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\treturn sprintf('%sm%d', carrier, slot);",
+		"replace": "\treturn sprintf('%s-m%d', carrier, slot);",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "a macvlan slot is carrier + m + slot"
+	},
+	{
+		"label": "direct mode with derived MACs sent down the bare carrier - every slot on one wire with one MAC - reds model/pool_naming",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\t\treturn one.macMode == 'auto' ? directDeviceFor(one.carrier, vlan) : one.carrier;",
+		"replace": "\t\treturn one.carrier;",
+		"probe": "packages/ci/probes/model/pool_naming.uc",
+		"expect": "direct mode with derived MACs rides a macvlan"
+	},
+	{
+		"label": "sectionFor changed in the MODEL - proves pppoe/config.uc reads it through the T33 shim - reds pool-lifecycle",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\treturn sprintf('%s%d', prefix, vlan);",
+		"replace": "\treturn sprintf('%s-%d', prefix, vlan);",
+		"probe": "packages/ci/probes/pool-lifecycle.uc",
+		"expect": "section name"
+	},
+	{
+		"label": "carrierMatches changed in the MODEL - proves wanbind/wans.uc reads it through the T33 shim - reds wanbind-pools",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\treturn (match(substr(device, length(carrier) + 1), /^[0-9]+$/) != null);",
+		"replace": "\treturn true;",
+		"probe": "packages/ci/probes/wanbind-pools.uc",
+		"expect": "a name that merely starts the same way does not"
+	},
+	{
+		"label": "the VLAN bound changed in the MODEL - proves wanbind/pools.uc memberOf reads it through the T33 shim - reds wanbind-pools",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "\treturn (vlan >= 0 && vlan <= VLAN_MAX) ? vlan : null;",
+		"replace": "\treturn (vlan >= 0) ? vlan : null;",
+		"probe": "packages/ci/probes/wanbind-pools.uc",
+		"expect": "nor a number no VLAN can be"
+	}
+]

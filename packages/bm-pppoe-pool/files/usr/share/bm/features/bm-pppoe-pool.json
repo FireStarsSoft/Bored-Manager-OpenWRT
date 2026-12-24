@@ -1,8 +1,8 @@
 {
 	"name": "bm-pppoe-pool",
-	"version": "2.4.1",
+	"version": "3.0.0",
 	"ubus": "bm.pppoe",
-	"apiVersion": 4,
+	"apiVersion": 6,
 	"provides": [ "pppoe" ],
 	"description": "PPPoE Dialer - pools of PPPoE sessions over 802.1Q VLANs or straight on the carrier, firewall included"
 }

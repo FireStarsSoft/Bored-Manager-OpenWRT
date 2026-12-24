@@ -17,6 +17,9 @@
 import type { ModuleExecResult } from '@shared/modules'
 import { shQuote, splitSections } from '@shared/shell'
 import type { AgentDomainDeps, StagedPackage } from './types'
+import { needsPackageTarget, packageMetadata, readPackageTarget, selectPackages } from './package-target'
+import { BUNDLE_VALIDATE_UCODE } from './bundle-archive'
+import bundlePolicy from './bundle-policy.json'
 
 const STAGE_TIMEOUT_MS = 120_000
 
@@ -32,6 +35,18 @@ export const SAFE_ARCHIVE = /^[A-Za-z0-9][A-Za-z0-9._+-]*\.apk$/
 
 /** An absolute path to something that looks like a package, as typed by a user. */
 export const SAFE_PATH = /^\/[^\0\n\r]{1,255}\.apk$/
+
+/**
+ * A staging directory this module made, by its name.
+ *
+ * One pattern, three readers, and that is the point of naming it: it guards an
+ * `rm -rf` on a router, it is what `makeDir` accepts back from `mktemp`, and
+ * from 3.6.0 it is what `bmctl stash` will take - the router refuses any other
+ * shape by name (`packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/stash.uc:76`),
+ * so three copies of it here would be three chances to disagree with the one
+ * that matters.
+ */
+export const STAGE_DIR = /^\/tmp\/bm-stage\.[A-Za-z0-9]{6,}$/
 
 /**
  * Turning the uploaded base64 back into an archive, on a router that may not
@@ -99,7 +114,7 @@ async function run(
  * bug that must not become an `rm -rf` on a router.
  */
 export async function unstage(deps: AgentDomainDeps, dir: string): Promise<void> {
-  if (!/^\/tmp\/bm-stage\.[A-Za-z0-9]{6,}$/.test(dir)) return
+  if (!STAGE_DIR.test(dir)) return
   try {
     await deps.ctx.exec(`rm -rf ${shQuote(dir)}`, { timeoutMs: 15_000 })
   } catch {
@@ -111,7 +126,7 @@ export async function unstage(deps: AgentDomainDeps, dir: string): Promise<void>
 async function makeDir(deps: AgentDomainDeps): Promise<string | null> {
   const result = await run(deps, `umask 077; mktemp -d /tmp/bm-stage.XXXXXX 2>/dev/null`)
   const dir = (result.stdout || '').trim().split(/\r?\n/)[0] ?? ''
-  return /^\/tmp\/bm-stage\.[A-Za-z0-9]{6,}$/.test(dir) ? dir : null
+  return STAGE_DIR.test(dir) ? dir : null
 }
 
 /**
@@ -164,9 +179,14 @@ export async function stageBundle(
   deps: AgentDomainDeps,
   bundle: string
 ): Promise<StageResult> {
+  // Check before trimming or uploading: pasted text and the file picker have
+  // the same byte budget, including whitespace. Base64 is ASCII below.
+  if (bundle.length > bundlePolicy.maxEncodedKiB * 1024) {
+    return fail(`The bundle exceeds the ${bundlePolicy.maxEncodedKiB} KiB upload limit.`)
+  }
   const text = bundle.trim()
   if (!text) return fail('No bundle was supplied.')
-  if (!/^[A-Za-z0-9+/=\s]+$/.test(text)) {
+  if (!/^[A-Za-z0-9+/=\r\n\t ]+$/.test(bundle)) {
     return fail(
       'That does not look like a .apkbundle: the file should be base64 text. Pick the .apkbundle from a packages release, not a .apk.'
     )
@@ -175,12 +195,13 @@ export async function stageBundle(
   const dir = await makeDir(deps)
   if (!dir) return fail('Could not make a temporary directory on the router.')
 
-  // Written by stdin rather than as an argument: a few hundred kilobytes of
+  // Written by stdin rather than as an argument: a bundle of packages is
   // base64 is far past any argument limit, and it keeps the payload out of
   // /proc/<pid>/cmdline, which is world-readable.
   const unpack = await run(
     deps,
     `cd ${shQuote(dir)} && umask 077 && cat > bundle.b64 && { ${DECODE} } && rm -f bundle.b64` +
+      ` && /usr/bin/ucode -R -e ${shQuote(BUNDLE_VALIDATE_UCODE)}` +
       ' && tar -xf bundle.tar && rm -f bundle.tar && cat bm-packages.json',
     `${text}\n`
   )
@@ -190,19 +211,30 @@ export async function stageBundle(
     return fail(`The bundle would not unpack on the router: ${clean(unpack.stderr || unpack.stdout)}`)
   }
 
-  let manifest: { release?: unknown; packages?: unknown }
+  let manifest: { release?: unknown; packages?: unknown; manifestSchema?: unknown }
   try {
-    manifest = JSON.parse((unpack.stdout || '').trim()) as { release?: unknown; packages?: unknown }
+    manifest = JSON.parse((unpack.stdout || '').trim()) as typeof manifest
+    if (!manifest || typeof manifest !== 'object' || Array.isArray(manifest)) throw new Error('not an object')
   } catch {
     await unstage(deps, dir)
     return fail('The bundle unpacked but carries no readable bm-packages.json.')
   }
 
   const listed = Array.isArray(manifest.packages) ? manifest.packages : []
+  const schema = manifest.manifestSchema ?? 1
+  if (schema !== 1 && schema !== 2) {
+    await unstage(deps, dir)
+    return fail('The bundle manifest schema is not supported.')
+  }
   const files: StagedPackage[] = []
+  const seenFiles = new Set<string>()
+  const seenPackages = new Set<string>()
 
   for (const raw of listed) {
-    if (!raw || typeof raw !== 'object') continue
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      await unstage(deps, dir)
+      return fail('The bundle contains an unreadable package entry.')
+    }
     const entry = raw as Record<string, unknown>
     const file = typeof entry.file === 'string' ? entry.file : ''
     const sha256 = typeof entry.sha256 === 'string' ? entry.sha256 : ''
@@ -212,11 +244,23 @@ export async function stageBundle(
       return fail('The bundle names a package this module will not touch - it is not a plain .apk with a sha256.')
     }
 
+    let metadata: Pick<StagedPackage, 'arch' | 'default'>
+    try {
+      metadata = packageMetadata(entry, schema)
+      const key = `${String(entry.name)}|${metadata.arch ?? ''}`
+      if (seenFiles.has(file) || (schema === 2 && seenPackages.has(key))) throw new Error('The bundle repeats a package architecture or filename.')
+      seenFiles.add(file)
+      seenPackages.add(key)
+    } catch (error) {
+      await unstage(deps, dir)
+      return fail(error instanceof Error ? error.message : 'Invalid package metadata.')
+    }
     files.push({
       name: typeof entry.name === 'string' ? entry.name : file,
       file,
       sha256,
-      size: typeof entry.size === 'number' ? entry.size : 0
+      size: typeof entry.size === 'number' ? entry.size : 0,
+      ...metadata
     })
   }
 
@@ -231,10 +275,27 @@ export async function stageBundle(
     return fail(checked.error ?? 'The bundle did not verify.')
   }
 
+  const selected = needsPackageTarget(files) ? selectPackages(files, await readPackageTarget(deps)) : files
+  if (!selected.length) {
+    await unstage(deps, dir)
+    return fail('No package in the bundle matches the router architecture.')
+  }
+  // stash reads every APK in this directory. Remove unselected variants before
+  // either install or stash, so rollback can only keep the actual install set.
+  const kept = new Set(selected.map(entry => entry.file))
+  const omitted = files.filter(entry => !kept.has(entry.file))
+  if (omitted.length) {
+    const removed = await run(deps, `rm -f ${omitted.map(entry => shQuote(`${dir}/${entry.file}`)).join(' ')}`)
+    if (removed.code !== 0) {
+      await unstage(deps, dir)
+      return fail('Unselected architecture variants could not be removed from staging.')
+    }
+  }
+
   return {
     ok: true,
     dir,
-    files: ordered(files),
+    files: ordered(selected),
     error: null,
     notes: [
       `Unpacked and checksummed on the router; nothing has been installed yet.`,
@@ -315,4 +376,51 @@ export function ordered(files: readonly StagedPackage[]): StagedPackage[] {
     if (b.name === 'bm-agent') return 1
     return a.name < b.name ? -1 : 1
   })
+}
+
+/**
+ * Keep a rollback point on the router for the release just installed.
+ *
+ * The router does this for itself on the update it drives (`update_apply`
+ * stashes what it fetched), and until 2.6.0 there was no way to do it for an
+ * install the app drove: the module makes its own directory, downloads into it
+ * and runs its own `apk add`, so the router's `previous` never moved and a
+ * later rollback reinstalled whatever it last held - by then a release two
+ * updates old. `bmctl stash DIR` is the verb that closes it, and this is the
+ * one place that calls it.
+ *
+ * A WARNING, NEVER A FAILURE. The packages are installed by the time this runs
+ * and nothing here can change that; what is at risk is only the answer to "what
+ * would a rollback put back". Stopping an install that worked because the
+ * record of it could not be kept is the worse trade.
+ *
+ * The directory is checked on this side as well as on the router's, which
+ * refuses any other shape by name: a name that got here wrong is a bug worth
+ * reporting as one rather than as a router refusal.
+ */
+export async function keepRollbackPoint(
+  deps: AgentDomainDeps,
+  dir: string
+): Promise<void | { warning: string }> {
+  if (!STAGE_DIR.test(dir)) {
+    return { warning: `no rollback point was kept: ${dir || 'nothing'} is not a staging directory` }
+  }
+  const kept = await deps.ctx.exec(`bmctl stash ${shQuote(dir)} --json`, { timeoutMs: 60_000 })
+  if (kept.code !== 0) {
+    const said = `${kept.stderr || ''} ${kept.stdout || ''}`.replace(/\s+/g, ' ').trim().slice(0, 200)
+    return {
+      warning:
+        'the packages are installed, but the router kept no rollback point for them: ' +
+        `${said || `exit ${kept.code}`}. \`bmctl rollback\` would put back whatever it held before this.`
+    }
+  }
+  // A first app install saves current but cannot reconstruct the older APKs.
+  // Exit zero proves the copy succeeded, not that previous exists.
+  let answer: { ok?: boolean; previous?: boolean } | null = null
+  try { answer = JSON.parse(kept.stdout) } catch { /* An unread reply is not a verified rollback point. */ }
+  if (answer?.ok === true && answer.previous === true) return
+  if (answer?.ok === true && answer.previous === false) {
+    return { warning: 'The installed archives were saved for future updates, but this router has no previous package set. To return to an earlier release, install its verified bundle.' }
+  }
+  return { warning: 'The packages are installed, but the router did not confirm a previous package set. Check /etc/bm/packages/previous before relying on rollback.' }
 }

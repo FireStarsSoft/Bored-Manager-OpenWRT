@@ -78,6 +78,10 @@ export class AgentManager {
       // rather than something to install or remove on their own, and a table
       // that listed each language separately would be a table about packaging.
       if (name === 'luci') known.add('luci-app-bm')
+      // The router's own pages, served at /bm/ - a separate package from the
+      // LuCI app it is replacing, so both can be on one router during the
+      // changeover and this table has to be able to say so.
+      if (name === 'ui') known.add('bm-ui')
     }
 
     return [...known].sort().map((name) => {
@@ -97,7 +101,7 @@ export class AgentManager {
         pinned: pinnedFor.get(name) ?? '',
         status,
         detail: !agent.installed
-          ? 'This router is managed over SSH.'
+          ? 'Not installed; nothing on this router is driven until it is.'
           : (agent.problem ?? `module API ${agent.apiVersion}, schema ${agent.schema}`)
       }
     })

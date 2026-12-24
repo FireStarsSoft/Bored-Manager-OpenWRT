@@ -215,7 +215,12 @@ export class CapacityManager {
     }
 
     if (row.kind === 'wanbind_reconcile') return writers.wanbindReconcile()
-    if (row.kind === 'wanbind_settings_set') return writers.wanbindSettingsSet({ lan_local: true })
+    // The arguments the row carries, not a fixed one. This kind had exactly one
+    // shape when it was written and now has two, and a writer hard-coding the
+    // first turns "move the WAN table band" into "switch LAN-local on" - a
+    // button that says what it will do and then does something else.
+    // `fixArgs` has already refused anything that is not one of the two.
+    if (row.kind === 'wanbind_settings_set') return writers.wanbindSettingsSet(row.args)
     if (row.kind === 'wanbind_instance_set') {
       return writers.wanbindInstanceSet(String(row.args.id ?? ''))
     }

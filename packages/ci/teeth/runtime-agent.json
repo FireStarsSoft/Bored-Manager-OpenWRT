@@ -1,0 +1,106 @@
+[
+	{
+		"label": "the watchdog's own period stretched past what the probe advances, so a child that died is never noticed - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/jobs.uc",
+		"find": "const WATCH_MS = 1000;",
+		"replace": "const WATCH_MS = 5000;",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "the watchdog settles the step once the child is seen finished"
+	},
+	{
+		"label": "the finished() read is inverted, so a task handle that says it is done never settles the step - a killed child's `install_package`/`update_apply` latch would stay set forever - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/jobs.uc",
+		"find": "finished = (handle.finished() === true);",
+		"replace": "finished = (handle.finished() === false);",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "the watchdog settles the step once the child is seen finished"
+	},
+	{
+		"label": "the watchdog reports a fabricated success instead of the dead-child sentence, which would tell every caller the job finished when the child was actually killed - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/jobs.uc",
+		"find": "\t\tcb(result);",
+		"replace": "\t\tcb({ ok: true, out: 'mutated', code: 0 });",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "with the dead-child sentence"
+	},
+	{
+		"label": "the watchdog timer is never cancelled once it fires, so it keeps re-arming itself for the rest of the process's life over one job that already settled - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/jobs.uc",
+		"find": "\t\tif (watch !== null) {\n\t\t\twatch.cancel();\n\t\t\twatch = null;\n\t\t}",
+		"replace": "\t\tif (watch !== null) {\n\t\t\twatch = null;\n\t\t}",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "it cancelled itself rather than ticking forever"
+	},
+	{
+		"label": "the rejoin tick's own success test is inverted, so a subscribe that FAILED while netifd is still gone is credited as a rejoin: the timer cancels itself early, nothing calls begin() once netifd is back, and the store stays detached and never refills - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/rejoin.uc",
+		"find": "if (began.subscribed === true) {",
+		"replace": "if (began.subscribed === false) {",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "and complete again after the fill"
+	},
+	{
+		"label": "onLost no longer clears the served flag, so a lost client's stale `served:true` survives the loss and the timer cancels itself the moment netifd alone comes back - the exact lie the joint condition exists to close: subscribed, filling its store, and answering no bus call at all - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/rejoin.uc",
+		"find": "\t\tstoreLost();\n\t\tserved = false;\n\t\tsubscribed = false;\n\t\tserveFailLogged = false;",
+		"replace": "\t\tstoreLost();\n\t\tsubscribed = false;\n\t\tserveFailLogged = false;",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "but the rejoin timer stays armed - served and subscribed must BOTH be true to cancel it"
+	},
+	{
+		"label": "the compatibility gate is inverted, so a router this build understands refuses to boot at all and never reaches ubus, the serve loop or the store - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/daemon.uc",
+		"find": "if (!compat.ok) {",
+		"replace": "if (compat.ok) {",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "a call to bm.agent info answers through the served table"
+	},
+	{
+		"label": "the serve retry ceiling drops to one try with no wait between tries, so a name held by a process on its way out is never given the second attempt §7 promises - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/daemon.uc",
+		"find": "const SERVE_RETRIES = 5;",
+		"replace": "const SERVE_RETRIES = 1;",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "and it slept between every try but the last"
+	},
+	{
+		"label": "the 1 s audit timer is never armed at all, so a netifd notify lost while the store was mid-restart is never corrected and interfaces answers read:false forever - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/daemon.uc",
+		"find": "\tapiLoop.rearming(AUDIT_MS, function() {\n\t\tstoreTick();\n\t});",
+		"replace": "",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "the 1 s audit timer is armed"
+	},
+	{
+		"label": "the cancel condition drops its `served` half, so the rejoin timer cancels the moment netifd alone resubscribes and bm.agent is left held by whatever took its name - the lie the joint condition exists to prevent - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/rejoin.uc",
+		"find": "if (served && subscribed && timer !== null) {",
+		"replace": "if (subscribed && timer !== null) {",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "but the rejoin timer stays armed - served and subscribed must BOTH be true to cancel it"
+	},
+	{
+		"label": "daemon.uc drops its call to rejoin.retrySubscribe() when the boot-time subscribe fails, so the log line 'the rejoin timer keeps trying' goes back to being true about nothing and netifd is never retried at all - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/daemon.uc",
+		"find": "\t\trejoin.retrySubscribe();\n\t\terr('daemon: could not subscribe to netifd at start; the rejoin timer keeps trying');",
+		"replace": "\t\terr('daemon: could not subscribe to netifd at start; the rejoin timer keeps trying');",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "a rejoin timer IS armed once main() returns - the \"keeps trying\" log is no longer a lie"
+	},
+	{
+		"label": "onRemove's own declaration moves below tick(), which reads it - the exact no-hoisting trap this file's header warns about: every tick raises 'access to undeclared variable onRemove', caught and logged by bm.api.loop.rearming's own try/catch, so the timer re-arms forever and never actually subscribes to anything - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/rejoin.uc",
+		"find": "\tlet tick = null;\n\tlet arm = null;\n\tlet onRemove = null;\n\tlet onLost = null;\n\n\ttick = function() {\n\t\tif (!served) {\n\t\t\tlet handle = (serve !== null) ? serve() : null;\n\n\t\t\tif (handle !== null) {\n\t\t\t\tserved = true;\n\t\t\t\tserveFailLogged = false;\n\t\t\t\tnotice('runtime: bm.agent re-served after the connection to ubusd came back');\n\t\t\t}\n\t\t\telse if (!serveFailLogged) {\n\t\t\t\terr('runtime: bm.agent could not be re-served - the name is still held; the rejoin timer keeps trying');\n\t\t\t\tserveFailLogged = true;\n\t\t\t}\n\t\t}\n\n\t\tif (!subscribed) {\n\t\t\tlet began = storeBegin(onRemove);\n\n\t\t\tif (began.subscribed === true) {\n\t\t\t\tsubscribed = true;\n\t\t\t\tstoreResubscribed();\n\t\t\t}\n\t\t}\n\n\t\tif (served && subscribed && timer !== null) {\n\t\t\ttimer.cancel();\n\t\t\ttimer = null;\n\t\t}\n\t};\n\n\tarm = function() {\n\t\tif (timer === null)\n\t\t\ttimer = rearming(REJOIN_MS, tick);\n\t};\n\n\tonRemove = function(id) {\n\t\tstoreLost();\n\t\tsubscribed = false;\n\t\tarm();\n\t};",
+		"replace": "\tlet tick = null;\n\tlet arm = null;\n\tlet onLost = null;\n\n\ttick = function() {\n\t\tif (!served) {\n\t\t\tlet handle = (serve !== null) ? serve() : null;\n\n\t\t\tif (handle !== null) {\n\t\t\t\tserved = true;\n\t\t\t\tserveFailLogged = false;\n\t\t\t\tnotice('runtime: bm.agent re-served after the connection to ubusd came back');\n\t\t\t}\n\t\t\telse if (!serveFailLogged) {\n\t\t\t\terr('runtime: bm.agent could not be re-served - the name is still held; the rejoin timer keeps trying');\n\t\t\t\tserveFailLogged = true;\n\t\t\t}\n\t\t}\n\n\t\tif (!subscribed) {\n\t\t\tlet began = storeBegin(onRemove);\n\n\t\t\tif (began.subscribed === true) {\n\t\t\t\tsubscribed = true;\n\t\t\t\tstoreResubscribed();\n\t\t\t}\n\t\t}\n\n\t\tif (served && subscribed && timer !== null) {\n\t\t\ttimer.cancel();\n\t\t\ttimer = null;\n\t\t}\n\t};\n\n\tarm = function() {\n\t\tif (timer === null)\n\t\t\ttimer = rearming(REJOIN_MS, tick);\n\t};\n\n\tlet onRemove = function(id) {\n\t\tstoreLost();\n\t\tsubscribed = false;\n\t\tarm();\n\t};",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "re-subscribed once the object is back"
+	},
+	{
+		"label": "the raised-message latch is removed, so a task handle whose finished() keeps raising writes an err line on every WATCH_MS tick for the life of the daemon instead of once per exec() call - the same log-storm shape D144 stopped for a broken feature descriptor - reds runtime/agent_daemon",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/runtime/jobs.uc",
+		"find": "\t\t\t\tif (!raisedLogged) {\n\t\t\t\t\traisedLogged = true;\n\t\t\t\t\terr('jobs.exec: reading the task handle\\'s finished() raised: ' + e);\n\t\t\t\t}",
+		"replace": "\t\t\t\terr('jobs.exec: reading the task handle\\'s finished() raised: ' + e);",
+		"probe": "packages/ci/probes/runtime/agent_daemon.uc",
+		"expect": "exactly one log line survives two raising ticks - the latch, not the tick"
+	}
+]

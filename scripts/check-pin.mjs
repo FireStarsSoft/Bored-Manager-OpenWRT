@@ -43,9 +43,18 @@ if (!existsSync(VERSION_FILE)) {
 const release = JSON.parse(readFileSync(VERSION_FILE, 'utf8')).release
 const source = readFileSync(MANIFEST_FILE, 'utf8')
 
-const pinned = source.match(/export const PINNED_RELEASE = '([^']*)'/)?.[1]
-const base = source.match(/export const PINNED_BASE = '([^']*)'/)?.[1]
+const pinned = source.match(/export const PINNED_RELEASE = ['"]([^'"]*)['"]/)?.[1]
+const base = source.match(/export const PINNED_BASE = ['"]([^'"]*)['"]/)?.[1]
 const files = [...source.matchAll(/^\s*file: '([^']+)'/gm)].map((match) => match[1])
+const entries = [...source.matchAll(/\{\s*name: '([^']+)',\s*file: '([^']+)'[^}]*\}/g)]
+const variants = new Set()
+for (const entry of entries) {
+  const arch = entry[0].match(/arch: '([^']+)'/)?.[1]
+  if (entry[1] === 'bm-native' && (!arch || ['all', 'noarch'].includes(arch))) failures.push('bm-native has no compiled architecture in the pin')
+  const key = `${entry[1]}|${arch || 'all'}`
+  if (variants.has(key)) failures.push(`duplicate package variant ${key}`)
+  variants.add(key)
+}
 
 if (pinned === undefined || base === undefined) {
   console.error('FAIL  openwrt/main/agent/manifest.ts: PINNED_RELEASE or PINNED_BASE is not there to read')

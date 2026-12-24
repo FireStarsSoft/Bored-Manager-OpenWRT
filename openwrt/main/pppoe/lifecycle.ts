@@ -1,8 +1,8 @@
 /**
  * Deleting a pool: the one operation that works on legacy pools too.
  *
- * The daemon does the removal - interfaces down, sections and devices gone,
- * zone memberships dropped and the zone with them when nothing else keeps it,
+ * The daemon does the removal - zone memberships dropped and the zone with them
+ * when nothing else keeps it, interfaces down, sections and devices gone,
  * record last. What this side adds is the binding gate: the daemon refuses
  * over a *configured* bm-wanbind instance, but only this side knows whether a
  * binding instance is actually running and distributing clients across the
@@ -13,10 +13,21 @@ import { poolDelete } from '../agent'
 import { agentDeps, recordEvent, type PppoeRuntime } from './runtime'
 import { emitSummary, refreshCache } from './view'
 
-/** `eth1.835` -> `eth1`: the device under whatever VLANs ride on it. */
+/**
+ * `eth1.835` and `eth1m3` -> `eth1`: the device under whatever rides on it.
+ *
+ * Both shapes, because a pool in direct carrier mode gives every member its own
+ * macvlan. The daemon's own gate learned that this release and this one did not,
+ * so an instance configured with `eth1m3` - which is what the carrier picker
+ * offered before this release - stopped counting as being on `eth1`, and the
+ * gate that exists to say "an instance is running on this pool's carrier" let
+ * the delete through.
+ */
 function baseOf(device: string): string {
   const dot = device.indexOf('.')
-  return dot >= 0 ? device.slice(0, dot) : device
+  if (dot >= 0) return device.slice(0, dot)
+  const slot = /^(.+)m[0-9]+$/.exec(device)
+  return slot ? slot[1]! : device
 }
 
 export async function deletePool(

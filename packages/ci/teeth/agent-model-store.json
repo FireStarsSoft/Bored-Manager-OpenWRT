@@ -1,0 +1,170 @@
+[
+	{
+		"label": "isGuard cut down to a 'guard-' prefix - R20 looks implemented and no directory this router writes is ever in the guard class - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\treturn match(id, /^[0-9]+-guard(-[a-z0-9-]*)?$/) ? true : false;",
+		"replace": "\treturn match(id, /^guard-/) ? true : false;",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "the automatic guard is a guard"
+	},
+	{
+		"label": "the baseline no longer exempt from the plan - the oldest thing on the router is the first the pruner names, and the way back to before any of this is gone - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\t\tif (!validId(id) || isBaseline(one)) {",
+		"replace": "\t\tif (!validId(id)) {",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "the baseline is never in the plan"
+	},
+	{
+		"label": "the ordinary deletion order reversed - the router deletes the snapshot somebody took a minute ago and keeps the one from last month - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\tsort(ordinary, (a, b) => a.at - b.at);",
+		"replace": "\tsort(ordinary, (a, b) => b.at - a.at);",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "twelve costs the two oldest, oldest first"
+	},
+	{
+		"label": "the shared budget spending hand-taken snapshots before guards - an afternoon of work goes so that an automatic guard can stay - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\t\tstrike(length(guards) ? shift(guards) : shift(ordinary), WHY_BUDGET);",
+		"replace": "\t\tstrike(length(ordinary) ? shift(ordinary) : shift(guards), WHY_BUDGET);",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "over budget, the oldest guard goes"
+	},
+	{
+		"label": "the never-the-last-one-standing clause loosened by one - a router that has been over budget since its only guard was armed empties the directory chasing a budget it cannot reach - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\twhile (left > BUDGET_BYTES && (length(guards) + length(ordinary)) > 1)",
+		"replace": "\twhile (left > BUDGET_BYTES && (length(guards) + length(ordinary)) > 0)",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "and the last one standing is kept"
+	},
+	{
+		"label": "validId's two-part test tidied into one character class - '..' and '.hidden' arrive from config_delete and reach the tree remover as root - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\treturn (match(id, /^[A-Za-z0-9][A-Za-z0-9._-]*$/) && !match(id, /\\.\\./)) ? true : false;",
+		"replace": "\treturn (match(id, /^[A-Za-z0-9._-]+$/)) ? true : false;",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "nor is the parent directory"
+	},
+	{
+		"label": "the id ceiling moved one character - a name longer than the bound every caller was written against is joined onto a path - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\tif (type(id) != 'string' || !length(id) || length(id) > 64)",
+		"replace": "\tif (type(id) != 'string' || !length(id) || length(id) > 65)",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "65 do not"
+	},
+	{
+		"label": "KEEP moved one step - the eleventh hand-taken snapshot costs nothing and the directory grows past the ten the release promised - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "export const KEEP = 10;",
+		"replace": "export const KEEP = 11;",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "the eleventh costs the oldest one"
+	},
+	{
+		"label": "KEEP_GUARD raised to five - the class R20 split off stops being the small one, and a busy afternoon keeps five guards on 8 MB of flash - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "export const KEEP_GUARD = 3;",
+		"replace": "export const KEEP_GUARD = 5;",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "five guards cost the two oldest"
+	},
+	{
+		"label": "sortForList putting the baseline first - the Maintenance list opens on the oldest thing on the router instead of the snapshot somebody just took - reds agent/snapshot_meta",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/snapshot_meta.uc",
+		"find": "\t\t\treturn isBaseline(a) ? 1 : -1;",
+		"replace": "\t\t\treturn isBaseline(a) ? -1 : 1;",
+		"probe": "packages/ci/probes/agent/snapshot_meta.uc",
+		"expect": "and the baseline last, however old it is"
+	},
+	{
+		"label": "SAFE_FILE no longer anchored at the front - a manifest entry names a path, and the name joined onto the working directory writes outside it - reds agent/manifest",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc",
+		"find": "export const SAFE_FILE = /^[A-Za-z0-9][A-Za-z0-9._+-]*\\.apk$/;",
+		"replace": "export const SAFE_FILE = /[A-Za-z0-9][A-Za-z0-9._+-]*\\.apk$/;",
+		"probe": "packages/ci/probes/agent/manifest.uc",
+		"expect": "a path is refused, which is the whole point"
+	},
+	{
+		"label": "SAFE_FILE no longer requiring the .apk suffix - the router downloads the signature beside the package, or the ipk of the release before, and hands it to apk - reds agent/manifest",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc",
+		"find": "export const SAFE_FILE = /^[A-Za-z0-9][A-Za-z0-9._+-]*\\.apk$/;",
+		"replace": "export const SAFE_FILE = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;",
+		"probe": "packages/ci/probes/agent/manifest.uc",
+		"expect": "nor is the ipk of the release before"
+	},
+	{
+		"label": "the arch guard read as truthiness rather than exists() - an entry whose architecture arrived as null is taken as an entry for every router - reds agent/manifest",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc",
+		"find": "\t\tif (exists(entry, 'arch') && type(entry.arch) != 'string')",
+		"replace": "\t\tif (entry.arch && type(entry.arch) != 'string')",
+		"probe": "packages/ci/probes/agent/manifest.uc",
+		"expect": "an entry whose architecture arrived as null"
+	},
+	{
+		"label": "highestSchema starting at 0 rather than null - every release published by a builder who never filled the field in is refused as taking the data backwards - reds agent/manifest",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc",
+		"find": "\tlet found = null;",
+		"replace": "\tlet found = 0;",
+		"probe": "packages/ci/probes/agent/manifest.uc",
+		"expect": "a release nobody filled the field in for says nothing"
+	},
+	{
+		"label": "an unknown architecture selecting every native binary - reds agent/manifest",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc",
+		"find": "\t\tif (!length(mine) || mine == 'all' || mine == 'noarch' || (length(want) && mine == want))",
+		"replace": "\t\tif (!length(mine) || !length(want) || mine == 'all' || mine == 'noarch' || mine == want)",
+		"probe": "packages/ci/probes/agent/manifest.uc",
+		"expect": "a router that cannot name itself takes only common entries"
+	},
+	{
+		"label": "the agent floor read before the already-installed refusal - LuCI tells somebody to update the agent first for a release this router is already running - reds agent/manifest",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/manifest.uc",
+		"find": "\tif (one.newer !== true) {\n\t\treturn sprintf(\n\t\t\t'this router is already at %s and the published release is %s',\n\t\t\tknownVersion(one.current), knownVersion(one.latest));\n\t}\n",
+		"replace": "\tif (one.minAgentVersion && compare(one.minAgentVersion, RELEASE) === 1) {\n\t\treturn sprintf(\n\t\t\t'%s needs agent %s or newer to apply it and this router has %s - update to that first',\n\t\t\tknownVersion(one.latest), one.minAgentVersion, knownVersion(one.current));\n\t}\n\n\tif (one.newer !== true) {\n\t\treturn sprintf(\n\t\t\t'this router is already at %s and the published release is %s',\n\t\t\tknownVersion(one.current), knownVersion(one.latest));\n\t}\n",
+		"probe": "packages/ci/probes/agent/manifest.uc",
+		"expect": "and already-at is answered before it too"
+	},
+	{
+		"label": "validate() taking any forward hop instead of exactly one - a two-step migration runs against an intermediate state the router was never in - reds agent/migration",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc",
+		"find": "\tif (type(step.from) != 'int' || type(step.to) != 'int' || step.to != step.from + 1)",
+		"replace": "\tif (type(step.from) != 'int' || type(step.to) != 'int' || step.to <= step.from)",
+		"probe": "packages/ci/probes/agent/migration.uc",
+		"expect": "two hops in one file are refused"
+	},
+	{
+		"label": "FILENAME taking any number of digits - 1-x.uc and 0001-x.uc become migrations, and the directory a human reads in order stops being one - reds agent/migration",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc",
+		"find": "export const FILENAME = /^[0-9]{3}-[a-z0-9-]+\\.uc$/;",
+		"replace": "export const FILENAME = /^[0-9]+-[a-z0-9-]+\\.uc$/;",
+		"probe": "packages/ci/probes/agent/migration.uc",
+		"expect": "one digit is not three"
+	},
+	{
+		"label": "order() sorting the highest `from` first - a caller that runs the list in the order it was given applies the last migration to unmigrated data - reds agent/migration",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc",
+		"find": "\treturn sort(out, (a, b) => a.from - b.from);",
+		"replace": "\treturn sort(out, (a, b) => b.from - a.from);",
+		"probe": "packages/ci/probes/agent/migration.uc",
+		"expect": "lowest from first"
+	},
+	{
+		"label": "the missing-hop sentence naming the whole range instead of the hop - an operator goes looking for the release that provides 1 to 4, which is not the one that is missing - reds agent/migration",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc",
+		"find": "\t\t\t\t\thop, hop + 1),",
+		"replace": "\t\t\t\t\tat, want),",
+		"probe": "packages/ci/probes/agent/migration.uc",
+		"expect": "naming exactly the hop that is missing, in detail"
+	},
+	{
+		"label": "chain() letting a schema of zero through - a null `to` read as 0 makes from >= to, and a controller is told there is nothing to run on a router nobody has stamped - reds agent/migration",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/model/migration.uc",
+		"find": "\tif (at < 1 || want < 1) {",
+		"replace": "\tif (at < 0 || want < 0) {",
+		"probe": "packages/ci/probes/agent/migration.uc",
+		"expect": "a null target is refused, not an empty chain"
+	}
+]

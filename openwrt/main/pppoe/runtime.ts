@@ -154,13 +154,17 @@ export function agentDeps(runtime: PppoeRuntime): AgentDeps {
         dataSchema: null,
         provides: [],
         features: [],
+        methods: [],
         guard: null,
         usable: false,
         problem: 'There is no Bored Manager agent on this router.',
         canGuard: false,
         canUpdate: false
       }
-    }
+    },
+    // The guard a job armed, read per call for the same reason the capability
+    // is; `''` for every write this folder makes outside one.
+    guard: () => runtime.jobs.guard?.() ?? ''
   }
 }
 

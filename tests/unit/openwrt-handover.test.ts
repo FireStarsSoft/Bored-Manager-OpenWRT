@@ -14,7 +14,7 @@
  * the refresh every page drives actually calls it.
  */
 import { describe, expect, it } from 'vitest'
-import { bindingCapability, wanbindClient } from '../helpers/wanbind'
+import { bindingCapability, fakeWanbind, wanbindClient } from '../helpers/wanbind'
 import { bindManyBytes } from '../../openwrt/main/agent'
 
 /** One binding, as 3.3.2 left it in the document. */
@@ -319,6 +319,47 @@ describe('the records this module still holds are offered to the router', () => 
       expect(notice).toContain('nothing on either side is maintaining')
     } finally {
       client.dispose()
+    }
+  })
+
+  it('the handover sends bind_many with guard off', async () => {
+    // A restatement of a rule the daemon already stands behind, not a change
+    // - see the comment on `sendBatch` in handover-bindings.ts. Sent whether
+    // or not this router's bm-wanbind is new enough to have a `guard` key at
+    // all: below apiVersion 4 the whole key is dropped by the object's own
+    // contract, not by anything this module decides per call.
+    const modern = wanbindClient({
+      hostData: host(),
+      daemon: fakeWanbind({ apiVersion: 4 }),
+      capability: bindingCapability({
+        release: '2.6.0',
+        features: [
+          { name: 'bm-wanbind', version: '2.6.0', apiVersion: 4, provides: ['binding', 'direct'] }
+        ]
+      })
+    })
+
+    try {
+      await modern.tick()
+
+      const payload = modern.daemon.payloads('bind_many')[0]
+      expect(payload?.guard).toBe('off')
+    } finally {
+      modern.dispose()
+    }
+
+    // The default fixture everywhere else in this file: bm-wanbind 2.4.0,
+    // apiVersion 2 - below WANBIND_GUARD_API - so `bind_many` carries no
+    // `guard` key at all, the same way a job's own writes carry none there.
+    const legacy = wanbindClient({ hostData: host() })
+
+    try {
+      await legacy.tick()
+
+      const payload = legacy.daemon.payloads('bind_many')[0]
+      expect(payload).not.toHaveProperty('guard')
+    } finally {
+      legacy.dispose()
     }
   })
 

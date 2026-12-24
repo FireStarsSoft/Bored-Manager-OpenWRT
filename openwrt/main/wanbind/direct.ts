@@ -34,7 +34,7 @@ import { directRows } from './view'
 import type { OkResult } from '@shared/types'
 import {
   wanbindBind,
-  wanbindBindings,
+  wanbindBindingsAll,
   wanbindUnbind,
   wanbindUnbindMany,
   type WanbindBindSpec,
@@ -110,11 +110,11 @@ async function directEdit(
   let current = prefetched
 
   if (!current) {
-    const listed = await wanbindBindings(deps, id)
-    if (!listed.ok || !listed.data) {
+    const listed = await wanbindBindingsAll(deps, id)
+    if (!listed.ok) {
       return { ok: false, error: listed.error ?? 'the router did not answer about that binding' }
     }
-    current = listed.data.bindings.find((binding) => binding.id === id)
+    current = listed.rows.find((binding) => binding.id === id)
   }
 
   if (!current) return { ok: false, error: 'the router has no one-to-one binding with that name' }
@@ -135,7 +135,8 @@ async function directEdit(
     name: changes.name ?? current.name,
     ...(current.targetKind === 'ip' ? { ip: current.label } : { mac: current.label }),
     wan: current.wan,
-    ...(current.lan ? { lan: current.lan } : {}),
+    // Only a LAN somebody chose: a worked-out one resent reads as a name set.
+    ...(current.lan && current.lanInferred !== true ? { lan: current.lan } : {}),
     whenDown: changes.whenDown ?? current.whenDown,
     enabled: changes.enabled ?? current.enabled
   })
@@ -185,8 +186,8 @@ export async function applyBind(runtime: BindingRuntime, raw: unknown): Promise<
       }
       runtime.service.forceDump()
 
-      const listed = await wanbindBindings(agentDeps(runtime), spec.id)
-      const created = listed.data?.bindings.find((binding) => binding.id === spec.id)
+      const listed = await wanbindBindingsAll(agentDeps(runtime), spec.id)
+      const created = listed.rows.find((binding) => binding.id === spec.id)
       if (!created) {
         return {
           ok: false,
@@ -310,11 +311,11 @@ export async function updateDirect(
   // on, then answered "Save: done". The same for `when_down`, in both
   // directions. One read here closes all of it, and it is not an extra read -
   // it is `directEdit`'s read, moved up to where the decisions are.
-  const listed = await wanbindBindings(agentDeps(runtime), id)
-  if (!listed.ok || !listed.data) {
+  const listed = await wanbindBindingsAll(agentDeps(runtime), id)
+  if (!listed.ok) {
     return { ok: false, error: listed.error ?? 'the router did not answer about that binding' }
   }
-  const current = listed.data.bindings.find((binding) => binding.id === id)
+  const current = listed.rows.find((binding) => binding.id === id)
   if (!current) return { ok: false, error: 'the router has no one-to-one binding with that name' }
   if (current.source !== 'manual') {
     return { ok: false, error: seatRefusal(current.name || id, current.source, current.label) }

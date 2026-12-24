@@ -1,0 +1,36 @@
+--- a/modules/luci-base/root/usr/share/rpcd/ucode/luci
++++ b/modules/luci-base/root/usr/share/rpcd/ucode/luci
+@@ -660,22 +660,24 @@
+ 	getOdhcp6cStats: {
+ 		call: function() {
+ 			const ubus = connect();
+-			const devs = ubus.call('network.device', 'status');
+-
+-			if (!devs)
++			const objects = ubus ? ubus.list() : null;
++
++			if (type(objects) != 'array')
+ 				return false;
+ 
+ 			const dev_stats = {};
+ 
+-			for (let dev in devs) {
+-				const m = ubus.call(`odhcp6c.${dev}`, 'get_statistics');
+-
+-				// not all interfaces are exposed unless odhcp6c runs on it
++			for (let object in objects) {
++				if (type(object) != 'string' || !match(object, /^odhcp6c\..+$/))
++					continue;
++
++				const m = ubus.call(object, 'get_statistics');
++
++				// A publisher can disappear after the object list was read.
+ 				if (!m)
+ 					continue;
+ 
+-				push(dev_stats, dev);
+-				dev_stats[dev] = m;
++				dev_stats[substr(object, 8)] = m;
+ 			}
+ 
+ 			return { result: dev_stats };

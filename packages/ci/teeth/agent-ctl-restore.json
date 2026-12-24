@@ -1,0 +1,34 @@
+[
+	{
+		"label": "every restored package reloaded whether or not it changed - netifd bounced on a router where nothing moved - reds agent/ctl_restore",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/restore.uc",
+		"find": "\t\t\tif (SERVICE_FOR[name] && changedIn(planned, name))",
+		"replace": "\t\t\tif (SERVICE_FOR[name])",
+		"probe": "packages/ci/probes/agent/ctl_restore.uc",
+		"expect": "and NOTHING IS RELOADED, on a router where not one line moved"
+	},
+	{
+		"label": "the flush skipping the bus and going straight to the binary - a fresh process guessing at bookkeeping the daemon holds - reds agent/ctl_restore",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/restore.uc",
+		"find": "\tif (isOk(answer))\n\t\treturn { via: 'ubus', ok: true, status: 0, code: null, reason: null };",
+		"replace": "\tif (false)\n\t\treturn { via: 'ubus', ok: true, status: 0, code: null, reason: null };",
+		"probe": "packages/ci/probes/agent/ctl_restore.uc",
+		"expect": "with bm.wanbind on the bus the flush goes over the bus"
+	},
+	{
+		"label": "config_restore going back to running with no net - the restore happens, the countdown does not, and the contract's promise of a guard is a promise of nothing (T84 shipped this arming with no probe; T85 wrote one) - reds agent/ctl_restore",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\treturn runGuarded(opts.guard, 'restore-' + id, () => restore(id, {}), opts.timeout);",
+		"replace": "\treturn restore(id, {});",
+		"probe": "packages/ci/probes/agent/ctl_restore.uc",
+		"expect": "config_restore ARMS A GUARD OF ITS OWN, with no guard key sent at all"
+	},
+	{
+		"label": "a dry run arming a countdown over a router nothing was about to change - and then standing in the way of the real restore, because arm refuses a second guard while one is live - reds agent/ctl_restore",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/agent/ctl/guard.uc",
+		"find": "\tif (opts.dryRun === true)\n\t\treturn restore(id, { dryRun: true });",
+		"replace": "\tif (false)\n\t\treturn restore(id, { dryRun: true });",
+		"probe": "packages/ci/probes/agent/ctl_restore.uc",
+		"expect": "a dry run arms nothing"
+	}
+]

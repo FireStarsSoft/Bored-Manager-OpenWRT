@@ -10,6 +10,9 @@ dist-packages/
 # folder hash - so it is never source.
 openwrt/.dist/
 *.log
+__pycache__/
+rig/out-native/
+*.pyc
 .claude/
 .cursor/
 
@@ -52,3 +55,20 @@ rig/.secrets/
 # gettext and editor backups, for the same reason as *.uc.bc above: build or
 # tool output that `git add -A` would otherwise sweep in.
 *~
+
+# Four more OpenWrt projects the API layer is written against, each at the exact
+# commit openwrt-src pins (PKG_SOURCE_VERSION in package/*/Makefile): netifd
+# (the network.* ubus objects), firewall4 (fw4.uc), rpcd (the ucode plugin
+# loader and ACL enforcement) and procd (hotplug.* objects and init). Same
+# reason as the three above: references, not dependencies. Clone with:
+#   for p in netifd firewall4 rpcd procd; do
+#     git clone --filter=blob:none https://github.com/openwrt/$p.git $p-src
+#   done
+#   then git -C <p>-src checkout <the pinned commit>
+netifd-src/
+firewall4-src/
+rpcd-src/
+procd-src/
+
+# Windows null device, created when a redirect on this platform goes wrong
+nul

@@ -1,0 +1,90 @@
+[
+	{
+		"label": "capture losing the builder check - any argv straight to /bin/sh - reds api-shell-capture",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+		"find": "\tif (name === null)\n\t\treturn refuse('no-builder', 'an argv no builder in bm.api.shell_argv made, or one it made too long ago for the register ring to still hold - ' + sprintf('%J', argv));\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-shell-capture.uc",
+		"expect": "a hand-made argv is refused"
+	},
+	{
+		"label": "capture taking an argv edited after its builder returned it - reds api-shell-capture",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+		"find": "\tif (name === '')\n\t\treturn refuse('argv-changed', 'an argv that changed after its builder returned it - ' + sprintf('%J', argv));\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-shell-capture.uc",
+		"expect": "an argv edited after its builder returned it is refused"
+	},
+	{
+		"label": "capture leaving its temporary directory in a tmpfs - reds api-shell-capture",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+		"find": "\trmdirTree(dir, null);\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-shell-capture.uc",
+		"expect": "THE CAPTURE DIRECTORY IS GONE after a clean run"
+	},
+	{
+		"label": "capture removing the directory before reading the file in it - reds api-shell-capture",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+		"find": "\tlet out = readText(dir + '/out', (type(maxBytes) == 'int' && maxBytes > 0) ? maxBytes : MAX_BYTES);\n\n\trmdirTree(dir, null);",
+		"replace": "\trmdirTree(dir, null);\n\n\tlet out = readText(dir + '/out', (type(maxBytes) == 'int' && maxBytes > 0) ? maxBytes : MAX_BYTES);",
+		"probe": "packages/ci/probes/api-shell-capture.uc",
+		"expect": "A CLEAN CAPTURE ANSWERS A PAIR, never null"
+	},
+	{
+		"label": "capture ignoring maxBytes - a logread of a megabyte into a ubus reply - reds api-shell-capture",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+		"find": "(type(maxBytes) == 'int' && maxBytes > 0) ? maxBytes : MAX_BYTES);\n\n\trmdirTree",
+		"replace": "MAX_BYTES);\n\n\trmdirTree",
+		"probe": "packages/ci/probes/api-shell-capture.uc",
+		"expect": "maxBytes clips what comes back"
+	},
+	{
+		"label": "capture taking the timeout that disables the timeout - reds api-shell-capture",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+		"find": "\tif (type(ms) != 'int' || ms < 1)",
+		"replace": "\tif (type(ms) != 'int' || ms < 0)",
+		"probe": "packages/ci/probes/api-shell-capture.uc",
+		"expect": "a timeout of 0 is refused, because 0 disables it"
+	},
+	{
+		"label": "capture reading a killed child's negative status as a clean exit - reds api-shell-capture",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+		"find": "\treturn { code: code, out: out };\n",
+		"replace": "\treturn { code: (code < 0) ? 0 : code, out: out };\n",
+		"probe": "packages/ci/probes/api-shell-capture.uc",
+		"expect": "a child killed at timeoutMs answers a NEGATIVE code"
+	},
+	{
+		"label": "capture dropping the 2>&1 that makes stderr readable - reds api-shell-capture",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+		"find": "quote(dir + '/out') + ' 2>&1' ];",
+		"replace": "quote(dir + '/out') ];",
+		"probe": "packages/ci/probes/api-shell-capture.uc",
+		"expect": "stderr is folded into stdout"
+	},
+	{
+		"label": "capture flattening an argv without quoting it - reds api-shell-capture",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+		"find": "\t\tpush(words, quote('' + one));",
+		"replace": "\t\tpush(words, '' + one);",
+		"probe": "packages/ci/probes/api-shell-capture.uc",
+		"expect": "the builder argv is quoted into the command"
+	},
+	{
+		"label": "capture falling back to no timeout at all instead of §4.1's five seconds - reds api-shell-capture",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+		"find": "const SHORT_MS = 5000;",
+		"replace": "const SHORT_MS = 30000;",
+		"probe": "packages/ci/probes/api-shell-capture.uc",
+		"expect": "and that is the timeout the shell was handed"
+	},
+	{
+		"label": "capture dropping the exec that makes SIGKILL reach the command - reds api-shell-capture",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_capture.uc",
+		"find": "\treturn [ '/bin/sh', '-c', 'exec ' + join(' ', words) + ' >' + quote(dir + '/out') + ' 2>&1' ];",
+		"replace": "\treturn [ '/bin/sh', '-c', join(' ', words) + ' >' + quote(dir + '/out') + ' 2>&1' ];",
+		"probe": "packages/ci/probes/api-shell-capture.uc",
+		"expect": "AND IT IS EXECED, so SIGKILL reaches the command and not the wrapper"
+	}
+]

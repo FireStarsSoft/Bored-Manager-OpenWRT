@@ -1,0 +1,75 @@
+[
+  {
+    "label": "shared carrier warning is omitted",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+    "find": "\tsharedCarrier(one, previous, others, findings);",
+    "replace": "",
+    "probe": "packages/ci/probes/pppoe/record_check.uc",
+    "expect": "bare direct warns about other sessions on the shared carrier"
+  },
+  {
+    "label": "shared carrier warning ignores the previous carrier",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+    "find": "for (let candidate in [ one, previous ])",
+    "replace": "for (let candidate in [ one ])",
+    "probe": "packages/ci/probes/pppoe/record_check.uc",
+    "expect": "removing VLAN zero still warns about the old shared carrier"
+  },
+  {
+    "label": "shared carrier warning reports an isolated carrier",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+    "find": "if (!child && !length(shared))",
+    "replace": "if (false)",
+    "probe": "packages/ci/probes/pppoe/record_check.uc",
+    "expect": "an isolated bare carrier has no shared carrier warning"
+  },
+  {
+    "label": "shared carrier warning mistakes derived devices for the parent",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+    "find": "if (!bare)",
+    "replace": "if (false)",
+    "probe": "packages/ci/probes/pppoe/record_check.uc",
+    "expect": "macvlan sessions do not apply settings directly to the carrier"
+  },
+  {
+    "label": "shared carrier warning ignores VLANs in the same pool",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+    "find": "if (!child && !length(shared))",
+    "replace": "if (!length(shared))",
+    "probe": "packages/ci/probes/pppoe/record_check.uc",
+    "expect": "one pool can share its bare carrier with its own VLANs"
+  },
+  {
+    "label": "shared carrier warning counts the same record twice",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+    "find": "let shared = filter(others, (other) => other.id != one.id &&",
+    "replace": "let shared = filter(others, (other) => true &&",
+    "probe": "packages/ci/probes/pppoe/record_check.uc",
+    "expect": "a pool record is not another pool sharing its own carrier"
+  },
+  {
+    "label": "shared carrier warning leaks across different carriers",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+    "find": "other.carrier == candidate.carrier &&",
+    "replace": "true &&",
+    "probe": "packages/ci/probes/pppoe/record_check.uc",
+    "expect": "other carriers do not cause shared carrier warnings"
+  },
+  {
+    "label": "shared carrier warning is duplicated during an edit",
+    "file": "packages/bm-pppoe-pool/files/usr/share/ucode/bm/pppoe/model/record_check_network.uc",
+    "find": "!candidate || reported[candidate.carrier]",
+    "replace": "!candidate",
+    "probe": "packages/ci/probes/pppoe/record_check.uc",
+    "expect": "editing IPv6 or MTU retains one shared carrier warning ipv6"
+  },
+  {
+    "label": "pool editor writes before shared carrier impact is reviewed",
+    "file": "packages/bm-ui/src/pages/pppoe/PoolEditor.tsx",
+    "find": "one.label.startsWith('Reloading shared carrier ')",
+    "replace": "false",
+    "probe": "packages/bm-ui/src/pages/pppoe/Pppoe.test.tsx",
+    "vitestConfig": "vitest.ui.config.ts",
+    "expect": "shows shared carrier impact before writing and invalidates review after an edit"
+  }
+]

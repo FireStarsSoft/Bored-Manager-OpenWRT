@@ -3,13 +3,9 @@ import type { ModuleExecResult } from '@shared/modules'
 import type { OkResult } from '@shared/types'
 import activate from '../../openwrt/main/index'
 import type { DirectRow } from '../../openwrt/main/wanbind'
+import { fakeAgent, healthyReadiness } from '../helpers/agent'
 import { moduleHarness, sharedModuleConfig, type ModuleHarness } from '../helpers/module-harness'
-import {
-  BINDING_AGENT_INFO,
-  isProbeCommand,
-  routerProbeOutput,
-  type RouterProbeOptions
-} from '../helpers/router'
+import { BINDING_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
 import { binding, fakeWanbind, type WanbindDaemon } from '../helpers/wanbind'
 
 /**
@@ -74,53 +70,6 @@ function offBinding(): ReturnType<typeof binding> {
   })
 }
 
-/**
- * One LAN with an address, one WAN with a table, and one lease on it.
- *
- * `===RULESOK===` has to say 1 or the sweep reads as "the router would not
- * answer about its rules", no model is produced at all, and the assertions
- * below would pass for the wrong reason.
- */
-function sweepAnswer(): ModuleExecResult {
-  return ok(
-    [
-      '===SYS===',
-      JSON.stringify({ uptime: 3600, load: [0, 0, 0], memory: { total: 1, free: 1 } }),
-      '===DEV===',
-      '===POOL=== 0 0 0',
-      '===LEASES===',
-      '1900000000 aa:bb:cc:dd:ee:01 10.0.0.20 nas *',
-      '===RULES===',
-      '===RULESOK===',
-      '1',
-      '===DUMP===',
-      JSON.stringify({
-        interface: [
-          {
-            interface: 'lan',
-            proto: 'static',
-            device: 'br-lan',
-            l3_device: 'br-lan',
-            up: true,
-            'ipv4-address': [{ address: '10.0.0.1', mask: 24 }],
-            uptime: 3600
-          },
-          {
-            interface: 'wan1',
-            proto: 'dhcp',
-            device: 'eth1',
-            l3_device: 'eth1',
-            up: true,
-            'ipv4-address': [{ address: '203.0.113.5', mask: 24 }],
-            uptime: 3600,
-            ip4table: 101
-          }
-        ]
-      })
-    ].join('\n')
-  )
-}
-
 interface Router {
   harness: ModuleHarness
   daemon: WanbindDaemon
@@ -137,29 +86,58 @@ interface Router {
   dispose(): void
 }
 
-interface RouterOptions extends RouterProbeOptions {
+interface RouterOptions {
+  /** Omitted means packages 2.4.0; `null` is the router with no daemon at all. */
+  agent?: Record<string, unknown> | null
+  /** Tool names to leave out of the readiness road's facts, e.g. `['fw4']`. */
+  without?: readonly string[]
   daemon?: WanbindDaemon
 }
 
+/** `bm.agent readiness`'s reply for a router missing exactly `without`. */
+function readinessReplyFrom(without: readonly string[] = []): Record<string, unknown> {
+  const gone = new Set(without)
+  return healthyReadiness({
+    facts: {
+      policyRouting: !gone.has('ip-full'),
+      tools: [
+        'ubus', 'uci', 'ip', 'netifd', 'logread', 'pppd',
+        ...(gone.has('fw4') ? [] : ['fw4']),
+        ...(gone.has('nft') ? [] : ['nft']),
+        ...(gone.has('dnsmasq') ? [] : ['dnsmasq'])
+      ],
+      services: {
+        netifd: 'running',
+        dnsmasq: gone.has('dnsmasq') ? 'unknown' : 'running',
+        fw4: gone.has('fw4') || gone.has('nft') ? 'unknown' : 'running'
+      }
+    }
+  })
+}
+
 async function router(options: RouterOptions = {}): Promise<Router> {
-  const { daemon: given, ...probe } = options
-  const daemon = given ?? fakeWanbind({ bindings: [offBinding()] })
+  const daemon = options.daemon ?? fakeWanbind({ bindings: [offBinding()] })
+  // `agent` defaults to packages 2.4.0 rather than to nothing, because a
+  // router with no daemon refuses every case here for one reason and the
+  // cases that are about a second reason would never reach it. Every
+  // agent-info fixture publishes `dashboard` and `readiness` now, so this
+  // fake also answers both - the fast tick needs the first to run `onSample`
+  // and read the daemon above at all, and `readRouter` needs the second for
+  // the facts `without` varies.
+  const agent = fakeAgent()
+  agent.on('readiness', () => readinessReplyFrom(options.without))
   const harness = moduleHarness('openwrt', () => ok(), {
     hostData: null,
     config: sharedModuleConfig(null)
   })
   harness.exec.mockImplementation(async (command) => {
-    if (isProbeCommand(command)) {
-      // `agent` defaults to packages 2.4.0 rather than to nothing, because a
-      // router with no daemon refuses every case here for one reason and the
-      // cases that are about a second reason would never reach it.
-      return ok(
-        routerProbeOutput({ agent: BINDING_AGENT_INFO, ...probe })
-      )
+    if (isBootstrapCommand(command)) {
+      return ok(routerBootstrapOutput({ agent: options.agent === undefined ? BINDING_AGENT_INFO : options.agent }))
     }
     const answered = daemon.answer(command)
     if (answered) return answered
-    if (command.includes("echo '===SYS==='")) return sweepAnswer()
+    const agentAnswered = agent.answer(command)
+    if (agentAnswered) return agentAnswered
     return ok()
   })
 
@@ -470,7 +448,7 @@ describe('what a Save sends about the switch', () => {
 
 describe('what the gate must not stop', () => {
   /** Everything gone but the daemon, which is the router this form is opened on. */
-  const HOPELESS: RouterProbeOptions = { without: ['dnsmasq', 'fw4', 'nft', 'ip-full'] }
+  const HOPELESS: RouterOptions = { without: ['dnsmasq', 'fw4', 'nft', 'ip-full'] }
 
   it('renames a binding on a router that can do nothing else at all', async () => {
     // A rename changes no rule, no table and no firewall path, and the edit

@@ -1,0 +1,146 @@
+[
+	{
+		"label": "meminfo answering 0 where MemAvailable is absent - procd's own bug - reds api/proc",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc",
+		"find": "\t\tavailableKb: kilobytes(body, 'MemAvailable'),",
+		"replace": "\t\tavailableKb: kilobytes(body, 'MemAvailable') ?? 0,",
+		"probe": "packages/ci/probes/api/proc.uc",
+		"expect": "NO MemAvailable AND NO MemFree ANSWERS null, NEVER 0"
+	},
+	{
+		"label": "the Cached label read without its line anchor, so SwapCached answers for it - reds api/proc",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc",
+		"find": "\tlet found = match(body, regexp('(^|\\n)' + label + ':[ \\t]+([0-9]+) kB'));",
+		"replace": "\tlet found = match(body, regexp(label + ':[ \\t]+([0-9]+) kB'));",
+		"probe": "packages/ci/probes/api/proc.uc",
+		"expect": "Cached is read anchored to a line start, not found inside SwapCached"
+	},
+	{
+		"label": "cpuinfo answering 0 CPUs for a file with no processor line - reds api/proc",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc",
+		"find": "\treturn { count: (counted > 0) ? counted : null, model: modelOf(body) };",
+		"replace": "\treturn { count: counted, model: modelOf(body) };",
+		"probe": "packages/ci/probes/api/proc.uc",
+		"expect": "no processor line is null, never 0"
+	},
+	{
+		"label": "netdev reading transmit bytes from the receive-packets column - reds api/proc",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc",
+		"find": "\t\tlet tx = digits(fields[8]);",
+		"replace": "\t\tlet tx = digits(fields[1]);",
+		"probe": "packages/ci/probes/api/proc.uc",
+		"expect": "transmit bytes are field 8, not field 1"
+	},
+	{
+		"label": "a file that filled its whole ceiling trimmed rather than answered null - reds api/proc",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc",
+		"find": "\tif (length(body) < limit)",
+		"replace": "\tif (length(body) <= limit)",
+		"probe": "packages/ci/probes/api/proc.uc",
+		"expect": "a body that filled the whole ceiling answers null rather than a trimmed version"
+	},
+	{
+		"label": "links() answering an empty set where /proc/net/dev could not be read - reds api/proc",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc",
+		"find": "\t\treturn (map !== null) ? linkSet(map) : null;",
+		"replace": "\t\treturn (map !== null) ? linkSet(map) : linkSet({});",
+		"probe": "packages/ci/probes/api/proc.uc",
+		"expect": "and links() is null rather than an empty set - an empty set draws a graph at the floor"
+	},
+	{
+		"label": "processRunning prefix-matching a name too long for a comm file - reds api/proc",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc",
+		"find": "\tif (length(name) > COMM_MAX)",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api/proc.uc",
+		"expect": "a name longer than a comm file can hold is refused, not prefix-matched"
+	},
+	{
+		"label": "processRunning answering false for a /proc it could not list - reds api/proc",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/proc.uc",
+		"find": "\tif (type(entries) != 'array')\n\t\treturn unread('processRunning', PROC_ROOT + ' would not list');",
+		"replace": "\tif (type(entries) != 'array')\n\t\treturn false;",
+		"probe": "packages/ci/probes/api/proc.uc",
+		"expect": "a /proc that will not list is null - never false"
+	},
+	{
+		"label": "sumByPrefix taking an empty prefix, which sums the whole router - reds api/proc",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/proc_links.uc",
+		"find": "\t\t\t\tif (type(prefix) != 'string' || !length(prefix))",
+		"replace": "\t\t\t\tif (type(prefix) != 'string')",
+		"probe": "packages/ci/probes/api/proc.uc",
+		"expect": "AN EMPTY PREFIX IS REFUSED - it would silently sum the whole router"
+	},
+	{
+		"label": "a native handle answering three of the four LinkSet functions accepted - reds api/proc",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/proc_links.uc",
+		"find": "\tfor (let name in [ 'count', 'get', 'sumByPrefix', 'names' ]) {",
+		"replace": "\tfor (let name in [ 'count' ]) {",
+		"probe": "packages/ci/probes/api/proc.uc",
+		"expect": "a handle whose set answers only three of the four functions is refused"
+	},
+	{
+		"label": "netDevices dropping a switch port because it has no speed file - reds api/sysfs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/sysfs.uc",
+		"find": "\t\tlet mac = attribute(base + '/address');",
+		"replace": "\t\tlet mac = attribute(base + '/address');\n\n\t\tif (attributeInt(base + '/speed') === null)\n\t\t\tcontinue;",
+		"probe": "packages/ci/probes/api/sysfs.uc",
+		"expect": "A SWITCH PORT WITH NO SPEED FILE IS STILL A DEVICE"
+	},
+	{
+		"label": "netDevices walking a directory past its ceiling instead of refusing - reds api/sysfs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/sysfs.uc",
+		"find": "\tif (length(names) > DEVICE_MAX) {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/api/sysfs.uc",
+		"expect": "more devices than the ceiling is a refusal, not a truncated list"
+	},
+	{
+		"label": "moduleLoaded answering false where there is no /sys/module to read - reds api/sysfs",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/sysfs.uc",
+		"find": "\tif (!isDir(SYS_MODULE))",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api/sysfs.uc",
+		"expect": "no /sys/module at all is null - nothing here can say what is loaded"
+	},
+	{
+		"label": "set() reporting the number it was handed instead of the one it read back - reds api/sysctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc",
+		"find": "\tlet back = get(key);",
+		"replace": "\tlet back = value;",
+		"probe": "packages/ci/probes/api/sysctl.uc",
+		"expect": "A WRITE THE KERNEL DID NOT TAKE IS NOT ok"
+	},
+	{
+		"label": "get() building a /proc/sys path out of the caller's key - reds api/sysctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc",
+		"find": "\tif (type(key) != 'string' || !exists(TUNABLES, key))\n\t\treturn refuse('get', 'not-allowed', sprintf('%J', key) + ' is not one of: ' + join(', ', sort(keys(TUNABLES))),\n\t\t\t{ keys: sort(keys(TUNABLES)) });\n\n\treturn readPath(TUNABLES[key].path);",
+		"replace": "\tif (type(key) != 'string')\n\t\treturn refuse('get', 'not-allowed', sprintf('%J', key) + ' is not one of: ' + join(', ', sort(keys(TUNABLES))),\n\t\t\t{ keys: sort(keys(TUNABLES)) });\n\n\treturn readPath(exists(TUNABLES, key) ? TUNABLES[key].path : ('/proc/sys/' + key));",
+		"probe": "packages/ci/probes/api/sysctl.uc",
+		"expect": "a key nobody spelled in the file is refused"
+	},
+	{
+		"label": "the conntrack floor dropped, so a write can drop live connections - reds api/sysctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc",
+		"find": "\t\tif (inUse !== null && value < inUse)",
+		"replace": "\t\tif (false)",
+		"probe": "packages/ci/probes/api/sysctl.uc",
+		"expect": "a max below the connections being tracked right now is refused"
+	},
+	{
+		"label": "the gc_thresh ordering rule never checked, so a stage is silently disabled - reds api/sysctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc",
+		"find": "\tif (substr(key, 0, 9) != 'gc_thresh')",
+		"replace": "\tif (true)",
+		"probe": "packages/ci/probes/api/sysctl.uc",
+		"expect": "a gc_thresh1 above the current gc_thresh2 is refused"
+	},
+	{
+		"label": "tunables() handing out the live entry, path and all - reds api/sysctl",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc",
+		"find": "\t\tpush(out, { key: key, sysctl: one.sysctl, min: one.min, max: one.max });",
+		"replace": "\t\tpush(out, one);",
+		"probe": "packages/ci/probes/api/sysctl.uc",
+		"expect": "but NOT the path - a caller holding one is a second writer of these files"
+	}
+]

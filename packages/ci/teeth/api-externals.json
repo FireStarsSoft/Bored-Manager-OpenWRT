@@ -1,0 +1,370 @@
+[
+	{
+		"label": "apk_run losing the lock test - no retry at all - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc",
+		"find": "\tif (got.code === 0 || !match(got.out, LOCKED))",
+		"replace": "\tif (got.code === 0 || match(got.out, LOCKED))",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "a locked database is tried again"
+	},
+	{
+		"label": "apk_run retrying every failure, not only the lock - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc",
+		"find": "\tif (got.code === 0 || !match(got.out, LOCKED))",
+		"replace": "\tif (got.code === 0)",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "a failure that is not the lock is not retried"
+	},
+	{
+		"label": "the three-second lock wait shortened - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc",
+		"find": "const LOCK_RETRY_MS = 3000;",
+		"replace": "const LOCK_RETRY_MS = 300;",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "after install.ts:28's three seconds"
+	},
+	{
+		"label": "a retry that happened but is not reported - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc",
+		"find": "\treturn { code: retried.code, out: retried.out, lockedRetry: true };",
+		"replace": "\treturn { code: retried.code, out: retried.out, lockedRetry: false };",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "lockedRetry says a retry happened"
+	},
+	{
+		"label": "rejectedTheOption dropping install.ts:79-81's non-zero half - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc",
+		"find": "\tif (isRefusal(result) || type(result) != 'object' || result.code === 0)",
+		"replace": "\tif (isRefusal(result) || type(result) != 'object')",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "AN ADD THAT SUCCEEDED IS NEVER A REJECTED OPTION, whatever it printed"
+	},
+	{
+		"label": "the envelope forgetting optionRejected - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc",
+		"find": "\t\toptionRejected: optionRejected",
+		"replace": "\t\toptionRejected: false",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "optionRejected tells the caller this router has no such option"
+	},
+	{
+		"label": "the --force-reinstall fallback never taken - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "\tif (!rejectedTheOption(forced))",
+		"replace": "\tif (true)",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "and the fallback drops the option"
+	},
+	{
+		"label": "ITEM letting an option in as a package name - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_items.uc",
+		"find": "const ITEM = /^[A-Za-z0-9][A-Za-z0-9._+/-]*$/;",
+		"replace": "const ITEM = /^[A-Za-z0-9-][A-Za-z0-9._+/-]*$/;",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "an item spelled as the upgrade option is refused"
+	},
+	{
+		"label": "ITEM widened to the absolute paths update.uc passes - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_items.uc",
+		"find": "const ITEM = /^[A-Za-z0-9][A-Za-z0-9._+/-]*$/;",
+		"replace": "const ITEM = /^[A-Za-z0-9/][A-Za-z0-9._+/-]*$/;",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "AN ABSOLUTE PATH IS STILL REFUSED BY add(), which is the door for package NAMES"
+	},
+	{
+		"label": "an option constant that is not one this file may spell - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "const ALLOW_UNTRUSTED = '--allow-untrusted';",
+		"replace": "const ALLOW_UNTRUSTED = '--upgrade';",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "every option in every argv is one this file spells as a constant"
+	},
+	{
+		"label": "the del verb literal replaced by another - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "\tlet out = [ 'del' ];",
+		"replace": "\tlet out = [ 'update' ];",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "del is the del verb"
+	},
+	{
+		"label": "installed reading an apk that could not answer as \"not installed\" - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "\tif (type(got) != 'object' || got.code !== 0)",
+		"replace": "\tif (type(got) != 'object')",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "AND AN apk THAT COULD NOT ANSWER IS null, NEVER false"
+	},
+	{
+		"label": "listsPackage matching a name that merely extends this one - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "\t\tif (match(substr(row, length(head), 1), DIGIT))",
+		"replace": "\t\tif (true)",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "nor is one whose name extends it past the version join"
+	},
+	{
+		"label": "the freeKb cache window shrunk to nothing - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_space.uc",
+		"find": "const CACHE_MS = 60000;",
+		"replace": "const CACHE_MS = 1;",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "AND NO df RAN AT ALL"
+	},
+	{
+		"label": "fresh:true ignored, so an installer reads a stale number - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_space.uc",
+		"find": "\tlet fresh = (type(options) == 'object' && options.fresh === true);",
+		"replace": "\tlet fresh = false;",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "fresh:true re-reads instead"
+	},
+	{
+		"label": "the df column counted back from the end again (facts.uc:489) - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_space.uc",
+		"find": "\t\tlet at = match(row[0], DIGITS) ? availableAt - 1 : availableAt;",
+		"replace": "\t\tlet at = length(row) - 3;",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "A MOUNT POINT WITH A SPACE IN IT IS STILL READ AS SPACE, NOT AS Use%"
+	},
+	{
+		"label": "sha256File passing a digest of the wrong shape on - reds api-fetch",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc",
+		"find": "\tif (type(hex) != 'string' || !match(hex, DIGEST))",
+		"replace": "\tif (type(hex) != 'string')",
+		"probe": "packages/ci/probes/api-fetch.uc",
+		"expect": "a 63-character answer is null too"
+	},
+	{
+		"label": "sha256File hashing a path the caller never named - reds api-fetch",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc",
+		"find": "\t\thex = digest.sha256_file(path);",
+		"replace": "\t\thex = digest.sha256_file('/tmp/bm-work/two.apk');",
+		"probe": "packages/ci/probes/api-fetch.uc",
+		"expect": "sha256File answers digest.c:121-122's documented vector"
+	},
+	{
+		"label": "the ca-bundle gate removed, so https forks anyway - reds api-fetch",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc",
+		"find": "\tif (match(url, HTTPS) && !caBundlePresent())",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api-fetch.uc",
+		"expect": "AND NOTHING WAS SPAWNED"
+	},
+	{
+		"label": "a failed download leaving its part-file behind (update.uc:150) - reds api-fetch",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc",
+		"find": "\tunlink(dest);",
+		"replace": "",
+		"probe": "packages/ci/probes/api-fetch.uc",
+		"expect": "AND THE PART-FILE IS GONE"
+	},
+	{
+		"label": "the downloader order reversed, so wget beats uclient-fetch - reds api-fetch",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc",
+		"find": "const TOOLS = [ '/bin/uclient-fetch', '/usr/bin/uclient-fetch', '/usr/bin/wget', '/bin/wget' ];",
+		"replace": "const TOOLS = [ '/bin/wget', '/usr/bin/wget', '/usr/bin/uclient-fetch', '/bin/uclient-fetch' ];",
+		"probe": "packages/ci/probes/api-fetch.uc",
+		"expect": "AND uclient-fetch WINS, in update.uc:133's order"
+	},
+	{
+		"label": "usign no longer looking for its binary - reds api-usign",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/usign.uc",
+		"find": "\tif (!exists(USIGN))",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api-usign.uc",
+		"expect": "the refusal names the binary an operator has to install"
+	},
+	{
+		"label": "usign verifying against a key that is not on the router - reds api-usign",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/usign.uc",
+		"find": "\tif (!exists(key))",
+		"replace": "\tif (false)",
+		"probe": "packages/ci/probes/api-usign.uc",
+		"expect": "NO KEY IS null - which is a different problem with a different fix"
+	},
+	{
+		"label": "usign reading a killed child as \"did not verify\" - reds api-usign",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/usign.uc",
+		"find": "\tif (type(code) != 'int' || code < 0 || code == 255)",
+		"replace": "\tif (type(code) != 'int' || code == 255)",
+		"probe": "packages/ci/probes/api-usign.uc",
+		"expect": "A CHILD THIS TIMEOUT KILLED IS null, NEVER false"
+	},
+	{
+		"label": "usign reading an execvp failure as \"did not verify\" - reds api-usign",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/usign.uc",
+		"find": "\tif (type(code) != 'int' || code < 0 || code == 255)",
+		"replace": "\tif (type(code) != 'int' || code < 0)",
+		"probe": "packages/ci/probes/api-usign.uc",
+		"expect": "AND SO IS 255 - a binary that would not exec is \"not asked\""
+	},
+	{
+		"label": "usign calling any non-negative status a verification - reds api-usign",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/usign.uc",
+		"find": "\tif (code === 0) {",
+		"replace": "\tif (code >= 0) {",
+		"probe": "packages/ci/probes/api-usign.uc",
+		"expect": "A NON-ZERO STATUS usign CHOSE IS false - the signature is not this key's"
+	},
+	{
+		"label": "the digest dependency deleted from bm-agent DEPENDS - reds packages:check",
+		"file": "packages/bm-agent/Makefile",
+		"find": "  DEPENDS:=+ucode +ucode-mod-digest +ucode-mod-fs +ucode-mod-ubus +ucode-mod-uci +ucode-mod-uloop +usign",
+		"replace": "  DEPENDS:=+ucode +ucode-mod-fs +ucode-mod-ubus +ucode-mod-uci +ucode-mod-uloop +usign",
+		"probe": "scripts/check-packages.mjs",
+		"expect": "imports 'digest' but bm-agent's Makefile does not DEPEND on +ucode-mod-digest"
+	},
+	{
+		"label": "installed handing an option-shaped name straight to the builder - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "\tif (isRefusal(checked))\n\t\treturn checked;",
+		"replace": "\tif (false)\n\t\treturn checked;",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "INSTALLED REFUSES AN OPTION-SHAPED NAME, which it used to hand straight on"
+	},
+	{
+		"label": "the single lock retry turned into a loop - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc",
+		"find": "\tlet again = apkArgv(args);\n\tlet retried = (type(again) != 'array') ? null : capture(again, timeoutMs, null);",
+		"replace": "\tlet retried = null;\n\n\twhile (true) {\n\t\tlet again = apkArgv(args);\n\n\t\tretried = (type(again) != 'array') ? null : capture(again, timeoutMs, null);\n\n\t\tif (type(retried) != 'object' || retried.code === 0 || !match(retried.out, LOCKED))\n\t\t\tbreak;\n\n\t\tpause(LOCK_RETRY_MS);\n\t}",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "A LOCK THAT NEVER CLEARS STILL COSTS EXACTLY TWO apk RUNS"
+	},
+	{
+		"label": "the fallback envelope forgetting a lock that happened - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "\t\tlockedRetry: (forced.lockedRetry || plain.lockedRetry)",
+		"replace": "\t\tlockedRetry: plain.lockedRetry",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "THE LOCK THAT HAPPENED IS STILL REPORTED after the fallback"
+	},
+	{
+		"label": "the envelope flattening a killed apk into an ordinary failure - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_run.uc",
+		"find": "\t\tcode: result.code,",
+		"replace": "\t\tcode: (result.code < 0) ? 1 : result.code,",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "and a killed apk add carries its negative status through unflattened"
+	},
+	{
+		"label": "add's timeout guard dropping the > 0 half - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "\tlet ms = (type(opts.timeoutMs) == 'int' && opts.timeoutMs > 0) ? opts.timeoutMs : ADD_MS;\n\n\tif (opts.forceReinstall !== true)",
+		"replace": "\tlet ms = (type(opts.timeoutMs) == 'int') ? opts.timeoutMs : ADD_MS;\n\n\tif (opts.forceReinstall !== true)",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "at the five-minute default"
+	},
+	{
+		"label": "update losing its timeoutMs option - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "? opts.timeoutMs : UPDATE_MS;",
+		"replace": "? UPDATE_MS : UPDATE_MS;",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "update takes a caller's timeout too, like add"
+	},
+	{
+		"label": "listsPackage comparing an untrimmed row - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "\t\tlet row = trim(line);",
+		"replace": "\t\tlet row = line;",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "an indented row is still read - listsPackage trims before it compares"
+	},
+	{
+		"label": "the free-space cache frozen by a dead clock - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_space.uc",
+		"find": "cachedKb !== null && cachedAt > 0 && now >= cachedAt",
+		"replace": "cachedKb !== null && now >= cachedAt",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "AND THE NEXT CALL RE-READS rather than serving it for the life of the process"
+	},
+	{
+		"label": "freeKbFromDf keeping the first data row instead of the last - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_space.uc",
+		"find": "\t\tif (value !== null)\n\t\t\tfree = value;",
+		"replace": "\t\tif (value !== null && free === null)\n\t\t\tfree = value;",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "THE LAST DATA ROW WINS, not the first"
+	},
+	{
+		"label": "df goes back to the shared PATH shape, which needs a character after the slash - the root mount becomes unbuildable again and a router with no /overlay reads null instead of its real free space - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/shell_argv.uc",
+		"find": "\tlet bad = unshaped('df', mount, MOUNT, 'a mount point');",
+		"replace": "\tlet bad = unshaped('df', mount, PATH, 'a mount point');",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "a router with no /overlay falls back to / and reads its Available column"
+	},
+	{
+		"label": "fetch reading a downloader that would not exec as a failed download - reds api-fetch",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc",
+		"find": "\tif (code == 255)\n\t\treturn unanswered('download', tool + ' would not exec (255), so nothing was learned about ' + url);\n\n",
+		"replace": "",
+		"probe": "packages/ci/probes/api-fetch.uc",
+		"expect": "255 IS \"NOT ASKED\" AND ANSWERS null - execvp failed on the downloader itself"
+	},
+	{
+		"label": "download's timeout guard dropping the > 0 half - reds api-fetch",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc",
+		"find": "\tlet code = run(argv, (type(ms) == 'int' && ms > 0) ? ms : TIMEOUT_MS);",
+		"replace": "\tlet code = run(argv, (type(ms) == 'int') ? ms : TIMEOUT_MS);",
+		"probe": "packages/ci/probes/api-fetch.uc",
+		"expect": "at update.uc:85's two minutes"
+	},
+	{
+		"label": "the digest stub answering a plausible digest instead of null - reds api-fetch",
+		"file": "packages/ci/stubs/digest.uc",
+		"find": "export function sha256_file(path) { return null; };",
+		"replace": "export function sha256_file(path) { return 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'; };",
+		"probe": "packages/ci/probes/api-fetch.uc",
+		"expect": "THE PINNED BUILD HAS NO DIGEST, so an un-attached sha256File answers null"
+	},
+	{
+		"label": "addFiles losing --allow-untrusted - every archive install fails signature verification on a router that has no index entry for it - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "\treturn envelope(attempt(addArgs(true, false, files), ms), false);",
+		"replace": "\treturn envelope(attempt(addArgs(false, false, files), ms), false);",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "--allow-untrusted is always sent, because an archive on disk carries no index signature"
+	},
+	{
+		"label": "the archive validator losing its traversal test - a manifest name that walks out of the staging directory becomes an apk operand - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_items.uc",
+		"find": "\t\tif (match(one, /\\.\\./))\n\t\t\treturn refuse(what, sprintf('%J walks out of the directory it names', one));",
+		"replace": "\t\tif (false)\n\t\t\treturn refuse(what, sprintf('%J walks out of the directory it names', one));",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "A TRAVERSAL IS REFUSED, and it is the one the pattern alone cannot catch - a dot is legal inside an archive name and POSIX ERE has no negative lookahead"
+	},
+	{
+		"label": "the archive pattern losing its .apk anchor - any absolute path at all becomes an apk operand - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk_items.uc",
+		"find": "const FILE_ITEM = /^[/][A-Za-z0-9][A-Za-z0-9._+/-]*\\.apk$/;",
+		"replace": "const FILE_ITEM = /^[/][A-Za-z0-9][A-Za-z0-9._+/-]*$/;",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "a path that is not an archive is refused"
+	},
+	{
+		"label": "addFiles validating its items as package NAMES, which is the widening D142 refused - reds api-apk",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/apk.uc",
+		"find": "\tlet files = validatedFiles('addFiles', paths);",
+		"replace": "\tlet files = validated('addFiles', paths);",
+		"probe": "packages/ci/probes/api-apk.uc",
+		"expect": "addFiles installs an archive by path, and the envelope carries the exit CODE - there is no ok key here, which is the shape every apk door answers with"
+	},
+	{
+		"label": "download resting on the tool's own exit status instead of reading dest back - a downloader that answers 0 and writes nothing is then reported as a success, and the first thing that notices is a checksum three steps later (O59) - reds api-fetch",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc",
+		"find": "\t\tlet landed = stat(dest);",
+		"replace": "\t\tlet landed = { size: 0 };",
+		"probe": "packages/ci/probes/api-fetch.uc",
+		"expect": "a status of 0 with no file at dest is NOT a success"
+	},
+	{
+		"label": "the size read off dest replaced by a constant - the envelope then reports a number nothing measured (O59) - reds api-fetch",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/fetch.uc",
+		"find": "\t\treturn ok({ tool: tool, bytes: (type(landed.size) == 'int') ? landed.size : null });",
+		"replace": "\t\treturn ok({ tool: tool, bytes: 0 });",
+		"probe": "packages/ci/probes/api-fetch.uc",
+		"expect": "and the size it read back off dest rides on the envelope"
+	}
+]

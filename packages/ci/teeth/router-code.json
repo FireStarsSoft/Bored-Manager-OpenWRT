@@ -1,0 +1,58 @@
+[
+	{
+		"label": "a real bug in the conntrack floor reds ctl_tune - the bound moved to api/sysctl at T39, and at T66 the probe that reds it moved off the bm.tune shim onto bm.agent.ctl.tune directly",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/sysctl.uc",
+		"find": "\t\tmin: 16384,",
+		"replace": "\t\tmin: 1,",
+		"probe": "packages/ci/probes/agent/ctl_tune.uc",
+		"expect": "and the sentence names the range, in the controller's own words"
+	},
+	{
+		"label": "a real bug in the MAC formula reds pool-lifecycle - the formula moved to bm.model.pool_naming at T33 and pppoe/config.uc now shims onto it, so this case follows it and proves the shim carries the answer",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/model/pool_naming.uc",
+		"find": "(hash >> 16) & 0xff",
+		"replace": "(hash >> 17) & 0xff",
+		"probe": "packages/ci/probes/pool-lifecycle.uc",
+		"expect": "mac formula vlan 101"
+	},
+	{
+		"label": "a real bug in bm.wanbind.model.monitor_classify's rule ownership still reds wanbind-rules through the shim",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/monitor_classify.uc",
+		"find": "out.owner = 'kernel';",
+		"replace": "out.owner = 'stranger';",
+		"probe": "packages/ci/probes/wanbind-rules.uc",
+		"expect": "the kernel keeps its own three"
+	},
+	{
+		"label": "the instance-name rule narrowed back to the rule D73 chose - an instance name like Home_1, which T69 restored, is refused again",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "export const INSTANCE_NAME = /^[A-Za-z0-9_]{1,32}$/;",
+		"replace": "export const INSTANCE_NAME = /^[a-z0-9_]{1,32}$/;",
+		"probe": "packages/ci/probes/wanbind-service.uc",
+		"expect": "an instance name takes uppercase as 2.5.0 did - Home_1 is not refused for its name"
+	},
+	{
+		"label": "the binding-name rule narrowed back to D73's lowercase letters and digits - every bind the app 3.x sends, `bmd_` plus six characters, is refused again (O110)",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "export const SECTION_NAME = /^[A-Za-z0-9_]{1,32}$/;",
+		"replace": "export const SECTION_NAME = /^[a-z0-9]{1,32}$/;",
+		"probe": "packages/ci/probes/wanbind-service.uc",
+		"expect": "a binding named the way the app names one goes in"
+	},
+	{
+		"label": "the instance-name rule narrowed back to D73's - every instance_set the app 3.x sends, `bmi_` plus six characters, is refused for its name again (O110)",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/bind_plan.uc",
+		"find": "export const INSTANCE_NAME = /^[A-Za-z0-9_]{1,32}$/;",
+		"replace": "export const INSTANCE_NAME = /^[a-z0-9]{1,32}$/;",
+		"probe": "packages/ci/probes/wanbind-service.uc",
+		"expect": "an instance named the way the app names one is not refused for its name"
+	},
+	{
+		"label": "api/state refusing the underscore again - an instance the app named `bmi_...` writes no state file, so its sticky WAN choices and its holds are gone after every restart - reds through ctl/engine (O110)",
+		"file": "packages/bm-agent/files/usr/share/ucode/bm/api/state.uc",
+		"find": "const NAME = /^[A-Za-z0-9_-]{1,48}$/;",
+		"replace": "const NAME = /^[A-Za-z0-9-]{1,48}$/;",
+		"probe": "packages/ci/probes/wanbind-service.uc",
+		"expect": "an instance the app named persists its sticky choices"
+	}
+]

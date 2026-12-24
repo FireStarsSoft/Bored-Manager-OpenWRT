@@ -1,0 +1,122 @@
+[
+	{
+		"label": "a pin recorded as a fresh seat - the ring cannot say a client was moved, or from where, which is the one thing a history is for - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/engine.uc",
+		"find": "\tevents.record(st.instance.id, length(cameFrom) ? 'moved' : 'bound',",
+		"replace": "\tevents.record(st.instance.id, 'bound',",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "a pin to another line is recorded as moved"
+	},
+	{
+		"label": "the line a moved client came off not recorded - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/engine.uc",
+		"find": "\t\t{ mac: mac, ip: device.ip, wan: wan, from: cameFrom });",
+		"replace": "\t\t{ mac: mac, ip: device.ip, wan: wan, from: '' });",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "from the line it came off"
+	},
+	{
+		"label": "a release never written down - a client that lost its line leaves no trace in the ring - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/engine.uc",
+		"find": "\tevents.record(st.instance.id, 'released', { mac: mac, ip: device.ip, wan: was, from: '' });\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "and the release that made room is recorded before it"
+	},
+	{
+		"label": "a hold not recorded - the ring says a client was released and never why it did not come back - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/seats.uc",
+		"find": "\tevents.record(st.instance.id, 'held', { mac: mac, ip: st.devices[mac] ? text(st.devices[mac].ip) : '', wan: '', from: '' });\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "and the ring records the hold"
+	},
+	{
+		"label": "a ring with no bound - one instance reseating five hundred clients grows a reply without end - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/events.uc",
+		"find": "\tif (length(ring) > RING) {",
+		"replace": "\tif (length(ring) > RING * 2) {",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "a ring keeps two hundred transitions"
+	},
+	{
+		"label": "the page oldest first - the first row a surface draws is the oldest thing that happened - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/events.uc",
+		"find": "\tfor (let i = total - 1 - offset; i >= 0 && length(rows) < limit; i--)",
+		"replace": "\tfor (let i = offset; i < total && length(rows) < limit; i++)",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "the newest first"
+	},
+	{
+		"label": "any word recorded as a transition - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/events.uc",
+		"find": "\tif (!length(id) || !(kind in KINDS))",
+		"replace": "\tif (!length(id))",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "a word that is not a transition records nothing"
+	},
+	{
+		"label": "a lease during the fill applied at once - a client seated off facts that have not been read whole [P15] - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lease_events.uc",
+		"find": "\tif (!wansCtl.complete())\n\t\treturn hold(event);\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "a lease during the fill is held"
+	},
+	{
+		"label": "the held leases never applied - the daemon never asks the store to say when it is read whole, so the queue is spent the way the events used to be - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/reload.uc",
+		"find": "\tleaseEvents.attach();\n",
+		"replace": "",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "a lease held during the fill is applied once the store completes"
+	},
+	{
+		"label": "the store never telling anyone it completed - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/wans.uc",
+		"find": "\tif (!was && state.store.complete && type(state.onComplete) == 'function') {",
+		"replace": "\tif (false) {",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "a lease held during the fill is applied once the store completes"
+	},
+	{
+		"label": "an older event winning over a newer one for the same MAC - the client is seated on the address it renewed away from - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lease_events.uc",
+		"find": "\tif (exists(state.queue, mac)) {\n\t\tstate.queue[mac] = event;\n\t\tstate.replaced++;",
+		"replace": "\tif (exists(state.queue, mac)) {\n\t\tstate.replaced++;",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "a lease held during the fill is applied once the store completes"
+	},
+	{
+		"label": "a queue with no bound - a storm of leases during a hundred-second fill grows the daemon without end - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/lease_events.uc",
+		"find": "\t\tif (length(state.order) >= QUEUE_LIMIT) {",
+		"replace": "\t\tif (length(state.order) >= QUEUE_LIMIT * 2) {",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "the ring holds 1024 MACs"
+	},
+	{
+		"label": "a deleted instance keeping its history - a name reused later inherits a page of seats nobody held - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/ctl/instance_set.uc",
+		"find": "\tseats.reorder(snap);\n\tevents.forget(id);\n",
+		"replace": "\tseats.reorder(snap);\n",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "and its history goes with it"
+	},
+	{
+		"label": "normalizeMac widened to seven pairs - a MAC pin, unassign or release refuses every device on the LAN because none of them typed an eighth hex pair - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/leases.uc",
+		"find": "const MAC = /^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/;",
+		"replace": "const MAC = /^[0-9a-f]{2}(:[0-9a-f]{2}){6}$/;",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "a pin onto the free line is taken"
+	},
+	{
+		"label": "fromEvent refusing the add action - the hotplug hook's own action word stops being one this can act on, so a lease held during the fill is never queued and every add becomes silence - reds wanbind/ctl_seats",
+		"file": "packages/bm-wanbind/files/usr/share/ucode/bm/wanbind/model/leases.uc",
+		"find": "\tif (!(action in [ 'add', 'update', 'remove' ]))\n\t\treturn null;",
+		"replace": "\tif (!(action in [ 'update', 'remove' ]))\n\t\treturn null;",
+		"probe": "packages/ci/probes/wanbind/ctl_seats.uc",
+		"expect": "a lease during the fill is held"
+	}
+]
