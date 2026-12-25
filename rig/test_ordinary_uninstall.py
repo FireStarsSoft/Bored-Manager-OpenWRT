@@ -99,10 +99,13 @@ class UninstallPolicyTests(unittest.TestCase):
         names=set(uninstall.ORDER)
         for command, options, kind in ((uninstall.BOOTSTRAP, {'timeoutMs':10000}, 'read'),
                 (uninstall.NATIVE_QUERY, {'timeoutMs':10000}, 'read'),
+                (uninstall.TRANSLATION_QUERY, {'timeoutMs':10000}, 'read'),
                 ('apk del '+' '.join("'"+n+"'" for n in uninstall.ORDER), {'timeoutMs':180000}, 'remove'),
                 ("ubus -S call bm.agent config_snapshot '{\"reason\":\"before-uninstall\"}'", {'timeoutMs':30000}, 'snapshot')):
             self.assertEqual(uninstall.command_kind(command,options,names),kind)
         for command, options in ((uninstall.NATIVE_QUERY+'; true',{'timeoutMs':10000}),
+                (uninstall.TRANSLATION_QUERY,{'timeoutMs':180000}),
+                ("apk info --no-network --exists 'other-package' >/dev/null",{'timeoutMs':10000}),
                 (uninstall.NATIVE_QUERY,{'timeoutMs':10000,'stdin':'x'}),
                 ("apk del 'bm-agent'",{'timeoutMs':180000}),
                 ("ubus -S call bm.agent config_delete '{\"id\":\"baseline\"}'",{'timeoutMs':30000}),

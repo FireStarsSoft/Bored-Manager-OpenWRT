@@ -443,6 +443,11 @@ configuration and saved state as well - **except the baseline snapshot**, which
 is never deleted whatever else is asked for, because it is the only way back to
 how the router looked before any of this touched it.
 
+Two packages are named in the removal only when the router says they are
+installed: the optional `bm-native`, and `luci-i18n-bm-vi`, the translation that
+came with the LuCI app up to packages 2.4.1. `apk del` refuses the whole set over
+one name it does not know.
+
 Taking the `ip rule`s off and stopping the services is each package's own
 `prerm`, not the module's. `apk del bm-agent` typed at a router shell has to
 leave exactly the same router behind as pressing Remove here, and the only way
@@ -1632,7 +1637,7 @@ numbers when recording results. Deferred after-fault cases remain unqualified.
 25. **Install the agent from a bundle, on a router that cannot reach GitHub.** Block GitHub for the router and leave its package feed reachable, or install the OpenWrt packages it is missing first (a stock 25.12.5 x86/64 image lacks `ucode-mod-digest` and `ucode-mod-rtnl`) and unplug the WAN. Module settings, Router packages, source "A `.apkbundle` from this machine": the check must unpack and checksum it on the router and say nothing has been installed yet; apply must install it and the readiness card must go green without a reconnect. Then edit one byte of the bundle and check again - it must refuse before `apk add` runs, naming the checksum, and take its half-unpacked directory away with it.
 26. **The compatibility banner is honest.** On a router with no agent, both the Dashboard and Connection must carry the Router-packages readiness row and banner: nothing is driven until the packages are in. Try to create a binding instance and try to create a PPPoE pool - both must refuse, and the refusal must point at Router packages rather than at a missing firmware feature. Then install the packages and confirm the banners go, both create forms open, and nothing was switched off and on again, without a reconnect.
 27. **The safety net does its job.** With an agent installed, create a binding instance and watch `logread -e bm-agent`: a guard is armed before the write and confirmed after it. Then, mid-apply, `killall -9 sshd` from a console - the confirm never arrives, and the router must restore the snapshot and reload the network on its own within the countdown.
-28. **Remove them.** Try with a binding instance running: refused, by instance name. Stop it, remove with "Delete the configuration" **off**, reinstall: the configuration is still there. Remove again with it **on**: `/etc/config/bm_*` and `/etc/bm/` are gone **except `/etc/bm/snapshots/baseline`**, and `ip -4 rule show` has nothing left of this module. Compare against `apk del bm-agent` typed at a shell - the two must leave the same router.
+28. **Remove them.** Do this on a router that started with packages 3.0.0, and on one updated from 2.4.1, which also has `luci-i18n-bm-vi` to remove. Try with a binding instance running: refused, by instance name. Stop it, remove with "Delete the configuration" **off**, reinstall: the configuration is still there. Remove again with it **on**: `/etc/config/bm_*` and `/etc/bm/` are gone **except `/etc/bm/snapshots/baseline`**, and `ip -4 rule show` has nothing left of this module. Compare against `apk del bm-agent` typed at a shell - the two must leave the same router.
 29. **An agent from the future.** Set `apiVersion` higher than this module knows (edit `bm/version.uc` on the router and restart the service). Every page must keep working over ubus and warn that the module is the thing to update, on the readiness row - there is no SSH path left to fall back to, so nothing anywhere may refuse.
 
 30. **A lease binds before the client has finished asking.** With `bm-wanbind`

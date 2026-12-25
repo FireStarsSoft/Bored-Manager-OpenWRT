@@ -14,5 +14,37 @@
     "replace": "const answered = true",
     "probe": "tests/unit/openwrt-agent.test.ts",
     "expect": "does not call a package missing on a router that has not answered"
+  },
+  {
+    "label": "the old translation package named without asking the router - removal always fails on a router that started with packages 3.0.0",
+    "file": "openwrt/main/agent/uninstall.ts",
+    "find": "if (await packageInstalled(runtime, 'luci-i18n-bm-vi')) present.add('luci-i18n-bm-vi')",
+    "replace": "present.add('luci-i18n-bm-vi')",
+    "probe": "tests/unit/openwrt-agent.test.ts",
+    "expect": "names the old translation package only where it is installed: 'a router that never had it'"
+  },
+  {
+    "label": "the old translation package never named - it stays behind on an updated router",
+    "file": "openwrt/main/agent/uninstall.ts",
+    "find": "if (await packageInstalled(runtime, 'luci-i18n-bm-vi')) present.add('luci-i18n-bm-vi')",
+    "replace": "",
+    "probe": "tests/unit/openwrt-agent.test.ts",
+    "expect": "names the old translation package only where it is installed: 'a router that still has it'"
+  },
+  {
+    "label": "the translation package not asked for again before removing",
+    "file": "openwrt/main/agent/uninstall.ts",
+    "find": "if (plan.packages.includes('luci-app-bm')) optional.push('luci-i18n-bm-vi')",
+    "replace": "",
+    "probe": "tests/unit/openwrt-agent.test.ts",
+    "expect": "stops when the old translation package went away after the check"
+  },
+  {
+    "label": "an unreadable answer about the translation package taken for absence - the removal list is wrong without a word",
+    "file": "openwrt/main/agent/uninstall.ts",
+    "find": "if (await packageInstalled(runtime, 'luci-i18n-bm-vi')) present.add('luci-i18n-bm-vi')",
+    "replace": "if (await packageInstalled(runtime, 'luci-i18n-bm-vi').catch(() => false)) present.add('luci-i18n-bm-vi')",
+    "probe": "tests/unit/openwrt-agent.test.ts",
+    "expect": "refuses when apk does not say whether the old translation package is installed"
   }
 ]

@@ -38,24 +38,32 @@ const REMOVE_TIMEOUT_MS = 180_000
  * removed after the agent has nothing left to deregister from, and its prerm is
  * the thing that takes its rules off the router. `bm-ui` sits between the LuCI
  * app and the agent for the same reason: it depends on the agent, and nothing
- * else depends on it. It gains no translation package of its own here - 2.7.0
- * builds no successor to `luci-i18n-bm-vi`, which stays on the list on its own
- * account: a router upgraded from 2.6.0 may still be carrying it, and this file
- * already skips a name that turns out not to be installed.
+ * else depends on it. `luci-i18n-bm-vi` has had no successor since 2.7.0. It
+ * stays on the list because a router updated from an older set still carries it,
+ * and it is named only after the router said so (`packageInstalled`).
  */
 const ORDER = ['bm-wanbind', 'bm-pppoe-pool', 'luci-i18n-bm-vi', 'luci-app-bm', 'bm-ui', 'bm-native', 'bm-agent']
 
-async function nativeInstalled(runtime: AgentRuntime): Promise<boolean> {
-  // Native can be installed while explicitly disabled, so the acceleration
-  // verdict cannot tell us whether its package needs removing. Exit 1 with no
-  // diagnostic is apk's ordinary --exists miss; database/transport errors are
-  // unknown rather than absence.
+/**
+ * The two packages the probe says nothing certain about.
+ *
+ * Native can be installed while explicitly disabled, so the acceleration
+ * verdict cannot tell us whether its package needs removing. The translation
+ * came with the LuCI app up to 2.4.1 and is not built any more, so the app being
+ * there does not say it is. One name apk does not know makes `apk del` refuse
+ * the whole set, so neither is guessed.
+ */
+type OptionalPackage = 'bm-native' | 'luci-i18n-bm-vi'
+
+async function packageInstalled(runtime: AgentRuntime, name: OptionalPackage): Promise<boolean> {
+  // Exit 1 with no diagnostic is apk's ordinary --exists miss;
+  // database/transport errors are unknown rather than absence.
   const result = await runtime.deps.ctx.exec(
-    "apk info --no-network --exists 'bm-native' >/dev/null",
+    `apk info --no-network --exists ${shQuote(name)} >/dev/null`,
     { timeoutMs: 10_000 }
   )
   if ((result.code !== 0 && result.code !== 1) || result.stdout !== '' || result.stderr !== '') {
-    throw new Error('Could not determine whether the optional bm-native package is installed')
+    throw new Error(`Could not determine whether the optional ${name} package is installed`)
   }
   return result.code === 0
 }
@@ -70,25 +78,24 @@ function flag(values: Record<string, unknown>, key: string): boolean {
 /**
  * Which owned packages are actually on this router.
  *
- * The probe reports feature packages. The optional native package needs its
- * own presence query because disabling it does not uninstall it.
+ * The probe reports feature packages. The two optional ones need a presence
+ * query of their own.
  */
 async function installedPackages(runtime: AgentRuntime): Promise<string[]> {
   const agent = runtime.deps.agent()
   if (!agent.installed) return []
 
   const present = new Set<string>(['bm-agent'])
-  if (await nativeInstalled(runtime)) present.add('bm-native')
+  if (await packageInstalled(runtime, 'bm-native')) present.add('bm-native')
   for (const name of agent.provides) {
     if (name === 'binding') present.add('bm-wanbind')
     if (name === 'pppoe') present.add('bm-pppoe-pool')
-    // The LuCI app and every translation archive built from it. The
-    // translations depend on the app, so leaving one behind would leave the app
-    // behind with it. `npm run packages:check` fails the build when a language
-    // is added to packages/luci-app-bm/po/ without a name here.
+    // The LuCI app, and its translation where the router still has it. The
+    // translation depends on the app, so leaving it behind would leave the app
+    // behind with it.
     if (name === 'luci') {
       present.add('luci-app-bm')
-      present.add('luci-i18n-bm-vi')
+      if (await packageInstalled(runtime, 'luci-i18n-bm-vi')) present.add('luci-i18n-bm-vi')
     }
     // The router's own pages. A separate package from the LuCI app above, so
     // a router carrying both during the changeover removes both, each by its
@@ -316,8 +323,12 @@ export async function applyUninstall(runtime: AgentRuntime, raw: unknown): Promi
   }
 
   try {
-    if (await nativeInstalled(runtime) !== plan.packages.includes('bm-native')) {
-      return { ok: false, error: 'the optional native package changed since that check - check again' }
+    const optional: OptionalPackage[] = ['bm-native']
+    if (plan.packages.includes('luci-app-bm')) optional.push('luci-i18n-bm-vi')
+    for (const name of optional) {
+      if (await packageInstalled(runtime, name) !== plan.packages.includes(name)) {
+        return { ok: false, error: `the optional ${name} package changed since that check - check again` }
+      }
     }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
