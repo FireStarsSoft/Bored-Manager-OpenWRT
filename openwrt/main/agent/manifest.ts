@@ -16,16 +16,20 @@
  * | a `.apkbundle` file | the person chose the file |
  * | a path on the router | it is already on the router |
  *
- * A hash here is checked on the router before `apk add` runs, so a mirror, a
- * proxy or a compromised release cannot substitute a package: it would have to
- * substitute this file, which means shipping a different module.
+ * The files are downloaded by the app and sent to the router (`download.ts`),
+ * and a hash here is checked twice: in the app before anything is sent, and on
+ * the router before `apk add` runs. The second is the one that counts, because
+ * it reads the copy that is installed. So a mirror, a proxy or a compromised
+ * release cannot substitute a package: it would have to substitute this file,
+ * which means shipping a different module.
  *
  * ## Why the list can be empty
  *
  * It is written by `npm run pin:packages`, which reads a published
  * `bm-packages.json` and rewrites the constants below. It is empty in a
  * checkout where no package release has been published yet, and the pinned
- * source then refuses by name and points at the other three - which all work.
+ * source then refuses by name and points at a bundle file or a path on the
+ * router - which both work.
  * An invented hash would be worse than an empty list in every direction: it
  * cannot install, and it cannot say why.
  */
@@ -45,7 +49,11 @@ export interface PinnedPackage {
 /** The package release these hashes came from. Empty when nothing is pinned. */
 export const PINNED_RELEASE = "3.0.0"
 
-/** Where the files below live. One directory, one release, no redirects. */
+/**
+ * Where the files below live: one directory, one release. GitHub answers with a
+ * redirect to another host. The download follows it and refuses the file unless
+ * the address it ends at is https.
+ */
 export const PINNED_BASE = "https://github.com/FireStarsSoft/Bored-Manager-OpenWRT/releases/download/pkg-v3.0.0/"
 
 /**

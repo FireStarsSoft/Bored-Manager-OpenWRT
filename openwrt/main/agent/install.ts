@@ -14,6 +14,11 @@
  * asks it to run `update_apply`/`update_rollback` over ubus and reads the
  * result back, rather than shelling out an `apk add` of its own.
  *
+ * Of the first three the router fetches none: the pinned files are downloaded
+ * in this process (`download.ts` says why) and sent over the connection, as a
+ * bundle is. What `apk add` itself may still fetch is an OpenWrt package these
+ * depend on and the router lacks, from the router's own feed.
+ *
  * `apk upgrade` does not appear here and must never appear here, for the reason
  * `setup/install.ts` gives at length: the OpenWrt documentation warns that
  * upgrading every package on a running router can leave it unbootable.
@@ -31,6 +36,7 @@ import type { JobItemSpec } from '../jobs'
 import { MIN_AGENT_RELEASE, releaseAtLeast } from './release'
 import { isRecord, textField } from '../util'
 import { needsPackageTarget, readPackageTarget, selectPackages } from './package-target'
+import { downloadPinned } from './download'
 import {
   NOTHING_PINNED,
   PINNED_BASE,
@@ -42,7 +48,9 @@ import {
   SAFE_ARCHIVE,
   STAGE_DIR,
   keepRollbackPoint,
+  notTaken,
   ordered,
+  sendPackage,
   stageBundle,
   stagePath,
   unstage
@@ -62,7 +70,6 @@ import {
 } from './update-door'
 
 const INSTALL_TIMEOUT_MS = 300_000
-const DOWNLOAD_TIMEOUT_MS = 180_000
 
 function clean(result: ModuleExecResult): string {
   return `${result.stderr || ''}\n${result.stdout || ''}`
@@ -182,7 +189,7 @@ async function describe(
         {
           level: 'info',
           label: `Release ${PINNED_RELEASE}, pinned to this module build`,
-          detail: `Each file is downloaded by the router and checked against a sha256 compiled into the module, so a changed release cannot be substituted for this one. The router needs to be able to reach ${PINNED_BASE}.`
+          detail: `Each file is downloaded by the machine Bored Manager runs on, checked against a sha256 compiled into the module, and sent to the router over this connection, so a changed release cannot be substituted for this one. That machine needs to be able to reach ${PINNED_BASE}. The router only needs its own package feed, and only for OpenWrt packages it is missing.`
         }
       ]
     }
@@ -270,6 +277,12 @@ export async function checkInstall(runtime: AgentRuntime, raw: unknown): Promise
   }
 
   const plan = described.plan
+  // Asked again: a job may have started while the router was answering this
+  // check, and `runtime.staged` is that job's directory now.
+  if (runtime.deps.jobs.busy) {
+    if (plan.dir) await unstage(runtime.deps, plan.dir)
+    return failedCheck('Another job is still running', 'Wait for it to finish, then check again.')
+  }
   runtime.staged = plan.dir || null
 
   const agent = runtime.deps.agent()
@@ -343,25 +356,17 @@ function jobItems(runtime: AgentRuntime, plan: FrozenInstallPlan): JobItemSpec[]
         run: async (cancelled) => {
           if (cancelled()) return
           const dir = runtime.staged ?? ''
-          const dest = `${dir}/${entry.file}`
-          const url = `${plan.base}${entry.file}`
-
-          const fetched = await deps.ctx.exec(
-            `uclient-fetch -q -O ${shQuote(dest)} ${shQuote(url)} 2>&1 || wget -q -O ${shQuote(dest)} ${shQuote(url)} 2>&1`,
-            { timeoutMs: DOWNLOAD_TIMEOUT_MS }
-          )
-          if (fetched.code !== 0) {
-            throw new Error(`${entry.file} would not download: ${clean(fetched)}`)
-          }
+          const bytes = await downloadPinned(plan.base, entry, cancelled)
+          await sendPackage(deps, dir, entry.file, bytes)
 
           // Against the hash compiled into this module, which is the whole
-          // reason this source is trusted at all.
-          const sum = await deps.ctx.exec(`sha256sum ${shQuote(dest)}`, { timeoutMs: 60_000 })
+          // reason this source is trusted at all - and on the router, because
+          // the copy there is the one `apk add` is about to be given.
+          const sum = await deps.ctx.exec(`sha256sum ${shQuote(`${dir}/${entry.file}`)}`, { timeoutMs: 60_000 })
           const found = (sum.stdout || '').trim().match(/^([0-9a-f]{64})/)
-          if (!found || found[1] !== entry.sha256) {
-            throw new Error(
-              `${entry.file} does not match the checksum this module was built with - it is not the file that was published`
-            )
+          if (!found) throw notTaken(entry.file, 'its checksum there could not be read')
+          if (found[1] !== entry.sha256) {
+            throw notTaken(entry.file, 'the copy that arrived does not match the checksum this module was built with')
           }
         }
       })

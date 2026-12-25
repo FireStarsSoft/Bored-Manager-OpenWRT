@@ -2,8 +2,8 @@
  * The module's pinned package release is the one this tree ships.
  *
  * `openwrt/main/agent/manifest.ts` is the trust root for the install source an
- * ordinary user takes: the router downloads each `.apk` from `PINNED_BASE` and
- * checks it against a sha256 compiled into the module. That file is written by
+ * ordinary user takes: the app downloads each `.apk` from `PINNED_BASE`, and it
+ * is checked against a sha256 compiled into the module. That file is written by
  * `npm run pin:packages`, which can only run *after* the package release it
  * reads has been published - so there is a window, on every release, in which
  * `packages/version.json` has moved and the pin has not.

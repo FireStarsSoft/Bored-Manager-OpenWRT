@@ -45,6 +45,21 @@ describe('pinning verified release metadata', () => {
   })
 })
 
+describe('pinning a package whose size is not known', () => {
+  // The pinned size is how much the module reads when it downloads the file.
+  it.each([['missing', undefined], ['zero', 0]])('refuses a size that is %s and leaves the pin alone', (_name, size) => {
+    const dir = workspace()
+    const manifest = join(dir, 'openwrt/main/agent/manifest.ts')
+    mkdirSync(join(dir, 'openwrt/main/agent'), { recursive: true })
+    cpSync(join(root, 'openwrt/main/agent/manifest.ts'), manifest)
+    const before = readFileSync(manifest, 'utf8')
+    const path = join(dir, 'candidate.json')
+    writeFileSync(path, JSON.stringify({ release: '3.0.0', packages: [{ name: 'bm-agent', file: 'bm-agent-3.0.0-r1.apk', sha256: 'a'.repeat(64), size }] }))
+    expect(() => run(dir, 'pin-packages.mjs', [path])).toThrow(/bm-agent-3\.0\.0-r1\.apk: no size/)
+    expect(readFileSync(manifest, 'utf8')).toBe(before)
+  })
+})
+
 describe('merging architecture build artifacts', () => {
   function fixture() {
     const dir = workspace()

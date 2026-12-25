@@ -4,6 +4,7 @@
  * `manifest.ts` is what this module build is pinned to and why that is a trust
  * root; `client.ts` is one ubus call and the rule that a failure is a fall back
  * rather than an error; `guard.ts` wraps a change in the router's own undo;
+ * `download.ts` fetches the pinned files in this process;
  * `stage.ts` gets files onto the router and proves they are the right ones;
  * `install.ts` and `uninstall.ts` are the check-then-apply pairs; `manager.ts`
  * is the object the module holds.
