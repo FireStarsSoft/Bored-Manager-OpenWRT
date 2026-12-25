@@ -1,0 +1,18 @@
+[
+  {
+    "label": "the interval taken off the Router packages table - a finished install goes on showing the old versions until the page is opened again",
+    "file": "openwrt/ui/pages/settings.json",
+    "find": "                    \"method\": \"agentRows\",\n                    \"intervalKey\": \"openwrt\"\n",
+    "replace": "                    \"method\": \"agentRows\"\n",
+    "probe": "tests/unit/openwrt-page-layout.test.ts",
+    "expect": "is read again on the module interval, so a finished install shows without reopening the page"
+  },
+  {
+    "label": "the answered check removed - a router that does not answer is listed as having none of its packages",
+    "file": "openwrt/main/agent/manager.ts",
+    "find": "const answered = this.runtime.deps.capabilities().probed",
+    "replace": "const answered = true",
+    "probe": "tests/unit/openwrt-agent.test.ts",
+    "expect": "does not call a package missing on a router that has not answered"
+  }
+]

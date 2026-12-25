@@ -231,7 +231,7 @@
                                             "tone": "warning",
                                             "lines": [
                                                 "The numbers on this page are still real - the collector reads this router the way it always has. What does not work is anything that changes it: since module 3.7.0 every write goes through the agent, so a pool, a binding or a limit here has nowhere else to go until it is installed.",
-                                                "Module settings, under Router packages, installs it - from a file on this machine when the router has no internet of its own."
+                                                "Module settings, under Router packages, installs it. When the machine Bored Manager runs on cannot reach GitHub, choose a file there instead. Either way, any OpenWrt package the router lacks comes from the router's own package feed."
                                             ]
                                         }
                                     ]

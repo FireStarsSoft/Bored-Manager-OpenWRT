@@ -60,6 +60,8 @@ async function router(
     agent?: Record<string, unknown> | null
     hostData?: unknown
     answer?: (command: string, stdin: string) => ModuleExecResult | null
+    /** Stands in for the opening read; throwing is a router that does not answer it. */
+    opening?: () => ModuleExecResult
   } = {}
 ): Promise<Router> {
   const harness = moduleHarness('openwrt', () => ok(), {
@@ -69,7 +71,7 @@ async function router(
 
   harness.exec.mockImplementation(async (command, execOptions) => {
     if (isBootstrapCommand(command)) {
-      return ok(routerBootstrapOutput({ agent: options.agent ?? null }))
+      return options.opening?.() ?? ok(routerBootstrapOutput({ agent: options.agent ?? null }))
     }
     const answered = options.answer?.(command, execOptions?.stdin ?? '')
     if (answered == null && command === "apk info --no-network --exists 'bm-native' >/dev/null") {
@@ -190,6 +192,33 @@ describe('the Router packages table', () => {
 
     expect(rows.map((row) => row.name)).toContain('bm-agent')
     expect(rows[0].status).toBe('not installed')
+    owrt.dispose()
+  })
+
+  it('is answered without asking the router, because the page reads it every few seconds', async () => {
+    const owrt = await router({ agent: AGENT_INFO })
+    const before = owrt.commands().length
+
+    const rows = (await owrt.call('agentRows')) as Array<{ name: string }>
+
+    expect(rows.length).toBeGreaterThan(0)
+    expect(owrt.commands()).toHaveLength(before)
+    owrt.dispose()
+  })
+
+  it('does not call a package missing on a router that has not answered', async () => {
+    const owrt = await router({
+      agent: AGENT_INFO,
+      opening: () => {
+        throw new Error('connection closed')
+      }
+    })
+
+    const rows = (await owrt.call('agentRows')) as Array<Record<string, string>>
+
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.map((row) => row.status)).toEqual(rows.map(() => ''))
+    expect(rows.map((row) => row.detail)).toEqual(rows.map(() => 'The router has not answered yet.'))
     owrt.dispose()
   })
 

@@ -291,7 +291,8 @@
                   "type": "table",
                   "source": {
                     "kind": "invoke",
-                    "method": "agentRows"
+                    "method": "agentRows",
+                    "intervalKey": "openwrt"
                   },
                   "columns": [
                     {
@@ -407,7 +408,7 @@
                       "type": "note",
                       "title": "What each field means",
                       "lines": [
-                        "Where the packages come from - the five differ in what they trust, not in what they install. Pinned: the machine Bored Manager runs on downloads, and each file is checked against a sha256 compiled into this module before it is installed. Latest: the router fetches a signed release manifest and checks the signature itself, which needs an agent already installed. Bundle: you choose the file, and it needs no internet on the router at all. A path on the router: trusted because it is already there. The set this router ran before its last update: trusted because it was already installed and verified once, so nothing needs fetching or checking again.",
+                        "Where the packages come from - the five differ in what they trust, not in what they install. Pinned: the machine Bored Manager runs on downloads, and each file is checked against a sha256 compiled into this module before it is installed. Latest: the router fetches a signed release manifest and checks the signature itself, which needs an agent already installed. Bundle: you choose the file, and nothing is downloaded for it; the router uses only its own package feed, and only for OpenWrt packages it is missing. A path on the router: trusted because it is already there. The set this router ran before its last update: trusted because it was already installed and verified once, so nothing needs fetching or checking again.",
                         "Bundle file - the bm-packages-<version>.apkbundle attached to a packages release. It is base64 text rather than a binary archive, so it survives being read as text and can be pasted into the box below instead.",
                         "Paste the bundle - used only when no file is chosen above.",
                         "Path on the router - an absolute path to a .apk you have already copied onto the router. Nothing here checks it against a published checksum: it is trusted because you put it there."
