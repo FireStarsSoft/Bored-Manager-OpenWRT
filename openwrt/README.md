@@ -5,7 +5,7 @@ connection. The module does not use LuCI and does not open a second connection:
 add the router as a machine, connect to it as `root`, then enable OpenWRT in
 Settings → Modules.
 
-Module 3.7.0 requires Bored Manager 0.8.0. Its companion router UI is available
+Module 3.7.0 or newer requires Bored Manager 0.8.0. Its companion router UI is available
 inside **Services → Bored Manager** in LuCI and uses the router's login session.
 
 Start with [Requirements](#requirements) and [Installing](#installing). The
@@ -39,7 +39,7 @@ an `opkg` shim that answers `command -v` and then refuses to install anything.
 A release number that does parse and is below 25.12 is a warning on the
 readiness card rather than a refusal - untested, not unsupported.
 
-**The router packages need to be 2.6.0 or newer.** Module 3.7.0 manages
+**The router packages need to be 2.6.0 or newer.** From 3.7.0 the module manages
 routers whose Bored Manager router packages are 2.6.0 or newer; an older
 router shows one readiness row naming the update, and the 3.3.x handover
 keeps working until a later store-schema bump retires it.
@@ -403,7 +403,7 @@ side at all.
 |---|---|---|
 | The release this module was built against | the sha256 of each file is compiled into the module, so a replaced release cannot be substituted without replacing the module | the machine Bored Manager runs on can reach GitHub: it downloads the files and sends them to the router. The router uses only its own package feed, and only for OpenWrt packages it is missing |
 | The latest release, fetched by the router | the release manifest is signed with `usign` and the agent has the public key | an agent already installed |
-| A `.apkbundle` from this machine | you chose the file | **nothing** - no internet on the router at all |
+| A `.apkbundle` from this machine | you chose the file | nothing from GitHub. The router uses only its own package feed, and only for OpenWrt packages it is missing |
 | A path on the router | it is already on the router | you put it there |
 | The set this router ran before its last update | the router kept it itself, under `/etc/bm/packages/previous`, from the last time an update changed anything | an update has run on this router at least once |
 
@@ -442,6 +442,11 @@ maintaining them. It takes a snapshot first, and offers to delete the
 configuration and saved state as well - **except the baseline snapshot**, which
 is never deleted whatever else is asked for, because it is the only way back to
 how the router looked before any of this touched it.
+
+Two packages are named in the removal only when the router says they are
+installed: the optional `bm-native`, and `luci-i18n-bm-vi`, the translation that
+came with the LuCI app up to packages 2.4.1. `apk del` refuses the whole set over
+one name it does not know.
 
 Taking the `ip rule`s off and stopping the services is each package's own
 `prerm`, not the module's. `apk del bm-agent` typed at a router shell has to
@@ -1629,10 +1634,10 @@ numbers when recording results. Deferred after-fault cases remain unqualified.
 18. **The gate is one gate.** On an isolated router with working rtnetlink policy routing but no `ip-full`, a binding check/start must not refuse solely because that package is absent: the daemon writes rules over netlink. Check a pool on a healthy router, then remove `ppp` before pressing Apply: the apply must be refused because current requirements are checked again. Binding **Stop** and **Delete** and the Rules editor must keep working; a pool delete still needs its owning daemon, which item 43's legacy path also exercises.
 19. **Running the install again, and running out of room.** On a router with all three groups present, a plain check is refused and names the checkbox; with **Run the install again** ticked, the router repeats its install step with `force` for every ticked group and the report says what that does and does not fix - a package apk already considers installed is left alone, one that has gone missing is put back. There is no command line to confirm any more, only the router's own steps. Then fill `/overlay` to a few hundred KB free part-way through a three-package group: the job must stop **before** the next package's step, name the package it did not start, and say the earlier ones stay installed - not fail inside apk on a router that is now full.
 
-25. **Install the agent from a bundle, on a router with no internet.** Unplug the WAN. Module settings, Router packages, source "A `.apkbundle` from this machine": the check must unpack and checksum it on the router and say nothing has been installed yet; apply must install it and the readiness card must go green without a reconnect. Then edit one byte of the bundle and check again - it must refuse before `apk add` runs, naming the checksum, and take its half-unpacked directory away with it.
+25. **Install the agent from a bundle, on a router that cannot reach GitHub.** Block GitHub for the router and leave its package feed reachable, or install the OpenWrt packages it is missing first (a stock 25.12.5 x86/64 image lacks `ucode-mod-digest` and `ucode-mod-rtnl`) and unplug the WAN. Module settings, Router packages, source "A `.apkbundle` from this machine": the check must unpack and checksum it on the router and say nothing has been installed yet; apply must install it and the readiness card must go green without a reconnect. Then edit one byte of the bundle and check again - it must refuse before `apk add` runs, naming the checksum, and take its half-unpacked directory away with it.
 26. **The compatibility banner is honest.** On a router with no agent, both the Dashboard and Connection must carry the Router-packages readiness row and banner: nothing is driven until the packages are in. Try to create a binding instance and try to create a PPPoE pool - both must refuse, and the refusal must point at Router packages rather than at a missing firmware feature. Then install the packages and confirm the banners go, both create forms open, and nothing was switched off and on again, without a reconnect.
 27. **The safety net does its job.** With an agent installed, create a binding instance and watch `logread -e bm-agent`: a guard is armed before the write and confirmed after it. Then, mid-apply, `killall -9 sshd` from a console - the confirm never arrives, and the router must restore the snapshot and reload the network on its own within the countdown.
-28. **Remove them.** Try with a binding instance running: refused, by instance name. Stop it, remove with "Delete the configuration" **off**, reinstall: the configuration is still there. Remove again with it **on**: `/etc/config/bm_*` and `/etc/bm/` are gone **except `/etc/bm/snapshots/baseline`**, and `ip -4 rule show` has nothing left of this module. Compare against `apk del bm-agent` typed at a shell - the two must leave the same router.
+28. **Remove them.** Do this on a router that started with packages 3.0.0, and on one updated from 2.4.1, which also has `luci-i18n-bm-vi` to remove. Try with a binding instance running: refused, by instance name. Stop it, remove with "Delete the configuration" **off**, reinstall: the configuration is still there. Remove again with it **on**: `/etc/config/bm_*` and `/etc/bm/` are gone **except `/etc/bm/snapshots/baseline`**, and `ip -4 rule show` has nothing left of this module. Compare against `apk del bm-agent` typed at a shell - the two must leave the same router.
 29. **An agent from the future.** Set `apiVersion` higher than this module knows (edit `bm/version.uc` on the router and restart the service). Every page must keep working over ubus and warn that the module is the thing to update, on the readiness row - there is no SSH path left to fall back to, so nothing anywhere may refuse.
 
 30. **A lease binds before the client has finished asking.** With `bm-wanbind`

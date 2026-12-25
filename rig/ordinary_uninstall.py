@@ -28,6 +28,7 @@ BOOTSTRAP = "; ".join(("echo '===REL==='; cat /etc/openwrt_release 2>/dev/null",
     "echo '===AGENT==='; ubus -S call bm.agent info 2>/dev/null || { [ -x /usr/sbin/bmctl ] && bmctl info --json 2>/dev/null; } || true",
     "echo '===DONE==='"))
 NATIVE_QUERY = "apk info --no-network --exists 'bm-native' >/dev/null"
+TRANSLATION_QUERY = "apk info --no-network --exists '" + TRANSLATION + "' >/dev/null"
 
 
 def require(ok, why):
@@ -170,8 +171,8 @@ def command_kind(command, options, removed_names):
     if command == BOOTSTRAP:
         require(options['timeoutMs'] == 10000, 'original bootstrap timeout')
         return 'read'
-    if command == NATIVE_QUERY:
-        require(options['timeoutMs'] == 10000, 'original native inventory timeout')
+    if command in (NATIVE_QUERY, TRANSLATION_QUERY):
+        require(options['timeoutMs'] == 10000, 'original optional package inventory timeout')
         return 'read'
     if command == 'apk del ' + ' '.join(shlex.quote(name) if re.fullmatch('[A-Za-z0-9_-]+', name) is None
             else "'" + name + "'" for name in ORDER if name in removed_names):

@@ -94,6 +94,10 @@ export class AgentManager {
     // empty one says nothing about the other packages, not that they are absent.
     const told = agent.provides.length > 0
 
+    // Nothing at all was read from this router yet, or its last read got no
+    // answer. That is not a router without the packages.
+    const answered = this.runtime.deps.capabilities().probed
+
     return [...new Set([...present, ...pinnedFor.keys()])].sort().map((name) => {
       if (agent.installed && !present.has(name)) {
         return {
@@ -109,20 +113,24 @@ export class AgentManager {
       // by the capability it provides, so its version is the agent's release -
       // they ship together and are checked to agree at build time.
       const installed = agent.installed ? agent.release : ''
-      const status = !agent.installed
-        ? 'not installed'
-        : agent.running
-          ? 'running'
-          : 'stopped'
+      const status = !answered
+        ? ''
+        : !agent.installed
+          ? 'not installed'
+          : agent.running
+            ? 'running'
+            : 'stopped'
 
       return {
         name,
         installed,
         pinned: pinnedFor.get(name) ?? '',
         status,
-        detail: !agent.installed
-          ? 'Not installed; nothing on this router is driven until it is.'
-          : (agent.problem ?? `module API ${agent.apiVersion}, schema ${agent.schema}`)
+        detail: !answered
+          ? 'The router has not answered yet.'
+          : !agent.installed
+            ? 'Not installed; nothing on this router is driven until it is.'
+            : (agent.problem ?? `module API ${agent.apiVersion}, schema ${agent.schema}`)
       }
     })
   }

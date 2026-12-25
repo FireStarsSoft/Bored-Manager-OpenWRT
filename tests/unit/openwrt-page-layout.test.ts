@@ -275,6 +275,24 @@ describe('the hints toggle reaches everything it claims to', () => {
   })
 })
 
+describe('the Router packages table keeps itself current', () => {
+  it('is read again on the module interval, so a finished install shows without reopening the page', () => {
+    const tables = nodes(specNamed('pages/settings.json')).filter(
+      (node) => node['type'] === 'table' && (node['source'] as Node)['method'] === 'agentRows'
+    )
+
+    expect(tables).toHaveLength(1)
+    // Without an interval the app reads an `invoke` source once per opened page,
+    // and the install form beside the table is a block of its own that cannot ask
+    // for another read.
+    expect(tables[0]['source']).toEqual({
+      kind: 'invoke',
+      method: 'agentRows',
+      intervalKey: 'openwrt'
+    })
+  })
+})
+
 describe('the dashboard charts can be reached at more than one range', () => {
   it('offers several windows rather than pinning one', () => {
     // All four charts hardcoded a six-hour window, which overrode the range

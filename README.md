@@ -6,7 +6,7 @@ router packages. The desktop module uses the app's existing SSH connection.
 The router packages also work independently through their CLIs and the React
 UI embedded in **LuCI → Services → Bored Manager**.
 
-The current source versions are module **3.7.1** and router packages **3.0.0**.
+The current source versions are module **3.7.2** and router packages **3.0.0**.
 Source versions describe this checkout; they do not establish that a release
 has been published or that target-load acceptance is complete.
 
@@ -40,7 +40,7 @@ or a local ZIP. Published archives are attached to
 [module releases](https://github.com/FireStarsSoft/Bored-Manager-OpenWRT/releases).
 The module installs disabled; enable it on the same page.
 
-Module 3.7.0 requires Bored Manager **0.8.0** and an **apk-based OpenWrt 25.12
+Module 3.7.0 or newer requires Bored Manager **0.8.0** and an **apk-based OpenWrt 25.12
 or newer** router. Its management methods require router packages **2.6.0 or
 newer**. The current 3.0.0 package API requires module **3.7.0 or newer**.
 The [module guide](openwrt/README.md#requirements) explains feature requirements,

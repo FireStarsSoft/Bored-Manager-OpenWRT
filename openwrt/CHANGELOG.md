@@ -6,6 +6,31 @@ or completed router acceptance. Older release notes are available on
 [GitHub Releases](https://github.com/FireStarsSoft/Bored-Manager-OpenWRT/releases).
 For current requirements and behavior, use [the module guide](README.md).
 
+## 3.7.2
+
+**The Router packages table shows the new versions by itself after an install.**
+It was read once when the page opened, so it went on showing the old versions
+until the page was opened again, although the install had worked. The same was
+true after removing the packages. The table is now read again on the module's
+refresh interval, like the other tables. With that interval paused it still
+changes only when the page is opened again.
+
+When a router has not answered yet, or did not answer the last time it was asked,
+that table no longer says its packages are not installed. It says that the router
+has not answered yet.
+
+**Remove them now works on a router that started with packages 3.0.0.** It
+always failed there and removed nothing, with "No such package:
+luci-i18n-bm-vi": that translation package is no longer part of the set, and the
+module named it anyway. The module now asks the router whether it is installed.
+A router updated from an older set still has it, and it is removed there as
+before.
+
+The help for the bundle source said it needs no internet on the router at all.
+Nothing is downloaded for a bundle, but a router that lacks an OpenWrt package
+still gets that one from its own package feed. The help, the notes on the
+Dashboard and Connection pages and the module guide say so now.
+
 ## 3.7.1
 
 **Installing the router packages from the default source no longer uses the

@@ -158,7 +158,7 @@ class CompiledCarrierTests(unittest.TestCase):
             with self.transport(owner,answer) as calls:
                 result=uninstall.module_pipe(owner,self.argv,Path(out)/'module',5)
             self.assertTrue(result['complete']);self.assertEqual(result['job']['state'],'done')
-            self.assertEqual(len(calls),15)
+            self.assertEqual(len(calls),17)
             self.assertEqual([r['timeoutMs'] for r in calls if r['command'].startswith('apk del ')],[180000])
             self.assertTrue(all(r['timeoutMs']<=120000 for r in calls if not r['command'].startswith('apk del ')))
             self.assertFalse(owner.uninstall_pending);self.assertTrue(owner.uninstall_removed)

@@ -28,6 +28,7 @@ export function uninstallLocalReplies() {
   const readiness = "ubus -S call bm.agent readiness '{}'"
   const snapshot = "ubus -S call bm.agent config_snapshot '{\"reason\":\"before-uninstall\"}'"
   const nativeQuery = "apk info --no-network --exists 'bm-native' >/dev/null"
+  const translationQuery = "apk info --no-network --exists 'luci-i18n-bm-vi' >/dev/null"
   const pppoeInfo = "ubus -S call bm.pppoe info '{}'"
   const wanbindInfo = "ubus -S call bm.wanbind info '{}'"
   const bootstrapAbsent = routerBootstrapOutput({ agent: null })
@@ -40,14 +41,14 @@ export function uninstallLocalReplies() {
       bootstrapAbsent, readiness: answer(agent, readiness), snapshot: answer(agent, snapshot), native,
       removalNames: ['bm-wanbind', 'bm-pppoe-pool', 'luci-i18n-bm-vi', 'luci-app-bm', 'bm-ui', 'bm-native', 'bm-agent'],
       readCommands: {
-        [readiness]: answer(agent, readiness), [nativeQuery]: native,
+        [readiness]: answer(agent, readiness), [nativeQuery]: native, [translationQuery]: native,
         [pppoeInfo]: answer(pppoe, pppoeInfo), [wanbindInfo]: answer(wanbind, wanbindInfo)
       },
       readMethods: {
         assignments: answer(wanbind, 'ubus -S call bm.wanbind assignments \'{"instance":"","offset":0,"limit":500}\''),
         bindings: answer(wanbind, 'ubus -S call bm.wanbind bindings \'{"offset":0,"limit":500}\'')
       },
-      expectedReadCommands: [BOOTSTRAP_COMMAND, readiness, nativeQuery, pppoeInfo, wanbindInfo],
+      expectedReadCommands: [BOOTSTRAP_COMMAND, readiness, nativeQuery, translationQuery, pppoeInfo, wanbindInfo],
       expectedReadMethods: ['assignments', 'bindings'],
       replyScope: 'Entirely synthetic local protocol from public contract-aware agent/PPPoE/wanbind fakes; no captured VM data or VM acceptance.'
     }

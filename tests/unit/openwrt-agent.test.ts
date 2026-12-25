@@ -60,6 +60,8 @@ async function router(
     agent?: Record<string, unknown> | null
     hostData?: unknown
     answer?: (command: string, stdin: string) => ModuleExecResult | null
+    /** Stands in for the opening read; throwing is a router that does not answer it. */
+    opening?: () => ModuleExecResult
   } = {}
 ): Promise<Router> {
   const harness = moduleHarness('openwrt', () => ok(), {
@@ -69,10 +71,10 @@ async function router(
 
   harness.exec.mockImplementation(async (command, execOptions) => {
     if (isBootstrapCommand(command)) {
-      return ok(routerBootstrapOutput({ agent: options.agent ?? null }))
+      return options.opening?.() ?? ok(routerBootstrapOutput({ agent: options.agent ?? null }))
     }
     const answered = options.answer?.(command, execOptions?.stdin ?? '')
-    if (answered == null && command === "apk info --no-network --exists 'bm-native' >/dev/null") {
+    if (answered == null && /^apk info --no-network --exists '(bm-native|luci-i18n-bm-vi)' /.test(command)) {
       return ok('', '', 1)
     }
     return answered ?? ok()
@@ -190,6 +192,33 @@ describe('the Router packages table', () => {
 
     expect(rows.map((row) => row.name)).toContain('bm-agent')
     expect(rows[0].status).toBe('not installed')
+    owrt.dispose()
+  })
+
+  it('is answered without asking the router, because the page reads it every few seconds', async () => {
+    const owrt = await router({ agent: AGENT_INFO })
+    const before = owrt.commands().length
+
+    const rows = (await owrt.call('agentRows')) as Array<{ name: string }>
+
+    expect(rows.length).toBeGreaterThan(0)
+    expect(owrt.commands()).toHaveLength(before)
+    owrt.dispose()
+  })
+
+  it('does not call a package missing on a router that has not answered', async () => {
+    const owrt = await router({
+      agent: AGENT_INFO,
+      opening: () => {
+        throw new Error('connection closed')
+      }
+    })
+
+    const rows = (await owrt.call('agentRows')) as Array<Record<string, string>>
+
+    expect(rows.length).toBeGreaterThan(0)
+    expect(rows.map((row) => row.status)).toEqual(rows.map(() => ''))
+    expect(rows.map((row) => row.detail)).toEqual(rows.map(() => 'The router has not answered yet.'))
     owrt.dispose()
   })
 
@@ -565,6 +594,57 @@ describe('taking the packages off again', () => {
     expect(owrt.commands().find((command) => command.startsWith('apk del')))
       .toBe("apk del 'bm-ui' 'bm-native' 'bm-agent'")
     owrt.dispose()
+  })
+
+  // Packages 3.0.0 have no translation package. A router updated from an older
+  // set still carries one; a router that started with 3.0.0 never had it, and
+  // apk refuses the whole removal over one name it does not know.
+  it.each([
+    { router: 'a router that never had it', installed: false, names: "'luci-app-bm' 'bm-ui' 'bm-agent'" },
+    { router: 'a router that still has it', installed: true, names: "'luci-i18n-bm-vi' 'luci-app-bm' 'bm-ui' 'bm-agent'" }
+  ])('names the old translation package only where it is installed: $router', async ({ installed, names }) => {
+    const owrt = await router({ agent: { ...AGENT_INFO, provides: ['luci', 'ui'] },
+      answer: (command) => command.startsWith('apk info ') && command.includes("'luci-i18n-bm-vi'")
+        ? ok('', '', installed ? 0 : 1) : null })
+    const checked = report(await owrt.call('agentUninstallCheck', {}))
+    expect(checked.ok).toBe(true)
+    expect(text(checked).includes('Remove luci-i18n-bm-vi')).toBe(installed)
+    await owrt.call('agentUninstallApply', { token: checked.token, values: {} })
+    await settle(60)
+    expect(owrt.commands().find((command) => command.startsWith('apk del'))).toBe(`apk del ${names}`)
+    owrt.dispose()
+  })
+
+  it('stops when the old translation package went away after the check', async () => {
+    let present = true
+    const owrt = await router({ agent: { ...AGENT_INFO, provides: ['luci'] },
+      answer: (command) => command.startsWith('apk info ') && command.includes("'luci-i18n-bm-vi'")
+        ? ok('', '', present ? 0 : 1) : null })
+    const checked = report(await owrt.call('agentUninstallCheck', {}))
+    expect(checked.ok).toBe(true)
+    present = false
+    expect(await owrt.call('agentUninstallApply', { token: checked.token, values: {} })).toMatchObject({
+      ok: false, error: expect.stringContaining('luci-i18n-bm-vi package changed since that check') })
+    expect(owrt.commands().some((command) => command.startsWith('apk del'))).toBe(false)
+    owrt.dispose()
+  })
+
+  it('refuses when apk does not say whether the old translation package is installed', async () => {
+    for (const failsFrom of ['check', 'apply']) {
+      let failing = failsFrom === 'check'
+      const owrt = await router({ agent: { ...AGENT_INFO, provides: ['luci'] },
+        answer: (command) => command.startsWith('apk info ') && command.includes("'luci-i18n-bm-vi'")
+          ? (failing ? ok('', 'database unread', 1) : ok()) : null })
+      const checked = report(await owrt.call('agentUninstallCheck', {}))
+      expect(checked.ok).toBe(failsFrom === 'apply')
+      if (failsFrom === 'apply') {
+        failing = true
+        expect(await owrt.call('agentUninstallApply', { token: checked.token, values: {} })).toMatchObject({
+          ok: false, error: expect.stringContaining('whether the optional luci-i18n-bm-vi package is installed') })
+      }
+      expect(owrt.commands().some((command) => command.startsWith('apk del'))).toBe(false)
+      owrt.dispose()
+    }
   })
 
   it('refuses an unknown optional package inventory without issuing removal', async () => {
