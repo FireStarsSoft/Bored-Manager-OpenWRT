@@ -6,6 +6,32 @@ or completed router acceptance. Older release notes are available on
 [GitHub Releases](https://github.com/FireStarsSoft/Bored-Manager-OpenWRT/releases).
 For current requirements and behavior, use [the module guide](README.md).
 
+## 3.7.1
+
+**Installing the router packages from the default source no longer uses the
+router's own downloader.** With **The release this module was built against**
+selected under Router packages, the install stopped after about a minute with
+"would not download: exit 4". That could happen to anybody using that source:
+the downloader in OpenWrt hangs on a long header line GitHub sends with release
+files.
+
+The machine Bored Manager runs on downloads the files now, checks each one
+against the checksum built into this module, and sends it to the router over the
+existing connection. The router checks it again before anything is installed. So
+it is that machine that has to reach GitHub; the router uses only its own package
+feed, and only for OpenWrt packages it is missing. An offline `.apkbundle` installs
+as it did before.
+
+When it does not work, the message says which part failed and what to do: the
+download, a file that is not the published one, or the router not taking it.
+
+A check of a package source that ends while an install is already running is now
+refused. Before, it could switch that install over to the files of the check.
+
+**Not fixed by this version:** the source **The latest release, fetched by the
+router** and the command `bmctl update` still use the router's own downloader and
+can fail the same way. Use the default source or an `.apkbundle` instead.
+
 ## 3.7.0
 
 This version requires app **0.8.0**, including its router-backed table/select

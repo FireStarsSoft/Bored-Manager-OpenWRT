@@ -13,6 +13,10 @@
  * was just fetched proves only that it arrived intact - so every hash here comes
  * from somewhere the download could not influence: the module's own pinned
  * table, or the manifest inside a bundle the user chose from their own machine.
+ *
+ * The router fetches nothing for either of those two. A bundle and a pinned
+ * package (`download.ts`) both arrive on stdin of the connection this module
+ * already has, as base64.
  */
 import type { ModuleExecResult } from '@shared/modules'
 import { shQuote, splitSections } from '@shared/shell'
@@ -67,17 +71,23 @@ export const STAGE_DIR = /^\/tmp\/bm-stage\.[A-Za-z0-9]{6,}$/
  *
  * Decoded from a file rather than a pipe so that the choice of decoder is not
  * also a choice about who reads stdin.
+ *
+ * Both names go into a quoted script inside a quoted command, so they are
+ * literals written in this file and never a name that came from a manifest.
  */
-const DECODE_UCODE =
-  'import { readfile, writefile } from "fs"; ' +
-  'let text = readfile("bundle.b64"); ' +
-  'let raw = (type(text) == "string") ? b64dec(text) : null; ' +
-  'exit((type(raw) == "string" && writefile("bundle.tar", raw) == length(raw)) ? 0 : 1);'
+function decode(from: string, to: string, what: string): string {
+  const script =
+    'import { readfile, writefile } from "fs"; ' +
+    `let text = readfile("${from}"); ` +
+    'let raw = (type(text) == "string") ? b64dec(text) : null; ' +
+    `exit((type(raw) == "string" && writefile("${to}", raw) == length(raw)) ? 0 : 1);`
 
-const DECODE =
-  'if command -v base64 >/dev/null 2>&1; then base64 -d bundle.b64 > bundle.tar; ' +
-  `elif [ -x /usr/bin/ucode ]; then /usr/bin/ucode -R -e '${DECODE_UCODE}'; ` +
-  'else echo "this router has neither base64 nor ucode, so the bundle cannot be decoded on it" >&2; exit 97; fi'
+  return (
+    `if command -v base64 >/dev/null 2>&1; then base64 -d ${from} > ${to}; ` +
+    `elif [ -x /usr/bin/ucode ]; then /usr/bin/ucode -R -e '${script}'; ` +
+    `else echo "this router has neither base64 nor ucode, so the ${what} cannot be decoded on it" >&2; exit 97; fi`
+  )
+}
 
 export interface StageResult {
   ok: boolean
@@ -167,6 +177,48 @@ async function verify(
   return { ok: true, error: null }
 }
 
+/** The one wording for a file the router would not take, and what to do then. */
+export function notTaken(file: string, reason: string): Error {
+  return new Error(
+    `The router did not take ${file}: ${reason}. Check the connection and the free space in /tmp on the router, then try again.`
+  )
+}
+
+/**
+ * Put one downloaded package into the staging directory a job made.
+ *
+ * It gets its published name last, by a rename, and only when every byte is
+ * there: until then it is `package.part`, which neither `apk add` nor
+ * `bmctl stash` would take for an archive. The caller still hashes it.
+ */
+export async function sendPackage(
+  deps: AgentDomainDeps,
+  dir: string,
+  file: string,
+  bytes: Uint8Array
+): Promise<void> {
+  if (!STAGE_DIR.test(dir) || !SAFE_ARCHIVE.test(file)) {
+    throw new Error(`${file} has no staging directory to go to; nothing was sent`)
+  }
+  // 76 columns, as `pack-bundle.mjs` wraps a bundle: one shape of input for
+  // whichever decoder the router has.
+  const text = Buffer.from(bytes).toString('base64').replace(/(.{76})/g, '$1\n').trimEnd()
+  const result = await run(
+    deps,
+    `cd ${shQuote(dir)} && umask 077 && cat > package.b64` +
+      ` && { ${decode('package.b64', 'package.part', 'package')} } && rm -f package.b64` +
+      ` && { [ "$(wc -c < package.part)" -eq ${bytes.length} ] || { echo "only part of the file arrived" >&2; exit 98; }; }` +
+      ` && mv package.part ${shQuote(file)}`,
+    `${text}\n`
+  )
+  if (result.code === 0) return
+  // 124 is how the app reports its own time limit, with or without words.
+  throw notTaken(
+    file,
+    result.code === 124 ? 'it took too long' : clean(result.stderr || result.stdout) || 'it gave no reason'
+  )
+}
+
 /**
  * Push a `.apkbundle` up the existing SSH connection, unpack it, and check
  * every file against the manifest that travelled inside it.
@@ -200,7 +252,7 @@ export async function stageBundle(
   // /proc/<pid>/cmdline, which is world-readable.
   const unpack = await run(
     deps,
-    `cd ${shQuote(dir)} && umask 077 && cat > bundle.b64 && { ${DECODE} } && rm -f bundle.b64` +
+    `cd ${shQuote(dir)} && umask 077 && cat > bundle.b64 && { ${decode('bundle.b64', 'bundle.tar', 'bundle')} } && rm -f bundle.b64` +
       ` && /usr/bin/ucode -R -e ${shQuote(BUNDLE_VALIDATE_UCODE)}` +
       ' && tar -xf bundle.tar && rm -f bundle.tar && cat bm-packages.json',
     `${text}\n`
@@ -383,8 +435,8 @@ export function ordered(files: readonly StagedPackage[]): StagedPackage[] {
  *
  * The router does this for itself on the update it drives (`update_apply`
  * stashes what it fetched), and until 2.6.0 there was no way to do it for an
- * install the app drove: the module makes its own directory, downloads into it
- * and runs its own `apk add`, so the router's `previous` never moved and a
+ * install the app drove: the module makes its own directory, puts the files
+ * into it and runs its own `apk add`, so the router's `previous` never moved and a
  * later rollback reinstalled whatever it last held - by then a release two
  * updates old. `bmctl stash DIR` is the verb that closes it, and this is the
  * one place that calls it.

@@ -7,6 +7,8 @@ import { moduleHarness, sharedModuleConfig, type ModuleHarness } from '../helper
 import { fakeAgent } from '../helpers/agent'
 import { AGENT_INFO, BINDING_AGENT_INFO, isBootstrapCommand, routerBootstrapOutput } from '../helpers/router'
 import { fakeWanbind, instanceConfig } from '../helpers/wanbind'
+import { shQuote } from '@shared/shell'
+import { BUNDLE_VALIDATE_UCODE } from '../../openwrt/main/agent/bundle-archive'
 import {
   PINNED_BASE,
   PINNED_PACKAGES,
@@ -423,6 +425,27 @@ describe('a bundle from the machine running the app', () => {
     owrt.dispose()
   })
 
+  it('sends the one unpack command a bundle has always been sent with', async () => {
+    // Written out rather than built: the decoder is shared with the pinned
+    // source, and this path is the one that works on a router whatever
+    // happens to the other.
+    const owrt = await router({ agent: null, answer: answerBundle('b'.repeat(64)) })
+    await owrt.call('agentInstallCheck', { source: 'bundle', bundleText: 'AAAABBBBCCCC==' })
+
+    expect(owrt.commands().find((command) => command.includes('bundle.b64'))).toBe(
+      "cd '/tmp/bm-stage.AbC123' && umask 077 && cat > bundle.b64 && { " +
+        'if command -v base64 >/dev/null 2>&1; then base64 -d bundle.b64 > bundle.tar; ' +
+        "elif [ -x /usr/bin/ucode ]; then /usr/bin/ucode -R -e 'import { readfile, writefile } from \"fs\"; " +
+        'let text = readfile("bundle.b64"); ' +
+        'let raw = (type(text) == "string") ? b64dec(text) : null; ' +
+        'exit((type(raw) == "string" && writefile("bundle.tar", raw) == length(raw)) ? 0 : 1);\'; ' +
+        'else echo "this router has neither base64 nor ucode, so the bundle cannot be decoded on it" >&2; exit 97; fi' +
+        ` } && rm -f bundle.b64 && /usr/bin/ucode -R -e ${shQuote(BUNDLE_VALIDATE_UCODE)}` +
+        ' && tar -xf bundle.tar && rm -f bundle.tar && cat bm-packages.json'
+    )
+    owrt.dispose()
+  })
+
   it('stops before apk when a file does not match the manifest it came with', async () => {
     const owrt = await router({ agent: null, answer: answerBundle('c'.repeat(64)) })
 
@@ -442,7 +465,7 @@ describe('a bundle from the machine running the app', () => {
   it('keeps a rollback point on the router after the install', async () => {
     // The gap this closes. `bmctl update` stashes what the ROUTER fetched, and
     // until 2.6.0 there was no way to do it for an install the app drove - the
-    // module makes its own directory, downloads into it and runs its own `apk
+    // module makes its own directory, puts the files into it and runs its own `apk
     // add`, so the router's `previous` never moved and a later `bmctl
     // rollback` reinstalled a release two updates old.
     const owrt = await router({

@@ -7,14 +7,14 @@
  *   node scripts/pin-packages.mjs --release <version>   (fetches from GitHub)
  *
  * It rewrites the three constants in `openwrt/main/agent/manifest.ts`, which is
- * the trust root for the install source an ordinary user takes: the router
- * downloads each file and checks it against a sha256 that is compiled into the
+ * the trust root for the install source an ordinary user takes: the app
+ * downloads each file, and it is checked against a sha256 compiled into the
  * module, so a mirror, a proxy or a replaced release cannot substitute a
  * package without also replacing the module.
  *
  * A command rather than a hand edit for one reason: hashes typed by a person
- * are hashes with a typo in them, and a typo here fails at `apk add` on
- * somebody else's router with a message about a checksum.
+ * are hashes with a typo in them, and a typo here fails every install from that
+ * source with a message about a checksum.
  *
  * ## The order that matters
  *
@@ -87,11 +87,14 @@ const packages = manifest.packages.map((entry) => {
   if (!/^[A-Za-z0-9][A-Za-z0-9._+-]*\.apk$/.test(entry.file)) {
     fail(`${entry.file}: not a plain archive name`)
   }
+  if (!Number.isSafeInteger(entry.size) || entry.size <= 0) {
+    fail(`${entry.file}: no size, and the module reads no more than that when it downloads the file`)
+  }
   return {
     name: entry.name,
     file: entry.file,
     sha256: entry.sha256,
-    size: Number.isFinite(entry.size) ? entry.size : 0,
+    size: entry.size,
     ...(entry.arch ? { arch: entry.arch } : {}),
     ...(typeof entry.default === 'boolean' ? { default: entry.default } : {})
   }

@@ -401,7 +401,7 @@ side at all.
 
 | Source | Trusted because | Needs |
 |---|---|---|
-| The release this module was built against | the sha256 of each file is compiled into the module, so a replaced release cannot be substituted without replacing the module | the router can reach GitHub |
+| The release this module was built against | the sha256 of each file is compiled into the module, so a replaced release cannot be substituted without replacing the module | the machine Bored Manager runs on can reach GitHub: it downloads the files and sends them to the router. The router uses only its own package feed, and only for OpenWrt packages it is missing |
 | The latest release, fetched by the router | the release manifest is signed with `usign` and the agent has the public key | an agent already installed |
 | A `.apkbundle` from this machine | you chose the file | **nothing** - no internet on the router at all |
 | A path on the router | it is already on the router | you put it there |

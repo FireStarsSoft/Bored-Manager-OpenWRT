@@ -6,7 +6,7 @@ router packages. The desktop module uses the app's existing SSH connection.
 The router packages also work independently through their CLIs and the React
 UI embedded in **LuCI → Services → Bored Manager**.
 
-The current source versions are module **3.7.0** and router packages **3.0.0**.
+The current source versions are module **3.7.1** and router packages **3.0.0**.
 Source versions describe this checkout; they do not establish that a release
 has been published or that target-load acceptance is complete.
 
